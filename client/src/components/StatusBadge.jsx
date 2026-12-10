@@ -1,17 +1,18 @@
 import { statusLabel, statusTone } from '../utils/format.js';
 
 const TONES = {
-  live: 'bg-danger/15 text-danger',
-  finished: 'bg-pitch-700 text-muted',
-  cancelled: 'bg-pitch-700 text-muted line-through',
-  scheduled: 'bg-lime/10 text-lime',
+  live: 'text-lime',
+  finished: 'text-muted',
+  cancelled: 'text-danger',
+  scheduled: 'text-muted',
 };
 
-export default function StatusBadge({ status }) {
+// Plain-text match status; live matches get a lime dot.
+export default function StatusBadge({ status, className = '' }) {
   const tone = statusTone(status);
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase ${TONES[tone]}`}>
-      {tone === 'live' && <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-danger" aria-hidden="true" />}
+    <span className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${TONES[tone]} ${className}`}>
+      {tone === 'live' && <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />}
       {statusLabel(status)}
     </span>
   );

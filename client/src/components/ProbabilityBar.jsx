@@ -1,33 +1,34 @@
-// Three-part horizontal bar showing home / draw / away probabilities.
-export default function ProbabilityBar({ probabilities, homeTeam, awayTeam, size = 'md' }) {
+// Home / draw / away probabilities: three figures above one segmented bar.
+// `size="lg"` is used for the headline forecast; the default is for compact previews.
+export default function ProbabilityBar({ probabilities, homeTeam, awayTeam, size = 'md', pick }) {
   const { homeWin, draw, awayWin } = probabilities;
-  const height = size === 'lg' ? 'h-3' : 'h-2';
   const segments = [
-    { key: 'home', value: homeWin, label: homeTeam, color: 'bg-lime', text: 'text-lime' },
-    { key: 'draw', value: draw, label: 'Draw', color: 'bg-draw', text: 'text-muted' },
-    { key: 'away', value: awayWin, label: awayTeam, color: 'bg-sky', text: 'text-sky' },
+    { key: 'HOME', value: homeWin, label: `${homeTeam} win`, bar: 'bg-lime' },
+    { key: 'DRAW', value: draw, label: 'Draw', bar: 'bg-draw' },
+    { key: 'AWAY', value: awayWin, label: `${awayTeam} win`, bar: 'bg-sky' },
   ];
+  const big = size === 'lg';
 
   return (
     <div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-3">
         {segments.map((s, index) => (
           <div key={s.key} className={index === 1 ? 'text-center' : index === 2 ? 'text-right' : ''}>
-            <div className={`stat-number leading-none ${s.text} ${size === 'lg' ? 'text-4xl sm:text-5xl' : 'text-2xl'}`}>
+            <div className={`stat-number leading-none ${big ? 'text-[2.5rem]' : 'text-2xl'} ${pick === s.key ? 'text-ink' : 'text-muted'}`}>
               {s.value}
-              <span className="text-[0.55em]">%</span>
+              <span className="ml-0.5 text-[0.5em] text-subtle">%</span>
             </div>
-            <div className="mt-1 truncate text-xs text-muted">{s.key === 'draw' ? 'Draw' : `${s.label} win`}</div>
+            <div className="mt-1 text-[13px] leading-snug text-subtle">{s.label}</div>
           </div>
         ))}
       </div>
       <div
-        className={`mt-3 flex ${height} gap-0.5 overflow-hidden rounded-full`}
+        className={`mt-3 flex ${big ? 'h-2' : 'h-1.5'} gap-0.5 overflow-hidden rounded-full`}
         role="img"
         aria-label={`${homeTeam} win ${homeWin} percent, draw ${draw} percent, ${awayTeam} win ${awayWin} percent`}
       >
         {segments.map((s) => (
-          <div key={s.key} className={`${s.color} transition-[width] duration-700 ease-out`} style={{ width: `${s.value}%` }} />
+          <div key={s.key} className={s.bar} style={{ width: `${s.value}%` }} />
         ))}
       </div>
     </div>

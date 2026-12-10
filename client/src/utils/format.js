@@ -20,6 +20,41 @@ export function statusLabel(status) {
   return 'Scheduled';
 }
 
+/** Compact status for the narrow column in fixture lists. */
+export function shortStatus(status) {
+  if (status === 'HT') return 'HT';
+  if (isLive(status)) return 'Live';
+  if (status === 'AET') return 'AET';
+  if (status === 'PEN') return 'Pens';
+  if (isFinished(status)) return 'FT';
+  if (status === 'PST') return 'Postp.';
+  if (status === 'CANC') return 'Canc.';
+  if (status === 'ABD') return 'Aband.';
+  return null; // scheduled: show the kickoff time instead
+}
+
+/** "Matchday 15" / "Regular Season - 15" -> 15 (null if the round has no number). */
+export function roundNumber(round) {
+  const match = /(\d+)\s*$/.exec(round || '');
+  return match ? Number(match[1]) : null;
+}
+
+export const roundLabel = (round) => {
+  const number = roundNumber(round);
+  return number ? `Matchweek ${number}` : round || '';
+};
+
+/**
+ * The matchweek to open by default: the earliest round whose matches have not all been played,
+ * ignoring rounds where the only unplayed games are postponed or cancelled (those are rescheduled
+ * individually and shouldn't drag the view back weeks). Falls back to the last round.
+ */
+export function currentRound(matches) {
+  const pending = (m) => isUpcoming(m.status) || isLive(m.status);
+  const rounds = [...new Set(matches.map((m) => m.round).filter(Boolean))].sort((a, b) => roundNumber(a) - roundNumber(b));
+  return rounds.find((round) => matches.some((m) => m.round === round && pending(m))) || rounds.at(-1) || '';
+}
+
 export function statusTone(status) {
   if (isLive(status)) return 'live';
   if (isFinished(status)) return 'finished';
@@ -28,7 +63,7 @@ export function statusTone(status) {
 }
 
 export const formatTime = (iso) =>
-  new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 export const formatDate = (iso, options = {}) =>
   new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...options });
@@ -78,3 +113,14 @@ export const initials = (name = '') =>
     .map((word) => word[0])
     .join('')
     .toUpperCase();
+
+/** True when a match has a score to show (finished or in play). */
+export const hasScore = (match) => (isFinished(match.status) || isLive(match.status)) && match.homeScore != null;
+
+/** Screen-reader summary of a fixture, used as a row's accessible name. */
+export function matchSummary(match) {
+  if (hasScore(match)) {
+    return `${match.homeTeam} ${match.homeScore}, ${match.awayTeam} ${match.awayScore}, ${statusLabel(match.status)}`;
+  }
+  return `${match.homeTeam} versus ${match.awayTeam}, ${formatDate(match.kickoffAt)} ${formatTime(match.kickoffAt)}`;
+}

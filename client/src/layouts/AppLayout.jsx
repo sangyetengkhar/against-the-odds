@@ -1,7 +1,6 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Navbar from '../components/Navbar.jsx';
-import { LogoMark } from '../components/Logo.jsx';
 import { useProvider } from '../hooks/useProvider.js';
 
 // Data attribution for the active provider (football-data.org's terms ask for this exact wording).
@@ -10,7 +9,7 @@ function Attribution({ provider }) {
   if (!provider.url) return `${provider.attribution}.`;
   return (
     <>
-      <a href={provider.url} target="_blank" rel="noreferrer" className="underline decoration-pitch-600 underline-offset-2 hover:text-ink">
+      <a href={provider.url} target="_blank" rel="noreferrer" className="text-muted underline decoration-pitch-600 underline-offset-2 hover:text-ink">
         {provider.attribution}
       </a>
       .
@@ -21,17 +20,14 @@ function Attribution({ provider }) {
 function Footer() {
   const provider = useProvider();
   return (
-    <footer className="mt-20 border-t border-pitch-700">
-      <div className="container-page flex flex-col gap-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2.5">
-          <LogoMark className="h-6 w-6" />
-          <span>
-            <span className="font-display font-bold tracking-tight text-ink uppercase">Against the Odds</span> — Predict the unpredictable.
-          </span>
-        </div>
-        <p className="max-w-lg text-xs leading-relaxed sm:text-right">
-          <Attribution provider={provider} /> Club names and crests belong to their respective owners. Predictions are statistical estimates for entertainment and analysis — this is not a
-          betting service.
+    <footer className="mt-16 border-t border-pitch-700">
+      <div className="container-page flex flex-col gap-2 py-6 text-[13px] leading-relaxed text-subtle sm:flex-row sm:justify-between sm:gap-8">
+        <p className="shrink-0">
+          <span className="font-display font-bold tracking-tight text-muted uppercase">Against the Odds</span> · Predict the unpredictable.
+        </p>
+        <p className="max-w-xl sm:text-right">
+          <Attribution provider={provider} /> Club names and crests belong to their respective owners. Forecasts are statistical
+          estimates, not betting advice.
         </p>
       </div>
     </footer>

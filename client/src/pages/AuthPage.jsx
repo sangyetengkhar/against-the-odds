@@ -8,14 +8,14 @@ import { LogoMark } from '../components/Logo.jsx';
 function Field({ id, label, error, hint, children }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-muted">
         {label}
       </label>
       {children}
       {error ? (
         <p id={`${id}-error`} className="mt-1.5 text-sm text-danger">{error}</p>
       ) : (
-        hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">{hint}</p>
+        hint && <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-subtle">{hint}</p>
       )}
     </div>
   );
@@ -72,42 +72,46 @@ export default function AuthPage({ mode }) {
   const describedBy = (field) => (errors[field] ? `${field}-error` : undefined);
 
   return (
-    <div className="container-page grid min-h-[calc(100vh-4rem)] items-center py-10 lg:grid-cols-2 lg:gap-16">
-      <div className="hidden lg:block">
-        <p className="eyebrow">Against the Odds</p>
-        <h1 className="mt-3 text-7xl leading-[0.9]">
-          {isRegister ? (
-            <>Back your <span className="text-lime">instinct</span> with data.</>
-          ) : (
-            <>Welcome back to the <span className="text-lime">numbers</span>.</>
-          )}
-        </h1>
-        <p className="mt-6 max-w-md text-muted">
-          Save predictions for upcoming matches, compare them with our statistical model, and see how often you beat the odds.
-        </p>
-      </div>
-
-      <div className="card mx-auto w-full max-w-md p-6 sm:p-8">
-        <LogoMark className="h-10 w-10" />
-        <h1 className="mt-5 text-4xl lg:text-3xl">{isRegister ? 'Create your account' : 'Log in'}</h1>
-        <p className="mt-1 text-sm text-muted">
-          {isRegister ? 'Already have an account? ' : 'New here? '}
-          <Link to={isRegister ? '/login' : '/register'} state={location.state} className="font-medium text-lime hover:underline">
-            {isRegister ? 'Log in' : 'Create an account'}
-          </Link>
+    <div className="container-page flex min-h-[calc(100vh-3.5rem)] items-start justify-center py-12 sm:items-center">
+      <div className="w-full max-w-sm">
+        <LogoMark className="h-9 w-9" />
+        <h1 className="page-title mt-5">{isRegister ? 'Create your account' : 'Log in'}</h1>
+        <p className="mt-1.5 text-sm text-muted">
+          {isRegister
+            ? 'Save your own predictions and see how they compare with the model.'
+            : 'Welcome back. Pick up where you left off.'}
         </p>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-4">
           {formError && (
-            <p role="alert" className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">{formError}</p>
+            <p role="alert" className="rounded-(--radius-control) border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+              {formError}
+            </p>
           )}
           {isRegister && (
             <Field id="name" label="Name" error={errors.name}>
-              <input id="name" className="input" autoComplete="name" value={form.name} onChange={update('name')} aria-invalid={Boolean(errors.name)} aria-describedby={describedBy('name')} />
+              <input
+                id="name"
+                className="input"
+                autoComplete="name"
+                value={form.name}
+                onChange={update('name')}
+                aria-invalid={Boolean(errors.name)}
+                aria-describedby={describedBy('name')}
+              />
             </Field>
           )}
           <Field id="email" label="Email" error={errors.email}>
-            <input id="email" type="email" className="input" autoComplete="email" value={form.email} onChange={update('email')} aria-invalid={Boolean(errors.email)} aria-describedby={describedBy('email')} />
+            <input
+              id="email"
+              type="email"
+              className="input"
+              autoComplete="email"
+              value={form.email}
+              onChange={update('email')}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={describedBy('email')}
+            />
           </Field>
           <Field id="password" label="Password" error={errors.password} hint={isRegister ? 'At least 8 characters, with a letter and a number.' : undefined}>
             <div className="relative">
@@ -123,18 +127,26 @@ export default function AuthPage({ mode }) {
               />
               <button
                 type="button"
-                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-md text-muted hover:text-ink"
+                className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-(--radius-control) text-subtle hover:text-ink"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
               </button>
             </div>
           </Field>
-          <button type="submit" className="btn-primary w-full py-3" disabled={submitting}>
+          <button type="submit" className="btn-primary w-full" disabled={submitting}>
             {submitting ? (isRegister ? 'Creating account…' : 'Logging in…') : isRegister ? 'Create account' : 'Log in'}
           </button>
         </form>
+
+        <p className="mt-6 border-t border-pitch-700 pt-5 text-sm text-muted">
+          {isRegister ? 'Already have an account? ' : 'New here? '}
+          <Link to={isRegister ? '/login' : '/register'} state={location.state} className="font-medium text-ink underline-offset-4 hover:underline">
+            {isRegister ? 'Log in' : 'Create an account'}
+          </Link>
+        </p>
       </div>
     </div>
   );

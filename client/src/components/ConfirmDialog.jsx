@@ -20,18 +20,18 @@ export default function ConfirmDialog({ open, title, message, confirmLabel = 'Co
         onCancel();
       }}
       aria-labelledby="confirm-title"
-      className="m-auto w-[min(92vw,26rem)] rounded-lg border border-pitch-600 bg-pitch-800 p-0 text-ink backdrop:bg-black/70"
+      className="m-auto w-[min(92vw,24rem)] rounded-[10px] border border-pitch-600 bg-pitch-800 p-0 text-ink backdrop:bg-black/60"
     >
-      <div className="p-6">
-        <h2 id="confirm-title" className="text-2xl">
+      <div className="p-5">
+        <h2 id="confirm-title" className="section-title">
           {title}
         </h2>
         <p className="mt-2 text-sm text-muted">{message}</p>
-        <div className="mt-6 flex justify-end gap-2">
+        <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className="btn btn-danger" onClick={onConfirm} disabled={busy}>
+          <button type="button" className="btn-danger" onClick={onConfirm} disabled={busy}>
             {busy ? 'Deleting…' : confirmLabel}
           </button>
         </div>

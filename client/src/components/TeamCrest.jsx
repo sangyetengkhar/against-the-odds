@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { initials } from '../utils/format.js';
 
 const SIZES = {
+  xs: 'h-5 w-5 text-[9px]',
   sm: 'h-6 w-6 text-[10px]',
-  md: 'h-9 w-9 text-xs',
-  lg: 'h-14 w-14 text-base',
-  xl: 'h-20 w-20 text-xl sm:h-24 sm:w-24 sm:text-2xl',
+  md: 'h-8 w-8 text-xs',
+  lg: 'h-12 w-12 text-sm',
+  xl: 'h-16 w-16 text-base sm:h-[72px] sm:w-[72px]',
 };
 
 // Shows the club crest from the API, or a monogram if there is no logo (or it fails to load).
@@ -14,21 +15,13 @@ export default function TeamCrest({ name, logo, size = 'md' }) {
   const sizeClass = SIZES[size];
 
   if (logo && !failed) {
-    return (
-      <img
-        src={logo}
-        alt=""
-        loading="lazy"
-        onError={() => setFailed(true)}
-        className={`${sizeClass} shrink-0 object-contain`}
-      />
-    );
+    return <img src={logo} alt="" loading="lazy" onError={() => setFailed(true)} className={`${sizeClass} shrink-0 object-contain`} />;
   }
 
   return (
     <span
       aria-hidden="true"
-      className={`${sizeClass} grid shrink-0 place-items-center rounded-full border border-pitch-600 bg-pitch-700 font-display font-bold tracking-wide text-ink`}
+      className={`${sizeClass} grid shrink-0 place-items-center rounded-full border border-pitch-600 bg-pitch-800 font-semibold text-muted`}
     >
       {initials(name)}
     </span>

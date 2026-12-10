@@ -1,34 +1,27 @@
 import { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import Logo from './Logo.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const linkClass = ({ isActive }) =>
-  `relative rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-    isActive ? 'text-ink' : 'text-muted hover:text-ink'
-  }`;
+const LINKS = [
+  { to: '/dashboard', label: 'Matches' },
+  { to: '/predictions', label: 'My predictions' },
+];
 
-function NavItems({ onNavigate }) {
+// Desktop links: the active page gets a thin lime underline aligned with the header's bottom border.
+function DesktopLink({ to, label }) {
   return (
-    <>
-      <NavLink to="/dashboard" className={linkClass} onClick={onNavigate}>
-        {({ isActive }) => (
-          <>
-            Fixtures
-            {isActive && <span className="absolute inset-x-3 -bottom-[13px] hidden h-0.5 bg-lime md:block" />}
-          </>
-        )}
-      </NavLink>
-      <NavLink to="/predictions" className={linkClass} onClick={onNavigate}>
-        {({ isActive }) => (
-          <>
-            My Predictions
-            {isActive && <span className="absolute inset-x-3 -bottom-[13px] hidden h-0.5 bg-lime md:block" />}
-          </>
-        )}
-      </NavLink>
-    </>
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `relative flex h-14 items-center px-3 text-sm font-medium transition-colors ${
+          isActive ? 'text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-lime' : 'text-muted hover:text-ink'
+        }`
+      }
+    >
+      {label}
+    </NavLink>
   );
 }
 
@@ -47,25 +40,27 @@ export default function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-pitch-700 bg-pitch-900/90 backdrop-blur">
-      <nav className="container-page flex h-16 items-center justify-between gap-4" aria-label="Main">
+    <header className="sticky top-0 z-40 border-b border-pitch-700 bg-pitch-900">
+      <nav className="container-page flex h-14 items-center gap-6" aria-label="Main">
         <Logo />
 
-        <div className="hidden items-center gap-1 md:flex">
-          <NavItems />
+        <div className="hidden items-center md:flex">
+          {LINKS.map((link) => (
+            <DesktopLink key={link.to} {...link} />
+          ))}
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="ml-auto hidden items-center gap-1 md:flex">
           {isAuthenticated ? (
             <>
-              <span className="mr-1 flex items-center gap-2 text-sm text-muted">
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-pitch-700 font-display text-sm font-bold text-lime uppercase">
-                  {user.name[0]}
+              <span className="flex items-center gap-2 pr-2 text-sm text-muted">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-pitch-700 text-xs font-semibold text-ink" aria-hidden="true">
+                  {user.name[0].toUpperCase()}
                 </span>
-                <span className="max-w-32 truncate">{user.name}</span>
+                <span className="max-w-36 truncate">{user.name}</span>
               </span>
               <button type="button" onClick={handleLogout} className="btn-ghost">
-                <LogOut size={16} aria-hidden="true" /> Log out
+                Log out
               </button>
             </>
           ) : (
@@ -74,7 +69,7 @@ export default function Navbar() {
                 Log in
               </NavLink>
               <NavLink to="/register" className="btn-primary">
-                Create account
+                Sign up
               </NavLink>
             </>
           )}
@@ -82,35 +77,43 @@ export default function Navbar() {
 
         <button
           type="button"
-          className="btn-ghost -mr-2 px-2 md:hidden"
+          className="btn-ghost -mr-2 ml-auto px-2 md:hidden"
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? 'Close menu' : 'Open menu'}
           onClick={() => setOpen(!open)}
         >
-          {open ? <X size={22} /> : <Menu size={22} />}
+          {open ? <X size={20} /> : <Menu size={20} />}
         </button>
       </nav>
 
       {open && (
-        <div id="mobile-menu" className="border-t border-pitch-700 bg-pitch-900 md:hidden">
-          <div className="container-page flex flex-col gap-1 py-3">
-            <NavItems onNavigate={() => setOpen(false)} />
-            <div className="mt-2 flex flex-col gap-2 border-t border-pitch-700 pt-3">
+        <div id="mobile-menu" className="border-t border-pitch-700 md:hidden">
+          <div className="container-page flex flex-col py-2">
+            {LINKS.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) => `rounded-md px-2 py-2.5 text-[15px] font-medium ${isActive ? 'text-lime' : 'text-ink'}`}
+              >
+                {link.label}
+              </NavLink>
+            ))}
+            <div className="mt-2 flex items-center gap-2 border-t border-pitch-700 pt-3 pb-1">
               {isAuthenticated ? (
                 <>
-                  <p className="px-3 text-sm text-muted">Signed in as {user.name}</p>
+                  <p className="flex-1 truncate px-2 text-sm text-muted">Signed in as {user.name}</p>
                   <button type="button" onClick={handleLogout} className="btn-secondary">
-                    <LogOut size={16} aria-hidden="true" /> Log out
+                    Log out
                   </button>
                 </>
               ) : (
                 <>
-                  <NavLink to="/login" className="btn-secondary">
+                  <NavLink to="/login" className="btn-secondary flex-1">
                     Log in
                   </NavLink>
-                  <NavLink to="/register" className="btn-primary">
-                    Create account
+                  <NavLink to="/register" className="btn-primary flex-1">
+                    Sign up
                   </NavLink>
                 </>
               )}

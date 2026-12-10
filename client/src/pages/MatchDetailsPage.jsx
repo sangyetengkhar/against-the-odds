@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Info, MapPin, XCircle } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -11,94 +10,79 @@ import ProbabilityBar from '../components/ProbabilityBar.jsx';
 import FormGuide from '../components/FormGuide.jsx';
 import PredictionForm from '../components/PredictionForm.jsx';
 import DataSourceBadge from '../components/DataSourceBadge.jsx';
+import ModelExplainer from '../components/ModelExplainer.jsx';
 import { ErrorState, Skeleton, Spinner } from '../components/States.jsx';
-import { actualOutcome, formatDate, formatDateTime, formatTime, isFinished, isLive, isUpcoming, outcomeLabel } from '../utils/format.js';
+import { actualOutcome, formatDate, formatTime, hasScore, isUpcoming, outcomeLabel, roundLabel } from '../utils/format.js';
 
-const LIME = '#C7FA54';
-const SKY = '#7DD3FC';
-const GRID = '#22362b';
-const MUTED = '#94A39A';
+const capitalise = (text = '') => text.replace(/^./, (c) => c.toUpperCase());
+const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const tooltipStyle = {
-  contentStyle: { background: '#101914', border: '1px solid #2f4739', borderRadius: 6, fontSize: 12 },
-  labelStyle: { color: '#F5F7F5', fontWeight: 600 },
-  itemStyle: { color: '#F5F7F5' },
-  cursor: { fill: 'rgba(199,250,84,0.05)' },
-};
-
-function Section({ title, eyebrow, children, className = '' }) {
+// A page section: heading plus content, separated from the previous one by a thin rule (no boxes).
+function Section({ title, note, children, first = false, labelId }) {
   return (
-    <section className={`card p-5 sm:p-6 ${className}`}>
-      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h2 className="mt-0.5 mb-5 text-3xl">{title}</h2>
+    <section className={first ? '' : 'border-t border-pitch-700 pt-6'} aria-labelledby={labelId}>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id={labelId} className="section-title">
+          {title}
+        </h2>
+        {note && <p className="meta">{note}</p>}
+      </div>
       {children}
     </section>
   );
 }
 
-function Scoreboard({ match }) {
-  const showScore = isFinished(match.status) || isLive(match.status);
+function HeaderTeam({ name, logo, side }) {
   return (
-    <section className="pitch-lines relative overflow-hidden border-b border-pitch-700 bg-pitch-950" aria-label="Match summary">
-      <div className="container-page py-8 sm:py-12">
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-sm text-muted">
-          {match.competitionLogo && <img src={match.competitionLogo} alt="" className="h-5 w-5 rounded-sm bg-white object-contain p-px" />}
-          <span className="font-medium text-ink">{match.competition}</span>
-          {match.round && <span>· {match.round.replace('Regular Season - ', 'Matchday ')}</span>}
-        </div>
-
-        <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-8">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <TeamCrest name={match.homeTeam} logo={match.homeTeamLogo} size="xl" />
-            <h1 className="text-2xl leading-none sm:text-4xl lg:text-5xl">{match.homeTeam}</h1>
-            <span className="text-xs tracking-widest text-muted uppercase">Home</span>
-          </div>
-
-          <div className="flex min-w-24 flex-col items-center gap-2 text-center">
-            {showScore ? (
-              <>
-                <div className="stat-number text-5xl leading-none sm:text-7xl">
-                  {match.homeScore}
-                  <span className="mx-2 text-muted">–</span>
-                  {match.awayScore}
-                </div>
-                <StatusBadge status={match.status} />
-              </>
-            ) : (
-              <>
-                <div className="stat-number text-3xl leading-none whitespace-nowrap text-lime sm:text-6xl">{formatTime(match.kickoffAt)}</div>
-                <div className="text-sm text-muted">{formatDate(match.kickoffAt)}</div>
-                <StatusBadge status={match.status} />
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-col items-center gap-3 text-center">
-            <TeamCrest name={match.awayTeam} logo={match.awayTeamLogo} size="xl" />
-            <h2 className="text-2xl leading-none sm:text-4xl lg:text-5xl">{match.awayTeam}</h2>
-            <span className="text-xs tracking-widest text-muted uppercase">Away</span>
-          </div>
-        </div>
-
-        <div className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs text-muted">
-          <span>{formatDateTime(match.kickoffAt)}</span>
-          {match.venue && (
-            <span className="flex items-center gap-1">
-              <MapPin size={13} aria-hidden="true" /> {match.venue}
-            </span>
-          )}
-        </div>
-      </div>
-    </section>
+    <div className="flex min-w-0 flex-col items-center gap-2.5 text-center">
+      <TeamCrest name={name} logo={logo} size="xl" />
+      <p className="text-lg leading-tight font-semibold sm:text-xl">{name}</p>
+      <p className="meta -mt-1.5">{side}</p>
+    </div>
   );
 }
 
-function StatTile({ label, value, hint }) {
+function MatchHeader({ match }) {
+  const scored = hasScore(match);
   return (
-    <div className="rounded-md border border-pitch-700 bg-pitch-900 p-4">
-      <p className="eyebrow">{label}</p>
-      <p className="stat-number mt-1 text-3xl leading-none">{value}</p>
-      {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
+    <header className="border-b border-pitch-700 pb-7">
+      <p className="meta flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
+        {match.competitionLogo && <img src={match.competitionLogo} alt="" className="h-4 w-4 rounded-sm bg-white object-contain p-px" />}
+        <span className="text-muted">{match.competition}</span>
+        {match.round && <span>· {roundLabel(match.round)}</span>}
+        <span>· {formatDate(match.kickoffAt)}</span>
+        {match.venue && <span>· {match.venue}</span>}
+      </p>
+
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-8">
+        <HeaderTeam name={match.homeTeam} logo={match.homeTeamLogo} side="Home" />
+        <div className="flex min-w-24 flex-col items-center gap-2 text-center">
+          {scored ? (
+            <p className="stat-number text-[3.25rem] leading-none whitespace-nowrap sm:text-[3.75rem]">
+              {match.homeScore}
+              <span className="mx-2 text-subtle">–</span>
+              {match.awayScore}
+            </p>
+          ) : (
+            <p className="stat-number text-[2.5rem] leading-none whitespace-nowrap sm:text-[3rem]">
+              {match.status === 'TBD' ? 'TBC' : formatTime(match.kickoffAt)}
+            </p>
+          )}
+          <StatusBadge status={match.status} />
+        </div>
+        <HeaderTeam name={match.awayTeam} logo={match.awayTeamLogo} side="Away" />
+      </div>
+    </header>
+  );
+}
+
+function Figure({ label, value, hint, display = false }) {
+  return (
+    <div>
+      <dt className="meta">{label}</dt>
+      <dd className={`mt-1 leading-none text-ink ${display ? 'stat-number text-[1.75rem]' : 'text-[15px] font-medium'}`}>{value}</dd>
+      {hint && <p className="mt-1.5 text-[13px] leading-snug text-subtle">{hint}</p>}
     </div>
   );
 }
@@ -107,170 +91,174 @@ function Forecast({ match, analysis }) {
   const actual = actualOutcome(match);
   const modelWasRight = actual && actual === analysis.likelyOutcome;
   return (
-    <Section eyebrow="Statistical estimate" title="Match forecast">
-      <ProbabilityBar probabilities={analysis.probabilities} homeTeam={match.homeTeam} awayTeam={match.awayTeam} size="lg" />
+    <Section first title="Forecast" labelId="forecast" note="Statistical estimate">
+      <ProbabilityBar
+        probabilities={analysis.probabilities}
+        homeTeam={match.homeTeam}
+        awayTeam={match.awayTeam}
+        size="lg"
+        pick={analysis.likelyOutcome}
+      />
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <StatTile
-          label="Predicted score"
-          value={`${analysis.predictedScore.home} – ${analysis.predictedScore.away}`}
-          hint="Most likely scoreline for the favoured outcome"
-        />
-        <StatTile
+      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
+        <Figure display label="Predicted score" value={`${analysis.predictedScore.home} – ${analysis.predictedScore.away}`} />
+        <Figure
+          display
           label="Expected goals"
           value={`${analysis.expectedGoals.home.toFixed(1)} – ${analysis.expectedGoals.away.toFixed(1)}`}
-          hint="Average goals the model expects"
         />
-        <StatTile label="Data confidence" value={<span className="capitalize">{analysis.confidence.level}</span>} hint={analysis.confidence.reason} />
-      </div>
+        <div className="col-span-2 sm:col-span-1">
+          <Figure label="Data confidence" value={capitalise(analysis.confidence.level)} hint={analysis.confidence.reason} />
+        </div>
+      </dl>
 
-      <p className="mt-6 text-[15px] leading-relaxed text-ink/90">{analysis.summary}</p>
+      <p className="mt-5 text-[15px] text-ink">{analysis.summary}</p>
 
       {actual && (
-        <p
-          className={`mt-4 flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${
-            modelWasRight ? 'border-lime/30 bg-lime/5 text-lime' : 'border-pitch-600 text-muted'
-          }`}
-        >
+        <p className={`mt-3 flex items-center gap-2 text-sm ${modelWasRight ? 'text-lime' : 'text-muted'}`}>
           {modelWasRight ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
-          Result: {outcomeLabel(actual, match)}. The model {modelWasRight ? 'called it correctly' : `leaned towards ${outcomeLabel(analysis.likelyOutcome, match).toLowerCase()}`}.
+          Result: {outcomeLabel(actual, match)}. The model{' '}
+          {modelWasRight ? 'called it correctly' : `leaned towards ${analysis.likelyOutcome === 'DRAW' ? 'a draw' : outcomeLabel(analysis.likelyOutcome, match)}`}.
         </p>
       )}
-
-      <p className="mt-4 flex items-start gap-2 text-xs text-muted">
-        <Info size={14} className="mt-px shrink-0" aria-hidden="true" />
-        {analysis.disclaimer}
-      </p>
+      <p className="meta mt-3">{analysis.disclaimer}</p>
+      {/* Room reserved for a future scoreline-probability heatmap. */}
     </Section>
   );
 }
 
+/** Each factor's contribution as a bar growing left (favours away) or right (favours home) from the centre. */
 function FactorBreakdown({ match, analysis }) {
-  const chartData = analysis.factors.map((f) => ({
-    name: f.label,
-    value: Math.round(f.contribution * 1000) / 10, // percentage points of edge
-    available: f.available,
-  }));
-  // Symmetric axis rounded up to a multiple of 5 so zero sits in the middle.
-  const max = Math.ceil(Math.max(5, ...chartData.map((d) => Math.abs(d.value))) / 5) * 5;
-  const ticks = [-max, -max / 2, 0, max / 2, max];
+  const rows = analysis.factors.map((f) => ({ ...f, points: Math.round(f.contribution * 1000) / 10 }));
+  const max = Math.max(5, ...rows.map((r) => Math.abs(r.points)));
 
   return (
-    <Section eyebrow="Why the model thinks this" title="Factor breakdown">
-      <div className="mb-2 flex justify-between text-xs font-medium">
-        <span className="text-sky">← Favours {match.awayTeam}</span>
-        <span className="text-lime">Favours {match.homeTeam} →</span>
+    <Section title="Why the model leans this way" labelId="factors" note="Contribution to the edge, in points">
+      <div className="mb-1 grid grid-cols-2 gap-3 text-[13px]" aria-hidden="true">
+        <span className="truncate text-sky">← {match.awayTeam}</span>
+        <span className="truncate text-right text-lime">{match.homeTeam} →</span>
       </div>
-      <div className="h-56" aria-hidden="true">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={chartData} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid horizontal={false} stroke={GRID} />
-            <XAxis type="number" domain={[-max, max]} ticks={ticks} tick={{ fill: MUTED, fontSize: 11 }} tickFormatter={(v) => `${v > 0 ? '+' : ''}${v}`} stroke={GRID} />
-            <YAxis type="category" dataKey="name" width={112} tick={{ fill: '#F5F7F5', fontSize: 12 }} stroke={GRID} />
-            <ReferenceLine x={0} stroke={MUTED} />
-            <Tooltip {...tooltipStyle} formatter={(v) => [`${v > 0 ? '+' : ''}${v} pts`, 'Contribution']} />
-            <Bar dataKey="value" radius={[2, 2, 2, 2]} barSize={18}>
-              {chartData.map((d) => (
-                <Cell key={d.name} fill={!d.available ? GRID : d.value >= 0 ? LIME : SKY} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      <ul className="mt-5 divide-y divide-pitch-700 border-t border-pitch-700">
-        {analysis.factors.map((f) => (
-          <li key={f.key} className="grid gap-1 py-3 sm:grid-cols-[9rem_1fr_auto] sm:items-center sm:gap-4">
-            <span className="text-sm font-semibold">{f.label}</span>
-            <span className="text-sm text-muted">{f.explanation}</span>
-            <span className="text-xs whitespace-nowrap text-muted tabular-nums">
-              weight {Math.round(f.appliedWeight * 100)}%
-              {f.appliedWeight !== f.baseWeight && <span className="opacity-60"> (base {Math.round(f.baseWeight * 100)}%)</span>}
-            </span>
-          </li>
-        ))}
+      <ul className="divide-y divide-pitch-700">
+        {rows.map((f) => {
+          const favours = f.points > 0 ? match.homeTeam : f.points < 0 ? match.awayTeam : null;
+          return (
+            <li key={f.key} className="py-3">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-medium text-ink">{f.label}</span>
+                <span className="meta tabular text-right">
+                  {f.available ? signed(f.points) : 'No data'} · weight {Math.round(f.appliedWeight * 100)}%
+                  {f.appliedWeight !== f.baseWeight && <span> (base {Math.round(f.baseWeight * 100)}%)</span>}
+                </span>
+              </div>
+              <div className="relative mt-2 h-1.5 rounded-full bg-pitch-700" aria-hidden="true">
+                <span className="absolute -inset-y-[3px] left-1/2 w-px bg-subtle" />
+                {f.available && f.points !== 0 && (
+                  <span
+                    className={`absolute inset-y-0 ${f.points > 0 ? 'left-1/2 rounded-r-full bg-lime' : 'right-1/2 rounded-l-full bg-sky'}`}
+                    style={{ width: `${(Math.abs(f.points) / max) * 50}%` }}
+                  />
+                )}
+              </div>
+              <p className="mt-2 text-[13px] text-muted">
+                {f.explanation}
+                {favours && <span className="sr-only">{` Favours ${favours} by ${Math.abs(f.points)} points.`}</span>}
+              </p>
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );
 }
 
+/** Paired comparison bars: home grows left from the centre, away grows right, scaled to the larger value. */
+function ComparisonRow({ label, home, away, format = (v) => v, bars = true }) {
+  const max = Math.max(Number(home) || 0, Number(away) || 0);
+  const pct = (value) => (max > 0 ? `${((Number(value) || 0) / max) * 100}%` : '0%');
+  return (
+    <div className="py-2.5">
+      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-baseline gap-2 text-sm">
+        <span className="tabular font-medium text-ink">{home == null ? '–' : format(home)}</span>
+        <span className="text-center text-[13px] text-muted">{label}</span>
+        <span className="tabular text-right font-medium text-ink">{away == null ? '–' : format(away)}</span>
+      </div>
+      {bars && (
+        <div className="mt-1.5 grid grid-cols-2 gap-1" aria-hidden="true">
+          <div className="flex h-1 justify-end overflow-hidden rounded-full bg-pitch-700">
+            <span className="h-full rounded-full bg-lime" style={{ width: pct(home) }} />
+          </div>
+          <div className="flex h-1 overflow-hidden rounded-full bg-pitch-700">
+            <span className="h-full rounded-full bg-sky" style={{ width: pct(away) }} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TeamComparison({ match, analysis }) {
   const { home, away } = analysis.teams;
-  const chartData = [
-    { name: 'Scored / game', home: home.goalsForPerGame ?? 0, away: away.goalsForPerGame ?? 0 },
-    { name: 'Conceded / game', home: home.goalsAgainstPerGame ?? 0, away: away.goalsAgainstPerGame ?? 0 },
-    { name: 'Pts / game (last 5)', home: home.recentPointsPerGame ?? 0, away: away.recentPointsPerGame ?? 0 },
-  ];
-  const rows = [
-    { label: 'Played', home: home.matchesPlayed, away: away.matchesPlayed },
-    { label: 'Won – Drawn – Lost', home: `${home.wins}–${home.draws}–${home.losses}`, away: `${away.wins}–${away.draws}–${away.losses}` },
-    { label: 'Goals for', home: home.goalsFor, away: away.goalsFor },
-    { label: 'Goals against', home: home.goalsAgainst, away: away.goalsAgainst },
-  ];
-
+  const oneDecimal = (v) => Number(v).toFixed(1);
   return (
-    <Section eyebrow="This season, before kickoff" title="Team comparison">
-      <div className="h-60" aria-hidden="true">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={chartData} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
-            <CartesianGrid vertical={false} stroke={GRID} />
-            <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 11 }} stroke={GRID} interval={0} />
-            <YAxis tick={{ fill: MUTED, fontSize: 11 }} stroke={GRID} allowDecimals />
-            <Tooltip {...tooltipStyle} />
-            <Legend wrapperStyle={{ fontSize: 12, color: MUTED }} />
-            <Bar dataKey="home" name={match.homeTeam} fill={LIME} radius={[2, 2, 0, 0]} />
-            <Bar dataKey="away" name={match.awayTeam} fill={SKY} radius={[2, 2, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+    <Section title="This season" labelId="season" note="League matches before kickoff">
+      <div className="grid grid-cols-2 gap-3 pb-2 text-[13px] font-medium">
+        <span className="flex min-w-0 items-center gap-2">
+          <TeamCrest name={match.homeTeam} logo={match.homeTeamLogo} size="xs" />
+          <span className="truncate">{match.homeTeam}</span>
+        </span>
+        <span className="flex min-w-0 items-center justify-end gap-2">
+          <span className="truncate">{match.awayTeam}</span>
+          <TeamCrest name={match.awayTeam} logo={match.awayTeamLogo} size="xs" />
+        </span>
       </div>
-
-      <table className="mt-5 w-full text-sm">
-        <caption className="sr-only">Season statistics for both teams</caption>
-        <thead>
-          <tr className="border-b border-pitch-700 text-xs text-muted">
-            <th scope="col" className="py-2 text-left font-semibold text-lime">{match.homeTeam}</th>
-            <th scope="col" className="py-2 text-center font-normal">Stat</th>
-            <th scope="col" className="py-2 text-right font-semibold text-sky">{match.awayTeam}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr className="border-b border-pitch-700">
-            <td className="py-2.5"><FormGuide form={home.form} /></td>
-            <th scope="row" className="py-2.5 text-center text-xs font-normal text-muted">Form</th>
-            <td className="py-2.5"><div className="flex justify-end"><FormGuide form={away.form} /></div></td>
-          </tr>
-          {rows.map((row) => (
-            <tr key={row.label} className="border-b border-pitch-700 last:border-0">
-              <td className="stat-number py-2.5 text-lg">{row.home}</td>
-              <th scope="row" className="py-2.5 text-center text-xs font-normal text-muted">{row.label}</th>
-              <td className="stat-number py-2.5 text-right text-lg">{row.away}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="divide-y divide-pitch-700 border-t border-pitch-700">
+        <div className="flex items-center justify-between gap-2 py-2.5">
+          <FormGuide form={home.form} />
+          <span className="text-[13px] text-muted">Form</span>
+          <FormGuide form={away.form} />
+        </div>
+        <ComparisonRow label="Played" home={home.matchesPlayed} away={away.matchesPlayed} bars={false} />
+        <ComparisonRow
+          label="Won – drawn – lost"
+          home={`${home.wins}–${home.draws}–${home.losses}`}
+          away={`${away.wins}–${away.draws}–${away.losses}`}
+          bars={false}
+        />
+        <ComparisonRow label="Goals scored per game" home={home.goalsForPerGame} away={away.goalsForPerGame} format={oneDecimal} />
+        <ComparisonRow label="Goals conceded per game" home={home.goalsAgainstPerGame} away={away.goalsAgainstPerGame} format={oneDecimal} />
+        <ComparisonRow label="Points per game, last five" home={home.recentPointsPerGame} away={away.recentPointsPerGame} format={oneDecimal} />
+        <ComparisonRow
+          label="Goals for – against"
+          home={`${home.goalsFor}–${home.goalsAgainst}`}
+          away={`${away.goalsFor}–${away.goalsAgainst}`}
+          bars={false}
+        />
+      </div>
     </Section>
   );
 }
 
-function RecentMatches({ title, team }) {
+const RESULT_STYLES = { W: 'bg-lime text-pitch-900', D: 'bg-pitch-600 text-ink', L: 'bg-danger/85 text-pitch-900' };
+const RESULT_WORDS = { W: 'Win', D: 'Draw', L: 'Loss' };
+
+function RecentMatches({ name, logo, team }) {
   return (
     <div>
-      <h3 className="mb-3 text-xl">{title}</h3>
+      <h3 className="mb-1 flex items-center gap-2 text-sm font-medium">
+        <TeamCrest name={name} logo={logo} size="xs" /> {name}
+      </h3>
       {team.recentMatches.length === 0 ? (
-        <p className="text-sm text-muted">No finished matches yet this season.</p>
+        <p className="py-2 text-sm text-muted">No finished matches yet this season.</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-pitch-700">
           {team.recentMatches.map((m) => (
-            <li key={m.matchId} className="flex items-center gap-3 rounded-md bg-pitch-900 px-3 py-2 text-sm">
-              <span
-                className={`grid h-6 w-6 shrink-0 place-items-center rounded-sm font-display text-xs font-bold ${
-                  m.result === 'W' ? 'bg-lime text-pitch-900' : m.result === 'D' ? 'bg-draw' : 'bg-danger/80 text-pitch-900'
-                }`}
-              >
-                {m.result}
+            <li key={m.matchId} className="flex items-center gap-3 py-2 text-sm">
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-[4px] text-[11px] font-semibold ${RESULT_STYLES[m.result]}`}>
+                <span className="sr-only">{RESULT_WORDS[m.result]}: </span>
+                <span aria-hidden="true">{m.result}</span>
               </span>
-              <span className="w-5 text-xs text-muted">{m.venue === 'H' ? 'vs' : '@'}</span>
-              <TeamCrest name={m.opponent} logo={m.opponentLogo} size="sm" />
+              <span className="w-5 text-[13px] text-subtle">{m.venue === 'H' ? 'vs' : 'at'}</span>
+              <TeamCrest name={m.opponent} logo={m.opponentLogo} size="xs" />
               <span className="flex-1 truncate">{m.opponent}</span>
               <span className="stat-number text-base">
                 {m.scored}–{m.conceded}
@@ -286,35 +274,25 @@ function RecentMatches({ title, team }) {
 function HeadToHead({ match, analysis, source }) {
   const h2h = analysis.headToHead;
   return (
-    <Section eyebrow={`Last ${h2h.meetings || 0} meetings`} title="Head to head">
+    <Section title="Head to head" labelId="h2h" note={h2h.meetings ? `Last ${h2h.meetings} meetings` : null}>
       {h2h.meetings === 0 ? (
         <p className="text-sm text-muted">
           {source === 'unavailable'
-            ? 'Head-to-head history could not be loaded from the data provider, so this factor was left out of the forecast.'
-            : 'These teams have no recorded meetings in the available data.'}
+            ? 'Head-to-head history couldn’t be loaded from the data provider, so this factor was left out of the forecast.'
+            : 'No previous meetings in the available data, so this factor was left out of the forecast.'}
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-3 text-center">
-            <div>
-              <p className="stat-number text-4xl text-lime">{h2h.homeWins}</p>
-              <p className="truncate text-xs text-muted">{match.homeTeam} wins</p>
-            </div>
-            <div>
-              <p className="stat-number text-4xl text-muted">{h2h.draws}</p>
-              <p className="text-xs text-muted">Draws</p>
-            </div>
-            <div>
-              <p className="stat-number text-4xl text-sky">{h2h.awayWins}</p>
-              <p className="truncate text-xs text-muted">{match.awayTeam} wins</p>
-            </div>
-          </div>
-          <ul className="mt-5 divide-y divide-pitch-700 border-t border-pitch-700">
+          <p className="text-sm text-muted">
+            <span className="text-ink">{match.homeTeam}</span> {plural(h2h.homeWins, 'win')} · {plural(h2h.draws, 'draw')} ·{' '}
+            <span className="text-ink">{match.awayTeam}</span> {plural(h2h.awayWins, 'win')}
+          </p>
+          <ul className="mt-3 divide-y divide-pitch-700 border-t border-pitch-700">
             {h2h.recent.map((m) => (
-              <li key={m.kickoffAt} className="grid grid-cols-[5.5rem_1fr_auto_1fr] items-center gap-2 py-2.5 text-sm">
-                <span className="text-xs text-muted">{formatDate(m.kickoffAt, { weekday: undefined, year: 'numeric' })}</span>
+              <li key={m.kickoffAt} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 py-2.5 text-sm">
+                <span className="meta">{formatDate(m.kickoffAt, { weekday: undefined, year: 'numeric' })}</span>
                 <span className="truncate text-right">{m.homeTeam}</span>
-                <span className="stat-number rounded bg-pitch-900 px-2 text-base">
+                <span className="stat-number text-base">
                   {m.homeScore}–{m.awayScore}
                 </span>
                 <span className="truncate">{m.awayTeam}</span>
@@ -351,13 +329,21 @@ function YourPrediction({ match }) {
       <div>
         <p className="text-sm text-muted">Log in to save your own prediction for this match and track how you do.</p>
         <div className="mt-4 flex gap-2">
-          <Link to="/login" state={{ from: location.pathname }} className="btn-primary flex-1">Log in</Link>
-          <Link to="/register" state={{ from: location.pathname }} className="btn-secondary flex-1">Sign up</Link>
+          <Link to="/login" state={{ from: location.pathname }} className="btn-primary flex-1">
+            Log in
+          </Link>
+          <Link to="/register" state={{ from: location.pathname }} className="btn-secondary flex-1">
+            Sign up
+          </Link>
         </div>
       </div>
     );
   } else if (loadError) {
-    body = <p role="alert" className="text-sm text-danger">{loadError.message}</p>;
+    body = (
+      <p role="alert" className="text-sm text-danger">
+        {loadError.message}
+      </p>
+    );
   } else if (prediction === undefined) {
     body = <Spinner label="Loading your prediction" />;
   } else {
@@ -380,10 +366,10 @@ function YourPrediction({ match }) {
   }
 
   return (
-    <section className="card relative overflow-hidden p-5 sm:p-6" aria-labelledby="your-prediction">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-lime" aria-hidden="true" />
-      <p className="eyebrow">Your call</p>
-      <h2 id="your-prediction" className="mt-0.5 mb-5 text-3xl">Make a prediction</h2>
+    <section className="card border-t-2 border-t-lime p-5" aria-labelledby="your-prediction">
+      <h2 id="your-prediction" className="section-title mb-4">
+        Your prediction
+      </h2>
       {body}
       {flash && (
         <p role="status" className="mt-3 flex items-center gap-1.5 text-sm text-lime">
@@ -391,8 +377,8 @@ function YourPrediction({ match }) {
         </p>
       )}
       {isAuthenticated && (
-        <Link to="/predictions" className="mt-5 inline-block text-xs font-medium text-muted hover:text-lime">
-          View all my predictions →
+        <Link to="/predictions" className="mt-4 inline-block text-[13px] text-muted hover:text-ink">
+          All my predictions →
         </Link>
       )}
     </section>
@@ -401,17 +387,15 @@ function YourPrediction({ match }) {
 
 function LoadingView() {
   return (
-    <div role="status" aria-label="Loading match analysis">
-      <div className="border-b border-pitch-700 bg-pitch-950">
-        <div className="container-page flex items-center justify-center gap-8 py-14">
-          <Skeleton className="h-24 w-24 rounded-full" />
-          <Skeleton className="h-14 w-28" />
-          <Skeleton className="h-24 w-24 rounded-full" />
-        </div>
+    <div className="container-page py-6" role="status" aria-label="Loading match analysis">
+      <div className="flex items-center justify-center gap-10 border-b border-pitch-700 py-10">
+        <Skeleton className="h-16 w-16 rounded-full" />
+        <Skeleton className="h-12 w-24" />
+        <Skeleton className="h-16 w-16 rounded-full" />
       </div>
-      <div className="container-page mt-8 grid gap-6 lg:grid-cols-3">
-        <Skeleton className="h-96 lg:col-span-2" />
-        <Skeleton className="h-72" />
+      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <Skeleton className="h-80" />
+        <Skeleton className="h-56" />
       </div>
     </div>
   );
@@ -425,9 +409,15 @@ export default function MatchDetailsPage() {
   if (error) {
     return (
       <div className="container-page py-12">
-        <ErrorState title={error.status === 404 ? 'Match not found' : 'Analysis unavailable'} error={error} onRetry={error.status === 404 ? undefined : reload} />
+        <ErrorState
+          title={error.status === 404 ? 'Match not found' : 'Analysis unavailable'}
+          error={error}
+          onRetry={error.status === 404 ? undefined : reload}
+        />
         <div className="mt-6 text-center">
-          <Link to="/dashboard" className="btn-ghost"><ArrowLeft size={16} aria-hidden="true" /> Back to fixtures</Link>
+          <Link to="/dashboard" className="btn-ghost">
+            <ArrowLeft size={16} aria-hidden="true" /> Back to matches
+          </Link>
         </div>
       </div>
     );
@@ -436,48 +426,36 @@ export default function MatchDetailsPage() {
   const { match, analysis } = data;
 
   return (
-    <div className="animate-fade-up">
-      <div className="container-page flex flex-wrap items-center justify-between gap-3 py-4">
-        <Link to="/dashboard" className="btn-ghost -ml-3"><ArrowLeft size={16} aria-hidden="true" /> All fixtures</Link>
+    <div className="container-page py-4 sm:py-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Link to="/dashboard" className="btn-ghost -ml-3 px-3">
+          <ArrowLeft size={16} aria-hidden="true" /> Matches
+        </Link>
         <DataSourceBadge meta={meta} />
       </div>
-      <Scoreboard match={match} />
 
-      <div className="container-page mt-8 grid items-start gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <MatchHeader match={match} />
+
+      {/* The prediction panel follows the forecast on small screens and sits in a sticky side column on desktop. */}
+      <div className="mt-8 grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
           <Forecast match={match} analysis={analysis} />
+        </div>
+        <aside className="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <YourPrediction match={match} />
+        </aside>
+        <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-2">
           <FactorBreakdown match={match} analysis={analysis} />
           <TeamComparison match={match} analysis={analysis} />
-          <Section eyebrow="Last five league matches" title="Recent results">
+          <Section title="Recent form" labelId="recent" note="Last five league matches">
             <div className="grid gap-6 md:grid-cols-2">
-              <RecentMatches title={match.homeTeam} team={analysis.teams.home} />
-              <RecentMatches title={match.awayTeam} team={analysis.teams.away} />
+              <RecentMatches name={match.homeTeam} logo={match.homeTeamLogo} team={analysis.teams.home} />
+              <RecentMatches name={match.awayTeam} logo={match.awayTeamLogo} team={analysis.teams.away} />
             </div>
           </Section>
           <HeadToHead match={match} analysis={analysis} source={meta?.headToHeadSource} />
+          <ModelExplainer title="How this forecast is calculated" />
         </div>
-
-        <aside className="space-y-6 lg:sticky lg:top-24">
-          <YourPrediction match={match} />
-          <section className="card p-5 text-sm">
-            <h2 className="mb-3 text-xl">How the model works</h2>
-            <p className="text-muted">
-              Five weighted factors give one side an edge. That edge splits the expected goals, and a Poisson goal model turns them
-              into win, draw and loss probabilities. Missing data is skipped and its weight shared out.
-            </p>
-            <ul className="mt-4 space-y-2">
-              {analysis.factors.map((f) => (
-                <li key={f.key} className="flex items-center gap-3">
-                  <span className="w-28 text-xs text-muted">{f.label}</span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-pitch-700">
-                    <span className="block h-full bg-lime" style={{ width: `${f.baseWeight * 100 * 2.5}%` }} />
-                  </span>
-                  <span className="w-9 text-right text-xs tabular-nums">{Math.round(f.baseWeight * 100)}%</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
       </div>
     </div>
   );

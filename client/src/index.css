@@ -1,36 +1,31 @@
 @import 'tailwindcss';
 
 /* ---------------------------------------------------------------------------
-   Design tokens — Against the Odds visual identity
+   Design tokens — Against the Odds
+   Near-neutral dark surfaces with a hint of green; lime is reserved for primary
+   actions, active states, live matches and the model's pick.
+   Contrast on the page background: ink 16:1 · muted 8.2:1 · subtle 5.7:1.
    --------------------------------------------------------------------------- */
 @theme {
-  --color-pitch-950: #0b120e;
-  --color-pitch-900: #101914; /* primary background */
-  --color-pitch-800: #192820; /* surface */
-  --color-pitch-700: #22362b; /* raised surface / borders */
-  --color-pitch-600: #2f4739; /* strong borders */
-  --color-lime: #c7fa54; /* primary accent (home) */
-  --color-lime-dim: #9fcf3a;
-  --color-sky: #7dd3fc; /* away team accent */
-  --color-draw: #5b6e62; /* draw */
-  --color-ink: #f5f7f5; /* primary text */
-  --color-muted: #94a39a; /* secondary text */
+  --color-pitch-950: #0b0f0d; /* inset: inputs, tracks */
+  --color-pitch-900: #0e1211; /* page background */
+  --color-pitch-800: #151a18; /* surface (used sparingly) */
+  --color-pitch-700: #232a27; /* borders, hover surface */
+  --color-pitch-600: #2f3834; /* strong borders */
+  --color-lime: #c7fa54; /* brand accent */
+  --color-lime-dim: #a9d943;
+  --color-sky: #7dd3fc; /* away side in probability bars */
+  --color-draw: #4d5752; /* draw segment */
+  --color-ink: #eceeed; /* primary text */
+  --color-muted: #a3aea8; /* secondary text */
+  --color-subtle: #859089; /* tertiary text: metadata, captions */
   --color-danger: #ff7a6b;
 
   --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --animate-fade-up: fade-up 0.4s ease-out both;
-  --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
-
-  @keyframes fade-up {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes pulse-dot {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
-  }
+  --radius-control: 6px;
+  --radius-panel: 10px;
 }
 
 @layer base {
@@ -39,17 +34,20 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-pitch-900 font-sans text-ink antialiased;
-    font-feature-settings: 'tnum' 1, 'cv11' 1; /* tabular numbers line up in stats */
+    @apply bg-pitch-900 font-sans text-[15px] leading-relaxed text-ink antialiased;
+    font-feature-settings: 'cv11' 1, 'ss01' 1;
   }
   h1, h2, h3 {
-    @apply font-display font-bold uppercase tracking-tight;
+    @apply font-semibold tracking-tight text-ink;
   }
   ::selection {
     @apply bg-lime text-pitch-900;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-lime;
+    @apply rounded-[4px] outline-2 outline-offset-2 outline-lime;
+  }
+  summary {
+    cursor: pointer;
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -61,24 +59,48 @@
 
 /* Base button, defined as a utility so other classes can @apply it (Tailwind v4 rule). */
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-(--radius-control) px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 @layer components {
   .container-page {
-    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-[1120px] px-4 sm:px-6;
   }
+
+  /* Typography scale */
+  .display-title {
+    @apply text-[2.25rem] leading-[1.1] font-semibold tracking-[-0.02em] sm:text-[2.5rem];
+  }
+  .page-title {
+    @apply text-[1.625rem] leading-tight font-semibold tracking-[-0.015em] sm:text-[1.75rem];
+  }
+  .section-title {
+    @apply text-lg leading-snug font-semibold;
+  }
+  .meta {
+    @apply text-[13px] text-subtle;
+  }
+  .stat-number {
+    @apply font-display font-semibold tabular-nums;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Surfaces */
   .card {
-    @apply rounded-lg border border-pitch-700 bg-pitch-800;
+    @apply rounded-(--radius-panel) border border-pitch-700 bg-pitch-800;
   }
-  .eyebrow {
-    @apply font-display text-xs font-semibold tracking-[0.18em] text-muted uppercase;
+  .list-panel {
+    @apply divide-y divide-pitch-700 overflow-hidden rounded-(--radius-panel) border border-pitch-700;
   }
+
+  /* Buttons */
   .btn-primary {
-    @apply btn bg-lime text-pitch-900 hover:bg-[#d6ff7a] active:bg-lime-dim;
+    @apply btn bg-lime text-pitch-900 hover:bg-[#d4ff70] active:bg-lime-dim;
   }
   .btn-secondary {
-    @apply btn border border-pitch-600 bg-pitch-800 text-ink hover:border-muted hover:bg-pitch-700;
+    @apply btn border border-pitch-600 text-ink hover:border-subtle hover:bg-pitch-800;
   }
   .btn-ghost {
     @apply btn text-muted hover:bg-pitch-800 hover:text-ink;
@@ -86,19 +108,48 @@
   .btn-danger {
     @apply btn border border-danger/40 text-danger hover:bg-danger/10;
   }
+
+  /* Segmented control (status filters) */
+  .segmented {
+    @apply inline-flex rounded-(--radius-control) border border-pitch-700 p-0.5;
+  }
+  .segmented > button {
+    @apply rounded-[4px] px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-muted transition-colors hover:text-ink;
+  }
+  .segmented > button[aria-pressed='true'] {
+    @apply bg-pitch-700 text-ink;
+  }
+
+  /* Forms */
   .input {
-    @apply w-full rounded-md border border-pitch-600 bg-pitch-950 px-3 py-2.5 text-sm text-ink placeholder:text-muted/70 transition-colors hover:border-muted focus:border-lime focus:outline-none;
+    @apply w-full rounded-(--radius-control) border border-pitch-600 bg-pitch-950 px-3 py-2 text-sm text-ink placeholder:text-subtle transition-colors hover:border-subtle focus:border-lime focus:outline-none;
   }
   .input[aria-invalid='true'] {
     @apply border-danger;
   }
-  .stat-number {
-    @apply font-display font-bold tabular-nums;
+
+  /* Collapsible sections (<details>) */
+  .disclosure > summary {
+    @apply flex list-none items-center justify-between gap-3 py-3 text-[15px] font-medium text-ink;
   }
-  /* Faint pitch markings used behind hero sections */
-  .pitch-lines {
-    background-image:
-      radial-gradient(circle at 50% 50%, transparent 0 139px, rgb(199 250 84 / 0.06) 140px 141px, transparent 142px),
-      linear-gradient(90deg, transparent calc(50% - 0.5px), rgb(199 250 84 / 0.06) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    margin-right: 0.25rem;
+    border-right: 1.5px solid var(--color-muted);
+    border-bottom: 1.5px solid var(--color-muted);
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 150ms;
+  }
+  .disclosure[open] > summary::after {
+    transform: translateY(2px) rotate(-135deg);
+  }
+  .disclosure > summary:hover::after {
+    border-color: var(--color-ink);
   }
 }

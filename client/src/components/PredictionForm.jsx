@@ -101,11 +101,11 @@ export default function PredictionForm({ match, prediction, locked = false, onSa
   if (prediction && !editing) {
     return (
       <div>
-        <p className="eyebrow">Your pick</p>
-        <p className="mt-1 font-display text-3xl font-bold uppercase">
+        <p className="meta">Your pick</p>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-lg font-semibold">
           {outcomeLabel(prediction.predictedOutcome, match)}
           {prediction.predictedHomeScore !== null && (
-            <span className="ml-2 text-lime">
+            <span className="stat-number text-2xl leading-none text-lime">
               {prediction.predictedHomeScore}–{prediction.predictedAwayScore}
             </span>
           )}
@@ -126,7 +126,7 @@ export default function PredictionForm({ match, prediction, locked = false, onSa
             <Trash2 size={15} aria-hidden="true" /> Delete
           </button>
         </div>
-        {locked && <p className="mt-3 text-xs text-muted">This match has kicked off, so the prediction can no longer be edited.</p>}
+        {locked && <p className="meta mt-3">This match has kicked off, so the prediction can no longer be edited.</p>}
         {deleteDialog}
       </div>
     );
@@ -138,22 +138,22 @@ export default function PredictionForm({ match, prediction, locked = false, onSa
 
   const options = [
     { value: 'HOME', label: match.homeTeam, sub: 'Home win', crest: <TeamCrest name={match.homeTeam} logo={match.homeTeamLogo} size="sm" /> },
-    { value: 'DRAW', label: 'Draw', sub: 'Level', crest: <span className="font-display text-lg font-bold text-muted">=</span> },
+    { value: 'DRAW', label: 'Draw', sub: 'Level', crest: <span className="text-base font-semibold text-subtle">=</span> },
     { value: 'AWAY', label: match.awayTeam, sub: 'Away win', crest: <TeamCrest name={match.awayTeam} logo={match.awayTeamLogo} size="sm" /> },
   ];
 
   return (
     <form onSubmit={handleSubmit} noValidate>
       <fieldset>
-        <legend className="eyebrow mb-2">1 · Who wins?</legend>
+        <legend className="mb-2 text-[13px] font-medium text-muted">Result</legend>
         <div className="grid grid-cols-3 gap-2">
           {options.map((option) => (
             <label
               key={option.value}
               className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-md border px-2 py-3 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-lime ${
                 outcome === option.value
-                  ? 'border-lime bg-lime/10 text-ink'
-                  : 'border-pitch-600 bg-pitch-950 text-muted hover:border-muted hover:text-ink'
+                  ? 'border-lime bg-lime/[0.07] text-ink'
+                  : 'border-pitch-600 text-muted hover:border-subtle hover:text-ink'
               }`}
             >
               <input
@@ -166,8 +166,8 @@ export default function PredictionForm({ match, prediction, locked = false, onSa
                 className="sr-only"
               />
               <span className="grid h-6 place-items-center">{option.crest}</span>
-              <span className="w-full truncate text-xs font-semibold sm:text-sm">{option.label}</span>
-              <span className="text-[10px] tracking-wide uppercase opacity-70">{option.sub}</span>
+              <span className="w-full text-[13px] leading-tight font-medium break-words">{option.label}</span>
+              <span className="text-[11px] text-subtle">{option.sub}</span>
             </label>
           ))}
         </div>
@@ -175,14 +175,14 @@ export default function PredictionForm({ match, prediction, locked = false, onSa
       </fieldset>
 
       <fieldset className="mt-5">
-        <legend className="eyebrow mb-2">
-          2 · Exact score <span className="tracking-normal normal-case">(optional)</span>
+        <legend className="mb-2 text-[13px] font-medium text-muted">
+          Score <span className="text-subtle">(optional)</span>
         </legend>
         <div className="flex items-center gap-3">
           <label className="flex-1">
             <span className="sr-only">{match.homeTeam} goals</span>
             <input
-              className="input stat-number text-center text-2xl"
+              className="input stat-number py-1.5 text-center text-2xl"
               inputMode="numeric"
               placeholder="0"
               value={homeScore}
@@ -191,13 +191,13 @@ export default function PredictionForm({ match, prediction, locked = false, onSa
               aria-invalid={Boolean(errors.predictedScore)}
             />
           </label>
-          <span className="font-display text-2xl text-muted" aria-hidden="true">
+          <span className="text-xl text-subtle" aria-hidden="true">
             –
           </span>
           <label className="flex-1">
             <span className="sr-only">{match.awayTeam} goals</span>
             <input
-              className="input stat-number text-center text-2xl"
+              className="input stat-number py-1.5 text-center text-2xl"
               inputMode="numeric"
               placeholder="0"
               value={awayScore}

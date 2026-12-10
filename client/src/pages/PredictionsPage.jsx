@@ -1,19 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Clock, Pencil, Target, Trash2, XCircle } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useApi } from '../hooks/useApi.js';
-import { useAuth } from '../context/AuthContext.jsx';
 import TeamCrest from '../components/TeamCrest.jsx';
-import StatusBadge from '../components/StatusBadge.jsx';
 import PredictionForm from '../components/PredictionForm.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import { EmptyState, ErrorState, Skeleton } from '../components/States.jsx';
-import { actualOutcome, formatDateTime, isFinished, isUpcoming, outcomeLabel } from '../utils/format.js';
+import { EmptyState, ErrorState, RowSkeletonList, Skeleton } from '../components/States.jsx';
+import { actualOutcome, formatDate, formatTime, hasScore, isUpcoming, outcomeLabel, shortStatus } from '../utils/format.js';
 
 const FILTERS = [
   { value: 'all', label: 'All' },
-  { value: 'pending', label: 'Pending' },
+  { value: 'pending', label: 'Awaiting result' },
   { value: 'settled', label: 'Settled' },
 ];
 
@@ -32,34 +30,36 @@ function isEditable(match) {
   return isUpcoming(match.status) && new Date(match.kickoffAt) > new Date();
 }
 
-function Stat({ label, value, accent }) {
-  return (
-    <div className="card p-4">
-      <p className="eyebrow">{label}</p>
-      <p className={`stat-number mt-1 text-4xl leading-none ${accent ? 'text-lime' : ''}`}>{value}</p>
-    </div>
-  );
+const RESULT_TEXT = {
+  pending: { text: 'Awaiting result', className: 'text-subtle' },
+  correct: { text: 'Correct', className: 'text-lime' },
+  exact: { text: 'Exact score', className: 'text-lime' },
+  wrong: { text: 'Missed', className: 'text-danger' },
+};
+
+function ResultLabel({ result }) {
+  const key = result.state === 'correct' && result.exact ? 'exact' : result.state;
+  const { text, className } = RESULT_TEXT[key];
+  return <span className={`text-[13px] font-medium ${className}`}>{text}</span>;
 }
 
-function ResultChip({ result }) {
-  if (result.state === 'pending') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
-        <Clock size={14} aria-hidden="true" /> Pending
-      </span>
-    );
-  }
-  if (result.state === 'correct') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-lime">
-        <CheckCircle2 size={14} aria-hidden="true" /> {result.exact ? 'Exact score!' : 'Correct'}
-      </span>
-    );
-  }
+function RecordSummary({ stats }) {
+  const items = [
+    { label: 'Predictions', value: stats.total },
+    { label: 'Awaiting result', value: stats.pending },
+    { label: 'Correct', value: stats.correct },
+    { label: 'Exact scores', value: stats.exact },
+    { label: 'Accuracy', value: stats.accuracy, accent: true },
+  ];
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-danger">
-      <XCircle size={14} aria-hidden="true" /> Missed
-    </span>
+    <dl aria-label="Your record" className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-y border-pitch-700 py-4">
+      {items.map((item) => (
+        <div key={item.label} className="flex items-baseline gap-2">
+          <dt className="meta">{item.label}</dt>
+          <dd className={`stat-number order-first text-[1.625rem] leading-none ${item.accent ? 'text-lime' : ''}`}>{item.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -68,79 +68,87 @@ function PredictionRow({ prediction, onUpdated, onDeleteRequest }) {
   const { match } = prediction;
   const result = grade(prediction);
   const editable = isEditable(match);
-  const played = isFinished(match.status);
+  const scored = hasScore(match);
+  const fixture = `${match.homeTeam} vs ${match.awayTeam}`;
 
   return (
-    <li className="card p-4 sm:p-5">
-      <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-center">
-        <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-            <StatusBadge status={match.status} />
-            <span>{formatDateTime(match.kickoffAt)}</span>
-            {match.round && <span className="hidden sm:inline">· {match.round.replace('Regular Season - ', 'Matchday ')}</span>}
+    <li>
+      <div className="grid gap-x-4 gap-y-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_14rem_auto] sm:items-center">
+        {/* Fixture */}
+        <Link to={`/matches/${match.id}`} className="group -m-1 min-w-0 rounded-md p-1" aria-label={`Open analysis for ${fixture}`}>
+          <p className="meta mb-1.5">
+            {formatDate(match.kickoffAt)} · {shortStatus(match.status) || formatTime(match.kickoffAt)}
+          </p>
+          <div className="space-y-1 text-[15px]">
+            {[
+              [match.homeTeam, match.homeTeamLogo, match.homeScore],
+              [match.awayTeam, match.awayTeamLogo, match.awayScore],
+            ].map(([name, logo, score]) => (
+              <div key={name} className="flex items-center gap-2.5">
+                <TeamCrest name={name} logo={logo} size="xs" />
+                <span className="truncate group-hover:text-lime">{name}</span>
+                {scored && <span className="stat-number ml-auto pl-2 text-base sm:ml-2">{score}</span>}
+              </div>
+            ))}
           </div>
-          <Link to={`/matches/${match.id}`} className="group flex items-center gap-2 sm:gap-3">
-            <TeamCrest name={match.homeTeam} logo={match.homeTeamLogo} size="sm" />
-            <span className="truncate font-semibold group-hover:text-lime">{match.homeTeam}</span>
-            <span className="stat-number shrink-0 rounded bg-pitch-900 px-2 text-lg">
-              {played ? `${match.homeScore}–${match.awayScore}` : 'vs'}
-            </span>
-            <span className="truncate font-semibold group-hover:text-lime">{match.awayTeam}</span>
-            <TeamCrest name={match.awayTeam} logo={match.awayTeamLogo} size="sm" />
-          </Link>
-        </div>
+        </Link>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-pitch-700 pt-3 md:justify-end md:border-0 md:pt-0">
-          <div className="md:text-right">
-            <p className="text-xs text-muted">Your pick</p>
-            <p className="font-display text-xl font-bold uppercase">
+        {/* Pick and result */}
+        <div className="flex items-baseline justify-between gap-3 sm:block">
+          <div>
+            <p className="meta">Your pick</p>
+            <p className="mt-0.5 text-sm font-medium text-ink">
               {outcomeLabel(prediction.predictedOutcome, match)}
               {prediction.predictedHomeScore !== null && (
-                <span className="ml-1.5 text-lime">
+                <span className="tabular ml-1.5 whitespace-nowrap text-muted">
                   {prediction.predictedHomeScore}–{prediction.predictedAwayScore}
                 </span>
               )}
             </p>
-            <ResultChip result={result} />
           </div>
-          <div className="flex gap-1">
-            {editable && (
-              <button
-                type="button"
-                className="btn-ghost px-3"
-                onClick={() => setEditing((v) => !v)}
-                aria-expanded={editing}
-                aria-label={`Edit prediction for ${match.homeTeam} vs ${match.awayTeam}`}
-              >
-                <Pencil size={16} aria-hidden="true" />
-                <span className="hidden sm:inline">Edit</span>
-              </button>
-            )}
+          <ResultLabel result={result} />
+        </div>
+
+        {/* Actions */}
+        <div className="-mr-2 flex justify-end gap-1">
+          {editable && (
             <button
               type="button"
-              className="btn-ghost px-3 hover:text-danger"
-              onClick={() => onDeleteRequest(prediction)}
-              aria-label={`Delete prediction for ${match.homeTeam} vs ${match.awayTeam}`}
+              className="btn-ghost h-9 px-2.5"
+              onClick={() => setEditing((v) => !v)}
+              aria-expanded={editing}
+              aria-label={`Edit prediction for ${fixture}`}
             >
-              <Trash2 size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">Delete</span>
+              <Pencil size={15} aria-hidden="true" />
+              <span className="sm:sr-only">Edit</span>
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            className="btn-ghost h-9 px-2.5 hover:text-danger"
+            onClick={() => onDeleteRequest(prediction)}
+            aria-label={`Delete prediction for ${fixture}`}
+          >
+            <Trash2 size={15} aria-hidden="true" />
+            <span className="sm:sr-only">Delete</span>
+          </button>
         </div>
       </div>
 
       {editing && (
-        <div className="mt-4 border-t border-pitch-700 pt-4 md:max-w-md">
-          <PredictionForm
-            match={match}
-            prediction={prediction}
-            startEditing
-            onSaved={(updated) => {
-              onUpdated(updated);
-              setEditing(false);
-            }}
-            onCancel={() => setEditing(false)}
-          />
+        <div className="border-t border-pitch-700 bg-pitch-950/40 px-4 py-4">
+          <div className="max-w-sm">
+            <PredictionForm
+              match={match}
+              prediction={prediction}
+              startEditing
+              onSaved={(updated) => {
+                onUpdated(updated);
+                setEditing(false);
+              }}
+              onCancel={() => setEditing(false)}
+            />
+          </div>
         </div>
       )}
     </li>
@@ -148,7 +156,6 @@ function PredictionRow({ prediction, onUpdated, onDeleteRequest }) {
 }
 
 export default function PredictionsPage() {
-  const { user } = useAuth();
   const { data, error, loading, reload, setData } = useApi((signal) => api.getPredictions(signal), []);
   const [filter, setFilter] = useState('all');
   const [toDelete, setToDelete] = useState(null);
@@ -191,82 +198,80 @@ export default function PredictionsPage() {
 
   return (
     <div className="container-page py-8 sm:py-10">
-      <header>
-        <p className="eyebrow">{user?.name}</p>
-        <h1 className="mt-1 text-5xl sm:text-6xl">My predictions</h1>
-      </header>
+      <div className="mx-auto max-w-3xl">
+        <header>
+          <h1 className="page-title">My predictions</h1>
+          <p className="mt-1 text-sm text-muted">Your calls are locked at kickoff and graded when the final whistle goes.</p>
+        </header>
 
-      {loading && (
-        <div className="mt-8 space-y-3" role="status" aria-label="Loading predictions">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}
+        {loading && (
+          <div className="mt-6 space-y-6" role="status" aria-label="Loading predictions">
+            <Skeleton className="h-14 w-full" />
+            <RowSkeletonList count={4} label="Loading predictions" />
           </div>
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28" />)}
-        </div>
-      )}
+        )}
 
-      {!loading && error && <div className="mt-8"><ErrorState title="Could not load predictions" error={error} onRetry={reload} /></div>}
+        {!loading && error && (
+          <div className="mt-8">
+            <ErrorState title="Couldn’t load your predictions" error={error} onRetry={reload} />
+          </div>
+        )}
 
-      {!loading && !error && (
-        <>
-          <section aria-label="Your record" className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Predictions" value={stats.total} />
-            <Stat label="Awaiting result" value={stats.pending} />
-            <Stat label="Correct outcomes" value={stats.correct} />
-            <Stat label="Accuracy" value={stats.accuracy} accent />
-          </section>
+        {!loading && !error && (
+          <>
+            <RecordSummary stats={stats} />
 
-          {notice && (
-            <p role="status" className={`mt-4 text-sm ${notice.type === 'error' ? 'text-danger' : 'text-lime'}`}>{notice.text}</p>
-          )}
+            {notice && (
+              <p role="status" className={`mt-4 text-sm ${notice.type === 'error' ? 'text-danger' : 'text-lime'}`}>
+                {notice.text}
+              </p>
+            )}
 
-          {predictions.length === 0 ? (
-            <div className="mt-8">
-              <EmptyState
-                icon={Target}
-                title="No predictions yet"
-                message="Pick an upcoming match, check the statistical analysis, then make your own call."
-                action={<Link to="/dashboard" className="btn-primary">Browse fixtures</Link>}
-              />
-            </div>
-          ) : (
-            <>
-              <div className="mt-8 mb-4 flex gap-1 rounded-md bg-pitch-800 p-1 sm:w-fit" role="group" aria-label="Filter predictions">
-                {FILTERS.map((f) => (
-                  <button
-                    key={f.value}
-                    type="button"
-                    aria-pressed={filter === f.value}
-                    onClick={() => setFilter(f.value)}
-                    className={`flex-1 rounded px-4 py-1.5 text-sm font-semibold transition-colors sm:flex-none ${
-                      filter === f.value ? 'bg-lime text-pitch-900' : 'text-muted hover:text-ink'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+            {predictions.length === 0 ? (
+              <div className="mt-8">
+                <EmptyState
+                  title="No predictions yet"
+                  message="Open an upcoming match, read the forecast, then make your own call."
+                  action={
+                    <Link to="/dashboard" className="btn-primary">
+                      Browse matches
+                    </Link>
+                  }
+                />
               </div>
-              {visible.length === 0 ? (
-                <p className="card px-4 py-10 text-center text-sm text-muted">No {filter} predictions.</p>
-              ) : (
-                <ul className="space-y-3">
-                  {visible.map((p) => (
-                    <PredictionRow
-                      key={p.id}
-                      prediction={p}
-                      onDeleteRequest={setToDelete}
-                      onUpdated={(updated) => {
-                        setData((list) => list.map((item) => (item.id === updated.id ? updated : item)));
-                        setNotice({ type: 'success', text: 'Prediction updated.' });
-                      }}
-                    />
+            ) : (
+              <>
+                <div className="segmented mt-6 mb-3 flex w-full sm:inline-flex sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none" role="group" aria-label="Filter predictions">
+                  {FILTERS.map((f) => (
+                    <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
+                      {f.label}
+                    </button>
                   ))}
-                </ul>
-              )}
-            </>
-          )}
-        </>
-      )}
+                </div>
+                {visible.length === 0 ? (
+                  <p className="list-panel px-4 py-10 text-center text-sm text-muted">
+                    {filter === 'pending' ? 'Nothing awaiting a result.' : 'No settled predictions yet.'}
+                  </p>
+                ) : (
+                  <ul className="list-panel">
+                    {visible.map((p) => (
+                      <PredictionRow
+                        key={p.id}
+                        prediction={p}
+                        onDeleteRequest={setToDelete}
+                        onUpdated={(updated) => {
+                          setData((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+                          setNotice({ type: 'success', text: 'Prediction updated.' });
+                        }}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </div>
 
       <ConfirmDialog
         open={Boolean(toDelete)}
