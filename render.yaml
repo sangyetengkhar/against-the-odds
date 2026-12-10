@@ -1,0 +1,32 @@
+# Render Blueprint for the Express API (the React client is deployed on Vercel).
+# In Render: New + → Blueprint → pick this repository. You'll be asked for the `sync: false` values.
+services:
+  - type: web
+    name: against-the-odds-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL # Neon connection string (ends with ?sslmode=require)
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_ORIGIN # your Vercel URL, e.g. https://against-the-odds.vercel.app
+        sync: false
+      - key: FOOTBALL_API_KEY
+        sync: false
+      - key: FOOTBALL_LEAGUE_ID
+        value: "39"
+      - key: FOOTBALL_SEASON
+        value: "2026"
+      - key: FOOTBALL_CACHE_TTL_MINUTES
+        value: "60"
+      - key: LOCK_STARTED_MATCHES
+        value: "true"

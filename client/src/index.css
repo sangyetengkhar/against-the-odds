@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------------------
+   Design tokens — Against the Odds visual identity
+   --------------------------------------------------------------------------- */
+@theme {
+  --color-pitch-950: #0b120e;
+  --color-pitch-900: #101914; /* primary background */
+  --color-pitch-800: #192820; /* surface */
+  --color-pitch-700: #22362b; /* raised surface / borders */
+  --color-pitch-600: #2f4739; /* strong borders */
+  --color-lime: #c7fa54; /* primary accent (home) */
+  --color-lime-dim: #9fcf3a;
+  --color-sky: #7dd3fc; /* away team accent */
+  --color-draw: #5b6e62; /* draw */
+  --color-ink: #f5f7f5; /* primary text */
+  --color-muted: #94a39a; /* secondary text */
+  --color-danger: #ff7a6b;
+
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --animate-fade-up: fade-up 0.4s ease-out both;
+  --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-pitch-900 font-sans text-ink antialiased;
+    font-feature-settings: 'tnum' 1, 'cv11' 1; /* tabular numbers line up in stats */
+  }
+  h1, h2, h3 {
+    @apply font-display font-bold uppercase tracking-tight;
+  }
+  ::selection {
+    @apply bg-lime text-pitch-900;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-lime;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Base button, defined as a utility so other classes can @apply it (Tailwind v4 rule). */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .card {
+    @apply rounded-lg border border-pitch-700 bg-pitch-800;
+  }
+  .eyebrow {
+    @apply font-display text-xs font-semibold tracking-[0.18em] text-muted uppercase;
+  }
+  .btn-primary {
+    @apply btn bg-lime text-pitch-900 hover:bg-[#d6ff7a] active:bg-lime-dim;
+  }
+  .btn-secondary {
+    @apply btn border border-pitch-600 bg-pitch-800 text-ink hover:border-muted hover:bg-pitch-700;
+  }
+  .btn-ghost {
+    @apply btn text-muted hover:bg-pitch-800 hover:text-ink;
+  }
+  .btn-danger {
+    @apply btn border border-danger/40 text-danger hover:bg-danger/10;
+  }
+  .input {
+    @apply w-full rounded-md border border-pitch-600 bg-pitch-950 px-3 py-2.5 text-sm text-ink placeholder:text-muted/70 transition-colors hover:border-muted focus:border-lime focus:outline-none;
+  }
+  .input[aria-invalid='true'] {
+    @apply border-danger;
+  }
+  .stat-number {
+    @apply font-display font-bold tabular-nums;
+  }
+  /* Faint pitch markings used behind hero sections */
+  .pitch-lines {
+    background-image:
+      radial-gradient(circle at 50% 50%, transparent 0 139px, rgb(199 250 84 / 0.06) 140px 141px, transparent 142px),
+      linear-gradient(90deg, transparent calc(50% - 0.5px), rgb(199 250 84 / 0.06) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+  }
+}

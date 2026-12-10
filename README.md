@@ -1,0 +1,344 @@
+# Against the Odds
+
+**Predict the unpredictable.**
+
+Against the Odds is a full-stack football analytics app. It shows Premier League fixtures from a real football API and gives each match a transparent statistical forecast. Users can also create, edit and delete their own match predictions.
+
+> Built for the CSC372 final term project. This is an analytics app, **not** a gambling or betting service.
+
+**Live app:** _add your Vercel URL here after deploying_
+**API:** _add your Render URL here_ (health check: `/api/health`)
+
+---
+
+## Contents
+
+1. [Features](#features)
+2. [Tech stack](#tech-stack)
+3. [Architecture](#architecture)
+4. [Prediction engine](#prediction-engine)
+5. [Database schema](#database-schema)
+6. [REST API](#rest-api)
+7. [Local setup](#local-setup)
+8. [Environment variables](#environment-variables)
+9. [Deployment (Neon + Render + Vercel)](#deployment)
+10. [API-Football plan limits](#api-football-plan-limits)
+11. [Testing](#testing)
+12. [Design choices](#design-choices)
+13. [Challenges and solutions](#challenges-and-solutions)
+14. [Learning outcomes](#learning-outcomes)
+15. [Future improvements](#future-improvements)
+
+---
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| **Landing page** | A hero section with a live preview of the next fixture's forecast, a feature overview, an explanation of the model and calls to action. |
+| **Match Centre** (`/dashboard`) | Upcoming, live and finished fixtures with crests, competition, matchday, kickoff time and status. You can filter by status and matchday and search by team. The next three fixtures are featured at the top. |
+| **Match analysis** (`/matches/:id`) | Scoreboard, win/draw/loss probabilities, predicted score, expected goals and data confidence. Also a factor contribution chart, a team comparison chart, the stats table, form guides, recent results and head-to-head. Finished matches show whether the model called the result. |
+| **Your predictions** | Logged-in users pick home, draw or away and can add an exact score. Picks can be edited until kickoff and deleted at any time. One prediction per user per match. |
+| **My Predictions** (`/predictions`) | Every saved pick with match info, status, actual result, a Correct / Missed / Exact score label, accuracy stats, filters, inline editing and a delete confirmation. |
+| **Authentication** | Register, log in and log out. Passwords are hashed with bcrypt and sessions use JWTs. Pages and API routes are protected, and the session survives a page refresh. |
+| **Data transparency** | Every page says whether the football data is *live*, *cached* or *development sample data*. Stale data shows a warning. |
+
+## Tech stack
+
+- **Frontend:** React 19, Vite, Tailwind CSS v4, React Router, Recharts, Lucide icons (JavaScript, client-side rendering)
+- **Backend:** Node.js, Express 5, `pg` (plain parameterized SQL, no ORM), `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `dotenv`
+- **Database:** PostgreSQL (Neon in production)
+- **External API:** [API-Football](https://www.api-football.com/) v3 (API-Sports)
+- **Hosting:** Vercel (client), Render (API), Neon (database)
+- **Testing:** Node's built-in test runner (`node:test`), plus ESLint for both apps
+
+## Architecture
+
+```
+against-the-odds/
+├── client/                 React app (Vite)
+│   └── src/
+│       ├── components/     MatchCard, ProbabilityBar, PredictionForm, ConfirmDialog, States…
+│       ├── context/        AuthContext (session state)
+│       ├── hooks/          useApi (loading / error / data for any request)
+│       ├── layouts/        AppLayout (skip link, navbar, footer)
+│       ├── pages/          Landing, Dashboard, MatchDetails, Predictions, Auth, NotFound
+│       ├── services/       api.js (fetch wrapper; the only place that knows the API URL)
+│       └── utils/          format.js (dates, statuses, outcomes)
+├── server/                 Express API
+│   ├── src/
+│   │   ├── config/         env.js (validated config), db.js (pg pool)
+│   │   ├── routes/         URL → middleware → controller
+│   │   ├── controllers/    HTTP in / JSON out
+│   │   ├── models/         SQL queries only
+│   │   ├── services/       footballService (API-Football + caching), predictionEngine, devFixtures
+│   │   ├── middleware/     auth (JWT), validate, errorHandler
+│   │   └── utils/          AppError
+│   ├── scripts/            initDb.js, checkFootballApi.js
+│   └── tests/              engine unit tests, API integration tests, football service tests
+├── database/schema.sql     Tables, constraints, indexes
+├── render.yaml             Render blueprint for the API
+└── client/vercel.json      SPA routing for Vercel
+```
+
+**Request flow:** `route → validation middleware → (auth middleware) → controller → model / service → PostgreSQL or API-Football`. Every error goes to one error handler, which returns `{ "error": { "message", "details?" } }` with the correct status code. Successful responses use `{ "data", "meta?" }`.
+
+**Football data flow:** the browser never calls API-Football. Here is what the Express server does instead:
+
+1. One request (`/fixtures?league=39&season=2026`) fetches **the whole season**, including results.
+2. The server upserts those fixtures into the `matches` table, which works as a persistent cache.
+3. Until the copy is older than `FOOTBALL_CACHE_TTL_MINUTES` (default 60), every request is served from PostgreSQL. That is roughly 24 API calls per day at most, well inside the free plan's 100.
+4. Head-to-head history (`/fixtures/headtohead`) is fetched for each pairing when needed and cached for 12 hours.
+5. If the provider fails (network error, rate limit, plan restriction), the API serves the last saved data and marks it `stale` with a warning. After a failure it waits 5 minutes before trying again. With no saved data it returns `429` or `503` and a clear message. Match data is never invented.
+
+When no `FOOTBALL_API_KEY` is set, the server uses `devFixtures.js` instead. That is a **fictional** "Development League" with made-up clubs, generated with a fixed random seed. The UI shows a yellow "Development sample data" badge whenever this data is in use. It exists only so the app can be built before API access is ready. The deployed app should use the real API.
+
+## Prediction engine
+
+File: [`server/src/services/predictionEngine.js`](server/src/services/predictionEngine.js). It uses no machine learning. The same inputs always give the same output, and it is unit-tested.
+
+1. **Team profiles.** Only finished matches that kicked off *before* the fixture are used, so there's no peeking at the future. For each team the engine measures:
+   - recent form: points per game over the last 5 matches
+   - goals scored per game
+   - goals conceded per game
+
+   Small samples are pulled toward the league average, with a prior worth 3 matches. So a team with no matches yet gets league-average numbers, not a division by zero.
+2. **Factor scores.** Each factor becomes a number from −1 (favours the away side) to +1 (favours the home side):
+
+   | Factor | Weight | Formula |
+   | --- | --- | --- |
+   | Recent form | 35% | `(ppgHome − ppgAway) / 3` |
+   | Attack | 25% | `(gfHome − gfAway) / (gfHome + gfAway)` |
+   | Defence | 20% | `(gaAway − gaHome) / (gaHome + gaAway)` |
+   | Home advantage | 10% | always `+1` for the home team |
+   | Head-to-head | 10% | `(homeWins − awayWins) / meetings` (last 10) |
+
+   The weighted sum is the **edge**. If a factor has no data (usually head-to-head), its weight is shared among the others in proportion, so the weights that are used still add up to 100%. The proposed weights were kept as they were; redistribution is the only change.
+3. **Expected goals.** The expected total goals is `(homeAttack + awayDefence)/2 + (awayAttack + homeDefence)/2`, clamped between 1.2 and 4.8. The edge decides how that total is split: `homeShare = 0.5 + 0.3 × edge`.
+4. **Probabilities.** Goals for each side are modelled as independent Poisson variables. All 121 scorelines from 0–0 to 10–10 are summed into home/draw/away, then normalised. They are rounded with the largest-remainder method, so they **always add up to exactly 100%**. The predicted score is the most likely scoreline within the most likely outcome, so the score and the pick always agree.
+5. **Explanation.** Each factor gets a plain-English sentence. The engine also returns a summary naming the biggest factor, a data-confidence level and a disclaimer.
+
+## Database schema
+
+Defined in [`database/schema.sql`](database/schema.sql) and safe to run more than once.
+
+```
+users (id PK, name, email, password_hash, created_at)
+  └─ unique index on LOWER(email)
+
+matches (id PK, external_match_id UNIQUE, league_id, season, competition, competition_logo, round, venue,
+         home_team_id, home_team, home_team_logo, away_team_id, away_team, away_team_logo,
+         kickoff_at, status, home_score, away_score, updated_at)
+  └─ CHECK scores ≥ 0, CHECK home_team_id <> away_team_id, index (league_id, season, kickoff_at)
+
+predictions (id PK, user_id FK→users ON DELETE CASCADE, match_id FK→matches ON DELETE CASCADE,
+             predicted_outcome CHECK IN ('HOME','DRAW','AWAY'), predicted_home_score, predicted_away_score,
+             created_at, updated_at)
+  ├─ UNIQUE (user_id, match_id)            one prediction per user per match
+  ├─ CHECK both scores given or neither
+  └─ CHECK score agrees with outcome       e.g. HOME requires home > away
+```
+
+**Changes from the original proposal:** `matches` gained `league_id`, `season`, `round`, `venue`, `competition_logo`, `home_team_id` and `away_team_id`. The team ids are needed to compute team statistics. Names alone aren't reliable keys. The other columns are used for filtering and display. Every query uses `$1, $2…` placeholders, so none is open to SQL injection.
+
+## REST API
+
+Base URL: `http://localhost:4000/api` (local) or `https://<render-service>.onrender.com/api`.
+🔒 = requires `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Description | Success | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/health` | API, database and football-provider status | 200 | 503 |
+| POST | `/auth/register` | `{ name, email, password }` → `{ user, token }` | 201 | 400, 409, 429 |
+| POST | `/auth/login` | `{ email, password }` → `{ user, token }` | 200 | 400, 401, 429 |
+| POST | `/auth/logout` 🔒 | Ends the session (client discards the token) | 204 | 401 |
+| GET | `/auth/me` 🔒 | Current user | 200 | 401, 404 |
+| GET | `/matches` | Fixtures. Query: `status=upcoming\|live\|finished\|all`, `team`, `round` | 200 | 429, 503 |
+| GET | `/matches/:id` | One fixture | 200 | 400, 404 |
+| GET | `/matches/:id/analysis` | Fixture + statistical forecast | 200 | 400, 404 |
+| GET | `/predictions` 🔒 | My predictions (optional `?matchId=`) | 200 | 400, 401 |
+| POST | `/predictions` 🔒 | `{ matchId, predictedOutcome, predictedHomeScore?, predictedAwayScore? }` | 201 | 400, 401, 404, 409 |
+| PUT | `/predictions/:id` 🔒 | `{ predictedOutcome, predictedHomeScore?, predictedAwayScore? }` | 200 | 400, 401, 403, 404, 409 |
+| DELETE | `/predictions/:id` 🔒 | Delete my prediction | 204 | 401, 403, 404 |
+
+- `409` on predictions means one of two things: you already have a prediction for that match, or the match has kicked off (predictions lock at kickoff).
+- `403` means the prediction belongs to another user.
+- Validation errors (`400`) include per-field messages in `error.details`.
+
+Example:
+
+```bash
+curl -X POST http://localhost:4000/api/predictions \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"matchId": 171, "predictedOutcome": "HOME", "predictedHomeScore": 2, "predictedAwayScore": 1}'
+```
+
+## Local setup
+
+Requirements: Node.js 20+ and PostgreSQL 14+.
+
+```bash
+# 1. Install
+cd server && npm install
+cd ../client && npm install
+
+# 2. Create a database
+createdb against_the_odds
+
+# 3. Configure
+cp server/.env.example server/.env    # then edit DATABASE_URL, JWT_SECRET, FOOTBALL_API_KEY
+cp client/.env.example client/.env
+
+# 4. Create tables
+cd server && npm run db:init
+
+# 5. (Optional) confirm your API-Football key and season
+npm run check:api
+
+# 6. Run (two terminals)
+cd server && npm run dev        # http://localhost:4000
+cd client && npm run dev        # http://localhost:5173
+```
+
+If `FOOTBALL_API_KEY` is empty, the app runs on clearly labelled development fixtures.
+
+## Environment variables
+
+**server/.env**
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | ✅ | PostgreSQL connection string. For Neon, include `?sslmode=require`. |
+| `JWT_SECRET` | ✅ | Long random string for signing tokens: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `JWT_EXPIRES_IN` | | Token lifetime (default `7d`) |
+| `CLIENT_ORIGIN` | ✅ in prod | Allowed frontend origin(s), comma-separated (CORS) |
+| `FOOTBALL_API_KEY` | ✅ in prod | API-Football key from dashboard.api-football.com |
+| `FOOTBALL_LEAGUE_ID` | | Default `39` (Premier League) |
+| `FOOTBALL_SEASON` | | Starting year of the season, default `2026` (= 2026/27) |
+| `FOOTBALL_CACHE_TTL_MINUTES` | | How long synced fixtures stay fresh (default `60`) |
+| `FOOTBALL_DATA_SOURCE` | | Force `api` or `fixtures` |
+| `LOCK_STARTED_MATCHES` | | `true` (default) blocks creating or editing predictions after kickoff |
+| `TEST_DATABASE_URL` | | Separate database for `npm test`. **The tests drop and recreate its tables.** |
+| `PORT` | | Default `4000` (Render sets this automatically) |
+
+**client/.env**
+
+| Variable | Description |
+| --- | --- |
+| `VITE_API_URL` | API base URL without `/api`, e.g. `https://against-the-odds-api.onrender.com` |
+
+`.env` files are git-ignored. Only the `.env.example` files with placeholders are committed.
+
+## Deployment
+
+### 1. Database — Neon
+1. Create a project at [neon.tech](https://neon.tech) and copy the **connection string** (it ends with `?sslmode=require`).
+2. Create the tables from your machine:
+   ```bash
+   cd server
+   DATABASE_URL="postgresql://…neon.tech/neondb?sslmode=require" npm run db:init
+   ```
+   or `psql "<connection string>" -f database/schema.sql`.
+
+### 2. API — Render
+1. Push the repository to GitHub.
+2. In Render, go to **New → Blueprint** and select the repository. It reads [`render.yaml`](render.yaml), which sets the root directory to `server`, the build command to `npm ci`, the start command to `npm start` and the health check to `/api/health`.
+3. Enter the prompted values:
+   - `DATABASE_URL`: the Neon string
+   - `FOOTBALL_API_KEY`
+   - `CLIENT_ORIGIN`: put a placeholder for now and update it after step 3
+
+   `JWT_SECRET` is generated automatically.
+4. After it deploys, open `https://<service>.onrender.com/api/health` and check that it reports `"database": "ok"` and `"dataSource": "api-football"`.
+   *The free Render plan sleeps when idle, so the first request after a while can take about 50 seconds. Open the health URL a minute before your demo.*
+
+### 3. Frontend — Vercel
+1. Import the GitHub repository in Vercel and set **Root Directory** to `client`. Vite is detected automatically, with build command `npm run build` and output `dist`.
+2. Add the environment variable `VITE_API_URL=https://<service>.onrender.com`.
+3. Deploy. [`client/vercel.json`](client/vercel.json) rewrites all paths to `index.html`, so routes like `/matches/123` work on refresh.
+4. Copy the Vercel URL into Render's `CLIENT_ORIGIN` (no trailing slash). Render redeploys automatically.
+
+### 4. Production smoke test
+Register → browse fixtures → open a match → save a prediction → edit it → delete it → refresh (still logged in, data persists) → log out → `/predictions` redirects to `/login`.
+
+## API-Football plan limits
+
+- The free plan allows **100 requests per day**, which reset at 00:00 UTC. It also has a per-minute limit. The caching strategy above keeps normal use far below this.
+- On some plans, **the free tier only covers certain seasons**. Run `npm run check:api` (it uses 2 requests) to see your plan and whether `FOOTBALL_SEASON` is available.
+- If the current season is blocked on your plan, you have two options:
+  1. Upgrade the plan. This keeps live upcoming fixtures.
+  2. Set `FOOTBALL_SEASON` to a season your plan allows **and** `LOCK_STARTED_MATCHES=false`. The data is still genuine, but historical, and users can predict past matches. Explain this in your demo if you choose it.
+
+## Testing
+
+```bash
+cd server && npm test     # 47 tests: engine unit tests, API integration tests (real Postgres), mocked API-Football tests
+cd server && npm run lint
+cd client && npm run lint && npm run build
+```
+
+What the automated tests cover:
+- probabilities sum to 100
+- determinism
+- missing-data handling with no NaN
+- head-to-head perspective
+- no future data used
+- register, login and logout with validation, duplicate email (409) and wrong password (401)
+- protected routes (401)
+- full prediction CRUD
+- ownership enforcement (403)
+- predictions locked at kickoff (409)
+- 404s and malformed JSON (400)
+- API-Football normalisation, database caching, stale fallback on plan errors, and 429/503 surfacing
+
+Manual browser checks were also done on the development data: the register/login validation messages, create → edit → delete through the UI, persistence after reload, logout, the protected-route redirect, and the mobile layout at 375px.
+
+## Design choices
+
+- **Visual identity.** A dark "floodlit pitch" palette (`#101914` / `#192820`), with a single lime accent (`#C7FA54`) for the home side and sky blue for the away side, so charts read the same everywhere. Barlow Condensed is used for headings and numbers, Inter for body text. Faint pitch markings appear behind hero sections. Cards are kept flat with small corner radii, and gradients and glassmorphism are avoided.
+- **The analysis page is the centrepiece.** It goes from the headline numbers (probabilities, predicted score) to *why* (factor chart plus sentences) to the evidence (team stats, recent results, head-to-head).
+- **Accessibility:**
+  - semantic landmarks and a skip link
+  - visible focus rings
+  - the native `<dialog>` for confirmations
+  - radio inputs for picking an outcome
+  - `aria-live` regions for loading and errors
+  - text alternatives for the charts (every chart is also explained as a list or table)
+  - support for `prefers-reduced-motion`
+- **JWT in an `Authorization` header (not cookies).** The client (Vercel) and API (Render) run on different domains. Cross-site cookies need `SameSite=None` and are blocked by some browsers. Bearer tokens work reliably across domains. The trade-off: the token lives in `localStorage`, so the app avoids rendering untrusted HTML, and React escapes output by default.
+- **PostgreSQL as the API cache.** It survives Render restarts and keeps API usage predictable. It also gives predictions a real foreign key to a match.
+- **No ORM, TypeScript or extra state library.** This keeps the code small and easy to explain, as the brief asked.
+
+## Challenges and solutions
+
+These are technical problems that came up while the code was being built. Add your own experiences here as well.
+
+| Challenge | Solution |
+| --- | --- |
+| A 100-requests/day API quota, while every page needs football data | One season-wide request, stored in PostgreSQL with a TTL, all statistics computed locally, and a 5-minute back-off after failures |
+| Building and testing before an API key was available | A seeded, clearly labelled fictional league (`devFixtures.js`), plus mocked-`fetch` tests for the real API-Football code path |
+| A forecast could disagree with its own predicted score (for example 0–0 shown while a home win was favoured) | The predicted score is the most likely scoreline *within the most likely outcome* |
+| Rounded probabilities summing to 99 or 101 | Largest-remainder rounding, covered by unit tests |
+| Tailwind v4 refuses to `@apply` a custom class (`btn`) | Defined it with `@utility btn { … }` |
+| A blank page caused by `useEffect(() => window.scrollTo(0, 0))`: newer Chromium returns a Promise from `scrollTo`, and React treated it as a cleanup function | Used a block body so the effect returns nothing |
+
+## Learning outcomes
+
+_To be written by the project author. Describe what you learned in your own words. Some prompts:_
+- _What did designing a layered Express API (routes, controllers, models, services) teach you?_
+- _What did you learn about authentication, JWTs and protecting user-owned data?_
+- _What was it like turning raw football statistics into probabilities?_
+- _What did deploying across three platforms (Neon, Render, Vercel) involve?_
+
+## Future improvements
+
+- More competitions (La Liga, Champions League) with a competition switcher
+- Shorter cache TTL during live matches so live scores update more often
+- A leaderboard comparing users' accuracy, and a points system for exact scores
+- Back-testing the model against past seasons and tuning the weights with real accuracy data
+- httpOnly-cookie sessions behind a same-domain proxy, and refresh tokens
+- End-to-end browser tests (for example Playwright)
+
+## Screenshots
+
+_Add screenshots of the landing page, match centre, match analysis and My Predictions here after deployment._
