@@ -17,7 +17,6 @@ coverage/
 .vercel
 
 # Local editor and tooling configuration
-.claude/
 .vscode/
 .idea/
 
