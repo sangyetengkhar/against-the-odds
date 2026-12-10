@@ -21,7 +21,7 @@ export default function TeamCrest({ name, logo, size = 'md' }) {
   return (
     <span
       aria-hidden="true"
-      className={`${sizeClass} grid shrink-0 place-items-center rounded-full border border-pitch-600 bg-pitch-800 font-semibold text-muted`}
+      className={`${sizeClass} grid shrink-0 place-items-center rounded-full border border-line-strong bg-surface font-semibold text-muted`}
     >
       {initials(name)}
     </span>

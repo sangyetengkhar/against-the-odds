@@ -32,8 +32,8 @@ function isEditable(match) {
 
 const RESULT_TEXT = {
   pending: { text: 'Awaiting result', className: 'text-subtle' },
-  correct: { text: 'Correct', className: 'text-lime' },
-  exact: { text: 'Exact score', className: 'text-lime' },
+  correct: { text: 'Correct', className: 'text-accent-strong' },
+  exact: { text: 'Exact score', className: 'text-accent-strong' },
   wrong: { text: 'Missed', className: 'text-danger' },
 };
 
@@ -49,14 +49,14 @@ function RecordSummary({ stats }) {
     { label: 'Awaiting result', value: stats.pending },
     { label: 'Correct', value: stats.correct },
     { label: 'Exact scores', value: stats.exact },
-    { label: 'Accuracy', value: stats.accuracy, accent: true },
+    { label: 'Accuracy', value: stats.accuracy, accent: stats.accuracy !== '—' },
   ];
   return (
-    <dl aria-label="Your record" className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-y border-pitch-700 py-4">
+    <dl aria-label="Your record" className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4">
       {items.map((item) => (
         <div key={item.label} className="flex items-baseline gap-2">
           <dt className="meta">{item.label}</dt>
-          <dd className={`stat-number order-first text-[1.625rem] leading-none ${item.accent ? 'text-lime' : ''}`}>{item.value}</dd>
+          <dd className={`stat-number order-first text-[1.625rem] leading-none ${item.accent ? 'text-accent-strong' : ''}`}>{item.value}</dd>
         </div>
       ))}
     </dl>
@@ -86,7 +86,7 @@ function PredictionRow({ prediction, onUpdated, onDeleteRequest }) {
             ].map(([name, logo, score]) => (
               <div key={name} className="flex items-center gap-2.5">
                 <TeamCrest name={name} logo={logo} size="xs" />
-                <span className="truncate group-hover:text-lime">{name}</span>
+                <span className="truncate group-hover:text-accent-strong">{name}</span>
                 {scored && <span className="stat-number ml-auto pl-2 text-base sm:ml-2">{score}</span>}
               </div>
             ))}
@@ -136,7 +136,7 @@ function PredictionRow({ prediction, onUpdated, onDeleteRequest }) {
       </div>
 
       {editing && (
-        <div className="border-t border-pitch-700 bg-pitch-950/40 px-4 py-4">
+        <div className="border-t border-line bg-canvas px-4 py-4">
           <div className="max-w-sm">
             <PredictionForm
               match={match}
@@ -222,7 +222,7 @@ export default function PredictionsPage() {
             <RecordSummary stats={stats} />
 
             {notice && (
-              <p role="status" className={`mt-4 text-sm ${notice.type === 'error' ? 'text-danger' : 'text-lime'}`}>
+              <p role="status" className={`mt-4 text-sm ${notice.type === 'error' ? 'text-danger' : 'text-accent-strong'}`}>
                 {notice.text}
               </p>
             )}

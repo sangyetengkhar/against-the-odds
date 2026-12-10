@@ -20,7 +20,7 @@ export default function ConfirmDialog({ open, title, message, confirmLabel = 'Co
         onCancel();
       }}
       aria-labelledby="confirm-title"
-      className="m-auto w-[min(92vw,24rem)] rounded-[10px] border border-pitch-600 bg-pitch-800 p-0 text-ink backdrop:bg-black/60"
+      className="m-auto w-[min(92vw,24rem)] rounded-[10px] border border-line-strong bg-surface p-0 text-ink backdrop:bg-charcoal/50"
     >
       <div className="p-5">
         <h2 id="confirm-title" className="section-title">

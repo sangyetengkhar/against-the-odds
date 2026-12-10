@@ -9,7 +9,7 @@ function Attribution({ provider }) {
   if (!provider.url) return `${provider.attribution}.`;
   return (
     <>
-      <a href={provider.url} target="_blank" rel="noreferrer" className="text-muted underline decoration-pitch-600 underline-offset-2 hover:text-ink">
+      <a href={provider.url} target="_blank" rel="noreferrer" className="text-muted underline decoration-line-strong underline-offset-2 hover:text-ink">
         {provider.attribution}
       </a>
       .
@@ -20,14 +20,13 @@ function Attribution({ provider }) {
 function Footer() {
   const provider = useProvider();
   return (
-    <footer className="mt-16 border-t border-pitch-700">
+    <footer className="mt-16 border-t border-line">
       <div className="container-page flex flex-col gap-2 py-6 text-[13px] leading-relaxed text-subtle sm:flex-row sm:justify-between sm:gap-8">
         <p className="shrink-0">
-          <span className="font-display font-bold tracking-tight text-muted uppercase">Against the Odds</span> · Predict the unpredictable.
+          <span className="wordmark text-[13px] text-ink">Against the Odds</span> · Predict the unpredictable.
         </p>
         <p className="max-w-xl sm:text-right">
-          <Attribution provider={provider} /> Club names and crests belong to their respective owners. Forecasts are statistical
-          estimates, not betting advice.
+          <Attribution provider={provider} />
         </p>
       </div>
     </footer>
@@ -46,7 +45,7 @@ export default function AppLayout() {
     <div className="flex min-h-screen flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-lime focus:px-4 focus:py-2 focus:text-pitch-900"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-white"
       >
         Skip to content
       </a>

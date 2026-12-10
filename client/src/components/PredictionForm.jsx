@@ -105,13 +105,13 @@ export default function PredictionForm({ match, prediction, locked = false, onSa
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-lg font-semibold">
           {outcomeLabel(prediction.predictedOutcome, match)}
           {prediction.predictedHomeScore !== null && (
-            <span className="stat-number text-2xl leading-none text-lime">
+            <span className="stat-number text-2xl leading-none text-accent-strong">
               {prediction.predictedHomeScore}–{prediction.predictedAwayScore}
             </span>
           )}
         </p>
         {message?.type === 'success' && (
-          <p role="status" className="mt-2 flex items-center gap-1.5 text-sm text-lime">
+          <p role="status" className="mt-2 flex items-center gap-1.5 text-sm text-accent-strong">
             <Check size={16} aria-hidden="true" /> {message.text}
           </p>
         )}
@@ -150,10 +150,10 @@ export default function PredictionForm({ match, prediction, locked = false, onSa
           {options.map((option) => (
             <label
               key={option.value}
-              className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-md border px-2 py-3 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-lime ${
+              className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-md border px-2 py-3 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
                 outcome === option.value
-                  ? 'border-lime bg-lime/[0.07] text-ink'
-                  : 'border-pitch-600 text-muted hover:border-subtle hover:text-ink'
+                  ? 'border-accent bg-accent/[0.07] text-ink'
+                  : 'border-line-strong text-muted hover:border-subtle hover:text-ink'
               }`}
             >
               <input

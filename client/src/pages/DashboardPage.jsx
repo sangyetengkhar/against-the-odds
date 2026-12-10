@@ -58,12 +58,12 @@ function MatchweekStepper({ rounds, value, onChange, range }) {
       <label className="relative">
         <span className="sr-only">Matchweek</span>
         <select
-          className="h-9 cursor-pointer appearance-none rounded-(--radius-control) bg-transparent px-2 text-center text-[15px] font-semibold text-ink hover:bg-pitch-800"
+          className="h-9 cursor-pointer appearance-none rounded-(--radius-control) bg-transparent px-2 text-center text-[15px] font-semibold text-ink hover:bg-canvas"
           value={value}
           onChange={(event) => onChange(event.target.value)}
         >
           {rounds.map((round) => (
-            <option key={round} value={round} className="bg-pitch-800">
+            <option key={round} value={round} className="bg-surface">
               {roundLabel(round)}
             </option>
           ))}
@@ -141,7 +141,7 @@ export default function DashboardPage() {
         </header>
 
         {/* Toolbar */}
-        <section aria-label="Filter matches" className="mt-5 flex flex-col gap-3 border-y border-pitch-700 py-3 md:flex-row md:items-center md:justify-between">
+        <section aria-label="Filter matches" className="mt-5 flex flex-col gap-3 border-y border-line py-3 md:flex-row md:items-center md:justify-between">
           <div className={seasonWide ? 'opacity-40' : ''}>
             {rounds.length > 0 && (
               <MatchweekStepper rounds={rounds} value={round} onChange={setRound} range={dateRange(weekMatches)} />

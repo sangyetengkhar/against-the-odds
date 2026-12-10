@@ -11,8 +11,8 @@ export function MatchStatusCell({ match, showDate = false }) {
     <div className="text-[13px] leading-tight tabular">
       {showDate && <div className="mb-0.5 whitespace-nowrap text-subtle">{formatDate(match.kickoffAt)}</div>}
       {status ? (
-        <span className={`inline-flex items-center gap-1.5 font-medium ${live ? 'text-lime' : 'text-subtle'}`}>
-          {live && <span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />}
+        <span className={`inline-flex items-center gap-1.5 font-medium ${live ? 'text-accent-strong' : 'text-subtle'}`}>
+          {live && <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />}
           {status}
         </span>
       ) : (
@@ -24,7 +24,7 @@ export function MatchStatusCell({ match, showDate = false }) {
 
 function Score({ value, strong, live }) {
   return (
-    <span className={`stat-number w-5 text-center text-lg leading-none ${live ? 'text-lime' : strong ? 'text-ink' : 'text-subtle'}`}>
+    <span className={`stat-number w-5 text-center text-lg leading-none ${live ? 'text-accent-strong' : strong ? 'text-ink' : 'text-subtle'}`}>
       {value}
     </span>
   );
@@ -91,13 +91,13 @@ export default function MatchRow({ match, showDate = false, stacked = false }) {
     <Link
       to={`/matches/${match.id}`}
       aria-label={matchSummary(match)}
-      className={`group grid items-center gap-3 px-4 py-3 transition-colors hover:bg-pitch-800 focus-visible:-outline-offset-2 ${
+      className={`group grid items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas focus-visible:-outline-offset-2 ${
         showDate ? 'grid-cols-[5.5rem_minmax(0,1fr)_1rem]' : 'grid-cols-[4rem_minmax(0,1fr)_1rem] sm:grid-cols-[4.25rem_minmax(0,1fr)_1rem]'
       }`}
     >
       <MatchStatusCell match={match} showDate={showDate} />
       <MatchTeams match={match} stacked={stacked} />
-      <ChevronRight size={16} className="text-pitch-600 transition-colors group-hover:text-muted" aria-hidden="true" />
+      <ChevronRight size={16} className="text-line-strong transition-colors group-hover:text-muted" aria-hidden="true" />
     </Link>
   );
 }

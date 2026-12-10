@@ -1,7 +1,7 @@
 const STYLES = {
-  W: 'bg-lime text-pitch-900',
-  D: 'bg-pitch-600 text-ink',
-  L: 'bg-danger/85 text-pitch-900',
+  W: 'bg-accent-strong text-white',
+  D: 'bg-line-strong text-ink',
+  L: 'bg-loss text-white',
 };
 const WORDS = { W: 'Win', D: 'Draw', L: 'Loss' };
 

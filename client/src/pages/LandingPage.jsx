@@ -80,13 +80,13 @@ function FeaturedForecast({ data }) {
         <ProbabilityBar probabilities={analysis.probabilities} homeTeam={match.homeTeam} awayTeam={match.awayTeam} pick={analysis.likelyOutcome} />
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-pitch-700 pt-4">
+      <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4">
         <Figure label="Expected goals" value={`${analysis.expectedGoals.home.toFixed(1)} – ${analysis.expectedGoals.away.toFixed(1)}`} />
         <Figure label="Data confidence" value={analysis.confidence.level.replace(/^./, (c) => c.toUpperCase())} />
       </dl>
       <p className="mt-4 text-sm text-muted">{analysis.summary}</p>
 
-      <Link to={`/matches/${match.id}`} className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-lime hover:underline">
+      <Link to={`/matches/${match.id}`} className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent-strong hover:underline">
         Full analysis <ArrowRight size={15} aria-hidden="true" />
       </Link>
     </article>
@@ -119,7 +119,7 @@ export default function LandingPage() {
         {/* Introduction */}
         <section className="lg:col-start-1 lg:row-start-1" aria-labelledby="home-title">
           <h1 id="home-title" className="display-title">
-            Predict the <span className="text-lime">unpredictable.</span>
+            Predict the unpredictable.
           </h1>
           <p className="mt-3 max-w-md text-muted">
             Premier League forecasts built from this season’s results. See why the model leans one way, make your own call, and keep score.

@@ -21,7 +21,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // A page section: heading plus content, separated from the previous one by a thin rule (no boxes).
 function Section({ title, note, children, first = false, labelId }) {
   return (
-    <section className={first ? '' : 'border-t border-pitch-700 pt-6'} aria-labelledby={labelId}>
+    <section className={first ? '' : 'border-t border-line pt-6'} aria-labelledby={labelId}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={labelId} className="section-title">
           {title}
@@ -46,7 +46,7 @@ function HeaderTeam({ name, logo, side }) {
 function MatchHeader({ match }) {
   const scored = hasScore(match);
   return (
-    <header className="border-b border-pitch-700 pb-7">
+    <header className="border-b border-line pb-7">
       <p className="meta flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
         {match.competitionLogo && <img src={match.competitionLogo} alt="" className="h-4 w-4 rounded-sm bg-white object-contain p-px" />}
         <span className="text-muted">{match.competition}</span>
@@ -115,7 +115,7 @@ function Forecast({ match, analysis }) {
       <p className="mt-5 text-[15px] text-ink">{analysis.summary}</p>
 
       {actual && (
-        <p className={`mt-3 flex items-center gap-2 text-sm ${modelWasRight ? 'text-lime' : 'text-muted'}`}>
+        <p className={`mt-3 flex items-center gap-2 text-sm ${modelWasRight ? 'text-accent-strong' : 'text-muted'}`}>
           {modelWasRight ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
           Result: {outcomeLabel(actual, match)}. The model{' '}
           {modelWasRight ? 'called it correctly' : `leaned towards ${analysis.likelyOutcome === 'DRAW' ? 'a draw' : outcomeLabel(analysis.likelyOutcome, match)}`}.
@@ -135,10 +135,10 @@ function FactorBreakdown({ match, analysis }) {
   return (
     <Section title="Why the model leans this way" labelId="factors" note="Contribution to the edge, in points">
       <div className="mb-1 grid grid-cols-2 gap-3 text-[13px]" aria-hidden="true">
-        <span className="truncate text-sky">← {match.awayTeam}</span>
-        <span className="truncate text-right text-lime">{match.homeTeam} →</span>
+        <span className="truncate text-muted">← {match.awayTeam}</span>
+        <span className="truncate text-right font-medium text-ink">{match.homeTeam} →</span>
       </div>
-      <ul className="divide-y divide-pitch-700">
+      <ul className="divide-y divide-line">
         {rows.map((f) => {
           const favours = f.points > 0 ? match.homeTeam : f.points < 0 ? match.awayTeam : null;
           return (
@@ -150,11 +150,11 @@ function FactorBreakdown({ match, analysis }) {
                   {f.appliedWeight !== f.baseWeight && <span> (base {Math.round(f.baseWeight * 100)}%)</span>}
                 </span>
               </div>
-              <div className="relative mt-2 h-1.5 rounded-full bg-pitch-700" aria-hidden="true">
+              <div className="relative mt-2 h-1.5 rounded-full bg-line" aria-hidden="true">
                 <span className="absolute -inset-y-[3px] left-1/2 w-px bg-subtle" />
                 {f.available && f.points !== 0 && (
                   <span
-                    className={`absolute inset-y-0 ${f.points > 0 ? 'left-1/2 rounded-r-full bg-lime' : 'right-1/2 rounded-l-full bg-sky'}`}
+                    className={`absolute inset-y-0 ${f.points > 0 ? 'left-1/2 rounded-r-full bg-charcoal' : 'right-1/2 rounded-l-full bg-bar'}`}
                     style={{ width: `${(Math.abs(f.points) / max) * 50}%` }}
                   />
                 )}
@@ -184,11 +184,11 @@ function ComparisonRow({ label, home, away, format = (v) => v, bars = true }) {
       </div>
       {bars && (
         <div className="mt-1.5 grid grid-cols-2 gap-1" aria-hidden="true">
-          <div className="flex h-1 justify-end overflow-hidden rounded-full bg-pitch-700">
-            <span className="h-full rounded-full bg-lime" style={{ width: pct(home) }} />
+          <div className="flex h-1 justify-end overflow-hidden rounded-full bg-line">
+            <span className="h-full rounded-full bg-charcoal" style={{ width: pct(home) }} />
           </div>
-          <div className="flex h-1 overflow-hidden rounded-full bg-pitch-700">
-            <span className="h-full rounded-full bg-sky" style={{ width: pct(away) }} />
+          <div className="flex h-1 overflow-hidden rounded-full bg-line">
+            <span className="h-full rounded-full bg-bar" style={{ width: pct(away) }} />
           </div>
         </div>
       )}
@@ -211,7 +211,7 @@ function TeamComparison({ match, analysis }) {
           <TeamCrest name={match.awayTeam} logo={match.awayTeamLogo} size="xs" />
         </span>
       </div>
-      <div className="divide-y divide-pitch-700 border-t border-pitch-700">
+      <div className="divide-y divide-line border-t border-line">
         <div className="flex items-center justify-between gap-2 py-2.5">
           <FormGuide form={home.form} />
           <span className="text-[13px] text-muted">Form</span>
@@ -238,7 +238,7 @@ function TeamComparison({ match, analysis }) {
   );
 }
 
-const RESULT_STYLES = { W: 'bg-lime text-pitch-900', D: 'bg-pitch-600 text-ink', L: 'bg-danger/85 text-pitch-900' };
+const RESULT_STYLES = { W: 'bg-accent-strong text-white', D: 'bg-line-strong text-ink', L: 'bg-loss text-white' };
 const RESULT_WORDS = { W: 'Win', D: 'Draw', L: 'Loss' };
 
 function RecentMatches({ name, logo, team }) {
@@ -250,7 +250,7 @@ function RecentMatches({ name, logo, team }) {
       {team.recentMatches.length === 0 ? (
         <p className="py-2 text-sm text-muted">No finished matches yet this season.</p>
       ) : (
-        <ul className="divide-y divide-pitch-700">
+        <ul className="divide-y divide-line">
           {team.recentMatches.map((m) => (
             <li key={m.matchId} className="flex items-center gap-3 py-2 text-sm">
               <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-[4px] text-[11px] font-semibold ${RESULT_STYLES[m.result]}`}>
@@ -287,7 +287,7 @@ function HeadToHead({ match, analysis, source }) {
             <span className="text-ink">{match.homeTeam}</span> {plural(h2h.homeWins, 'win')} · {plural(h2h.draws, 'draw')} ·{' '}
             <span className="text-ink">{match.awayTeam}</span> {plural(h2h.awayWins, 'win')}
           </p>
-          <ul className="mt-3 divide-y divide-pitch-700 border-t border-pitch-700">
+          <ul className="mt-3 divide-y divide-line border-t border-line">
             {h2h.recent.map((m) => (
               <li key={m.kickoffAt} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 py-2.5 text-sm">
                 <span className="meta">{formatDate(m.kickoffAt, { weekday: undefined, year: 'numeric' })}</span>
@@ -366,13 +366,13 @@ function YourPrediction({ match }) {
   }
 
   return (
-    <section className="card border-t-2 border-t-lime p-5" aria-labelledby="your-prediction">
+    <section className="card border-t-2 border-t-accent p-5" aria-labelledby="your-prediction">
       <h2 id="your-prediction" className="section-title mb-4">
         Your prediction
       </h2>
       {body}
       {flash && (
-        <p role="status" className="mt-3 flex items-center gap-1.5 text-sm text-lime">
+        <p role="status" className="mt-3 flex items-center gap-1.5 text-sm text-accent-strong">
           <CheckCircle2 size={15} aria-hidden="true" /> {flash}
         </p>
       )}
@@ -388,7 +388,7 @@ function YourPrediction({ match }) {
 function LoadingView() {
   return (
     <div className="container-page py-6" role="status" aria-label="Loading match analysis">
-      <div className="flex items-center justify-center gap-10 border-b border-pitch-700 py-10">
+      <div className="flex items-center justify-center gap-10 border-b border-line py-10">
         <Skeleton className="h-16 w-16 rounded-full" />
         <Skeleton className="h-12 w-24" />
         <Skeleton className="h-16 w-16 rounded-full" />

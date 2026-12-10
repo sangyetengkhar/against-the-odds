@@ -11,7 +11,7 @@ export function Spinner({ label = 'Loading' }) {
 }
 
 export function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded bg-pitch-700/70 ${className}`} aria-hidden="true" />;
+  return <div className={`animate-pulse rounded bg-line ${className}`} aria-hidden="true" />;
 }
 
 /** Placeholder rows shaped like the fixture list. */
@@ -32,7 +32,7 @@ export function RowSkeletonList({ count = 6, label = 'Loading matches' }) {
 
 export function ErrorState({ title = 'Something went wrong', error, onRetry }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-2 rounded-(--radius-panel) border border-pitch-700 px-6 py-10 text-center">
+    <div role="alert" className="flex flex-col items-center gap-2 rounded-(--radius-panel) border border-line px-6 py-10 text-center">
       <AlertTriangle className="text-danger" size={22} aria-hidden="true" />
       <h2 className="section-title">{title}</h2>
       <p className="max-w-md text-sm text-muted">{error?.message || 'Please try again.'}</p>
@@ -47,7 +47,7 @@ export function ErrorState({ title = 'Something went wrong', error, onRetry }) {
 
 export function EmptyState({ title, message, action }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-(--radius-panel) border border-dashed border-pitch-600 px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-(--radius-panel) border border-dashed border-line-strong px-6 py-10 text-center">
       <h2 className="section-title">{title}</h2>
       {message && <p className="max-w-md text-sm text-muted">{message}</p>}
       {action && <div className="mt-2">{action}</div>}

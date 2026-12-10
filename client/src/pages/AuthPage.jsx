@@ -74,7 +74,7 @@ export default function AuthPage({ mode }) {
   return (
     <div className="container-page flex min-h-[calc(100vh-3.5rem)] items-start justify-center py-12 sm:items-center">
       <div className="w-full max-w-sm">
-        <LogoMark className="h-9 w-9" />
+        <LogoMark className="h-9 w-9 text-charcoal" />
         <h1 className="page-title mt-5">{isRegister ? 'Create your account' : 'Log in'}</h1>
         <p className="mt-1.5 text-sm text-muted">
           {isRegister
@@ -141,7 +141,7 @@ export default function AuthPage({ mode }) {
           </button>
         </form>
 
-        <p className="mt-6 border-t border-pitch-700 pt-5 text-sm text-muted">
+        <p className="mt-6 border-t border-line pt-5 text-sm text-muted">
           {isRegister ? 'Already have an account? ' : 'New here? '}
           <Link to={isRegister ? '/login' : '/register'} state={location.state} className="font-medium text-ink underline-offset-4 hover:underline">
             {isRegister ? 'Log in' : 'Create an account'}

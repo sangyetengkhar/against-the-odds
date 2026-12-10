@@ -3,9 +3,9 @@
 export default function ProbabilityBar({ probabilities, homeTeam, awayTeam, size = 'md', pick }) {
   const { homeWin, draw, awayWin } = probabilities;
   const segments = [
-    { key: 'HOME', value: homeWin, label: `${homeTeam} win`, bar: 'bg-lime' },
+    { key: 'HOME', value: homeWin, label: `${homeTeam} win`, bar: 'bg-bar' },
     { key: 'DRAW', value: draw, label: 'Draw', bar: 'bg-draw' },
-    { key: 'AWAY', value: awayWin, label: `${awayTeam} win`, bar: 'bg-sky' },
+    { key: 'AWAY', value: awayWin, label: `${awayTeam} win`, bar: 'bg-bar' },
   ];
   const big = size === 'lg';
 
@@ -28,7 +28,7 @@ export default function ProbabilityBar({ probabilities, homeTeam, awayTeam, size
         aria-label={`${homeTeam} win ${homeWin} percent, draw ${draw} percent, ${awayTeam} win ${awayWin} percent`}
       >
         {segments.map((s) => (
-          <div key={s.key} className={s.bar} style={{ width: `${s.value}%` }} />
+          <div key={s.key} className={pick === s.key ? 'bg-accent' : s.bar} style={{ width: `${s.value}%` }} />
         ))}
       </div>
     </div>

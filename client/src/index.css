@@ -2,24 +2,31 @@
 
 /* ---------------------------------------------------------------------------
    Design tokens — Against the Odds
-   Near-neutral dark surfaces with a hint of green; lime is reserved for primary
-   actions, active states, live matches and the model's pick.
-   Contrast on the page background: ink 16:1 · muted 8.2:1 · subtle 5.7:1.
+   Light surfaces, charcoal for navigation and scoreboards, green used sparingly
+   for primary actions, active states and meaningful statistics.
+   Contrast on white: ink 15.6:1 · muted 7.4:1 · subtle 4.8:1 · accent-strong 5.0:1.
+   accent (#16A34A) is used for fills and bars; accent-strong (#15803D) for green
+   text and for buttons with white labels, so both meet WCAG AA.
    --------------------------------------------------------------------------- */
 @theme {
-  --color-pitch-950: #0b0f0d; /* inset: inputs, tracks */
-  --color-pitch-900: #0e1211; /* page background */
-  --color-pitch-800: #151a18; /* surface (used sparingly) */
-  --color-pitch-700: #232a27; /* borders, hover surface */
-  --color-pitch-600: #2f3834; /* strong borders */
-  --color-lime: #c7fa54; /* brand accent */
-  --color-lime-dim: #a9d943;
-  --color-sky: #7dd3fc; /* away side in probability bars */
-  --color-draw: #4d5752; /* draw segment */
-  --color-ink: #eceeed; /* primary text */
-  --color-muted: #a3aea8; /* secondary text */
-  --color-subtle: #859089; /* tertiary text: metadata, captions */
-  --color-danger: #ff7a6b;
+  --color-canvas: #f4f5f7; /* page background, row hover */
+  --color-surface: #ffffff; /* cards, inputs */
+  --color-line: #e4e7ec; /* borders, dividers, tracks */
+  --color-line-strong: #d0d5dd; /* input borders, draw tiles */
+  --color-charcoal: #101820; /* navigation, scoreboards */
+  --color-charcoal-soft: #1c2631; /* raised surfaces on charcoal */
+  --color-charcoal-muted: #a3acb8; /* secondary text on charcoal (7.6:1) */
+  --color-accent: #16a34a; /* brand green: fills, bars, active indicators */
+  --color-accent-strong: #15803d; /* green text, primary buttons */
+  --color-accent-soft: #f0fdf4; /* selected backgrounds */
+  --color-bar: #98a2b3; /* neutral bars (the side that isn't highlighted) */
+  --color-draw: #cbd2dc; /* draw segment */
+  --color-win: #16a34a;
+  --color-loss: #dc3545;
+  --color-ink: #17212b; /* primary text */
+  --color-muted: #475467; /* secondary body text */
+  --color-subtle: #667085; /* metadata, captions */
+  --color-danger: #c42b39; /* error text (AA on white) */
 
   --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -30,21 +37,21 @@
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-pitch-900 font-sans text-[15px] leading-relaxed text-ink antialiased;
+    @apply bg-canvas font-sans text-[15px] leading-relaxed text-ink antialiased;
     font-feature-settings: 'cv11' 1, 'ss01' 1;
   }
   h1, h2, h3 {
     @apply font-semibold tracking-tight text-ink;
   }
   ::selection {
-    @apply bg-lime text-pitch-900;
+    @apply bg-accent text-white;
   }
   :focus-visible {
-    @apply rounded-[4px] outline-2 outline-offset-2 outline-lime;
+    @apply rounded-[4px] outline-2 outline-offset-2 outline-accent;
   }
   summary {
     cursor: pointer;
@@ -68,6 +75,9 @@
   }
 
   /* Typography scale */
+  .wordmark {
+    @apply text-[15px] leading-none font-bold tracking-[0.06em] uppercase;
+  }
   .display-title {
     @apply text-[2.25rem] leading-[1.1] font-semibold tracking-[-0.02em] sm:text-[2.5rem];
   }
@@ -89,40 +99,40 @@
 
   /* Surfaces */
   .card {
-    @apply rounded-(--radius-panel) border border-pitch-700 bg-pitch-800;
+    @apply rounded-(--radius-panel) border border-line bg-surface;
   }
   .list-panel {
-    @apply divide-y divide-pitch-700 overflow-hidden rounded-(--radius-panel) border border-pitch-700;
+    @apply divide-y divide-line overflow-hidden rounded-(--radius-panel) border border-line bg-surface;
   }
 
   /* Buttons */
   .btn-primary {
-    @apply btn bg-lime text-pitch-900 hover:bg-[#d4ff70] active:bg-lime-dim;
+    @apply btn bg-accent-strong text-white hover:bg-[#166534];
   }
   .btn-secondary {
-    @apply btn border border-pitch-600 text-ink hover:border-subtle hover:bg-pitch-800;
+    @apply btn border border-line-strong bg-surface text-ink hover:border-subtle hover:bg-canvas;
   }
   .btn-ghost {
-    @apply btn text-muted hover:bg-pitch-800 hover:text-ink;
+    @apply btn text-muted hover:bg-canvas hover:text-ink;
   }
   .btn-danger {
-    @apply btn border border-danger/40 text-danger hover:bg-danger/10;
+    @apply btn border border-danger/40 bg-surface text-danger hover:bg-danger/5;
   }
 
   /* Segmented control (status filters) */
   .segmented {
-    @apply inline-flex rounded-(--radius-control) border border-pitch-700 p-0.5;
+    @apply inline-flex rounded-(--radius-control) border border-line bg-surface p-0.5;
   }
   .segmented > button {
     @apply rounded-[4px] px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-muted transition-colors hover:text-ink;
   }
   .segmented > button[aria-pressed='true'] {
-    @apply bg-pitch-700 text-ink;
+    @apply bg-charcoal text-white;
   }
 
   /* Forms */
   .input {
-    @apply w-full rounded-(--radius-control) border border-pitch-600 bg-pitch-950 px-3 py-2 text-sm text-ink placeholder:text-subtle transition-colors hover:border-subtle focus:border-lime focus:outline-none;
+    @apply w-full rounded-(--radius-control) border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-subtle transition-colors hover:border-subtle focus:border-accent focus:outline-none;
   }
   .input[aria-invalid='true'] {
     @apply border-danger;
@@ -141,8 +151,8 @@
     height: 0.5rem;
     flex-shrink: 0;
     margin-right: 0.25rem;
-    border-right: 1.5px solid var(--color-muted);
-    border-bottom: 1.5px solid var(--color-muted);
+    border-right: 1.5px solid var(--color-subtle);
+    border-bottom: 1.5px solid var(--color-subtle);
     transform: translateY(-2px) rotate(45deg);
     transition: transform 150ms;
   }

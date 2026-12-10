@@ -3,7 +3,7 @@ import { MODEL_WEIGHTS } from '../utils/model.js';
 // Collapsible plain-language explanation of the prediction model (homepage and match page).
 export default function ModelExplainer({ title = 'How the model works', className = '' }) {
   return (
-    <details className={`disclosure border-y border-pitch-700 ${className}`}>
+    <details className={`disclosure border-y border-line ${className}`}>
       <summary>{title}</summary>
       <div className="grid gap-8 pt-1 pb-6 md:grid-cols-2">
         <div className="space-y-3 text-sm text-muted">
@@ -30,8 +30,8 @@ export default function ModelExplainer({ title = 'How the model works', classNam
                 </span>
                 <span className="tabular font-medium text-ink">{w.value}%</span>
               </div>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-pitch-700">
-                <div className="h-full bg-muted" style={{ width: `${(w.value / 35) * 100}%` }} />
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line">
+                <div className="h-full bg-bar" style={{ width: `${(w.value / 35) * 100}%` }} />
               </div>
             </li>
           ))}
