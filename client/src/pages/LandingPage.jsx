@@ -8,6 +8,7 @@ import ProbabilityBar from '../components/ProbabilityBar.jsx';
 import FormGuide from '../components/FormGuide.jsx';
 import { Skeleton } from '../components/States.jsx';
 import { formatDateTime } from '../utils/format.js';
+import { useProvider } from '../hooks/useProvider.js';
 
 // Model weights shown in the "how it works" section — mirrors server/src/services/predictionEngine.js.
 const WEIGHTS = [
@@ -19,7 +20,7 @@ const WEIGHTS = [
 ];
 
 const FEATURES = [
-  { icon: CalendarDays, title: 'Real fixtures', text: 'Premier League fixtures, kickoff times, crests and results from API-Football, refreshed on a schedule.' },
+  { icon: CalendarDays, title: 'Real fixtures', text: (source) => `Premier League fixtures, kickoff times, crests and results from ${source}, refreshed on a schedule.` },
   { icon: Scale, title: 'Transparent model', text: 'Every forecast shows its five factors, their weights and a plain-English reason. No black box.' },
   { icon: Target, title: 'Your predictions', text: 'Call the outcome and the exact score before kickoff. Edit your pick any time until the whistle.' },
   { icon: BarChart3, title: 'Track your record', text: 'See which calls landed, your accuracy and your exact-score hits once results come in.' },
@@ -110,6 +111,7 @@ function FeaturedPreview() {
 
 export default function LandingPage() {
   const { isAuthenticated } = useAuth();
+  const provider = useProvider();
 
   return (
     <>
@@ -167,7 +169,9 @@ export default function LandingPage() {
             <article key={title} className="bg-pitch-900 p-6">
               <Icon className="text-lime" size={26} aria-hidden="true" />
               <h3 className="mt-5 text-2xl">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{text}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                {typeof text === 'function' ? text(provider?.name || 'a live football data provider') : text}
+              </p>
             </article>
           ))}
         </div>

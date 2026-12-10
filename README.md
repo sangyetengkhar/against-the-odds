@@ -22,7 +22,7 @@ Against the Odds is a full-stack football analytics app. It shows Premier League
 7. [Local setup](#local-setup)
 8. [Environment variables](#environment-variables)
 9. [Deployment (Neon + Render + Vercel)](#deployment)
-10. [API-Football plan limits](#api-football-plan-limits)
+10. [Football data providers and limits](#football-data-providers-and-limits)
 11. [Testing](#testing)
 12. [Design choices](#design-choices)
 13. [Challenges and solutions](#challenges-and-solutions)
@@ -48,7 +48,7 @@ Against the Odds is a full-stack football analytics app. It shows Premier League
 - **Frontend:** React 19, Vite, Tailwind CSS v4, React Router, Recharts, Lucide icons (JavaScript, client-side rendering)
 - **Backend:** Node.js, Express 5, `pg` (plain parameterized SQL, no ORM), `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `dotenv`
 - **Database:** PostgreSQL (Neon in production)
-- **External API:** [API-Football](https://www.api-football.com/) v3 (API-Sports)
+- **External API:** [football-data.org](https://www.football-data.org/) API v4 (default, free plan). [API-Football](https://www.api-football.com/) v3 is supported as an optional alternative.
 - **Hosting:** Vercel (client), Render (API), Neon (database)
 - **Testing:** Node's built-in test runner (`node:test`), plus ESLint for both apps
 
@@ -71,7 +71,8 @@ against-the-odds/
 │   │   ├── routes/         URL → middleware → controller
 │   │   ├── controllers/    HTTP in / JSON out
 │   │   ├── models/         SQL queries only
-│   │   ├── services/       footballService (API-Football + caching), predictionEngine, devFixtures
+│   │   ├── services/       footballService (caching), predictionEngine, devFixtures
+│   │   │   └── providers/  footballDataOrg, apiFootball, rateLimiter (one adapter per data source)
 │   │   ├── middleware/     auth (JWT), validate, errorHandler
 │   │   └── utils/          AppError
 │   ├── scripts/            initDb.js, checkFootballApi.js
@@ -81,17 +82,26 @@ against-the-odds/
 └── client/vercel.json      SPA routing for Vercel
 ```
 
-**Request flow:** `route → validation middleware → (auth middleware) → controller → model / service → PostgreSQL or API-Football`. Every error goes to one error handler, which returns `{ "error": { "message", "details?" } }` with the correct status code. Successful responses use `{ "data", "meta?" }`.
+**Request flow:** `route → validation middleware → (auth middleware) → controller → model / service → PostgreSQL or the football data provider`. Every error goes to one error handler, which returns `{ "error": { "message", "details?" } }` with the correct status code. Successful responses use `{ "data", "meta?" }`.
 
-**Football data flow:** the browser never calls API-Football. Here is what the Express server does instead:
+**Football data flow:** the browser never calls a football API, and the provider token never leaves the server. The provider is chosen with `FOOTBALL_PROVIDER`:
 
-1. One request (`/fixtures?league=39&season=2026`) fetches **the whole season**, including results.
-2. The server upserts those fixtures into the `matches` table, which works as a persistent cache.
-3. Until the copy is older than `FOOTBALL_CACHE_TTL_MINUTES` (default 60), every request is served from PostgreSQL. That is roughly 24 API calls per day at most, well inside the free plan's 100.
-4. Head-to-head history (`/fixtures/headtohead`) is fetched for each pairing when needed and cached for 12 hours.
-5. If the provider fails (network error, rate limit, plan restriction), the API serves the last saved data and marks it `stale` with a warning. After a failure it waits 5 minutes before trying again. With no saved data it returns `429` or `503` and a clear message. Match data is never invented.
+| `FOOTBALL_PROVIDER` | Source | Notes |
+| --- | --- | --- |
+| `football-data` (default) | football-data.org v4 | Free plan covers the current Premier League season (2026/27) |
+| `api-football` | API-Football v3 | Optional alternative. Its free plan only covers past seasons |
+| `fixtures` | `devFixtures.js` | Fictional development data. Only used when chosen explicitly |
 
-When no `FOOTBALL_API_KEY` is set, the server uses `devFixtures.js` instead. That is a **fictional** "Development League" with made-up clubs, generated with a fixed random seed. The UI shows a yellow "Development sample data" badge whenever this data is in use. It exists only so the app can be built before API access is ready. The deployed app should use the real API.
+Each provider has an adapter in `server/src/services/providers/` that converts its responses into the same internal match format. The controllers, the prediction engine and the frontend never need to know which provider is active. Here is what the Express server does:
+
+1. One request (`GET /v4/competitions/PL/matches?season=2026` for football-data.org) fetches **the whole season**, including results.
+2. The server upserts those matches into the `matches` table, which works as a persistent cache. Each row records its `provider`, so data from different providers (and the fictional league) can never mix.
+3. Until the copy is older than `FOOTBALL_CACHE_TTL_MINUTES` (default 60), every request is served from PostgreSQL. That is at most about 24 season requests a day.
+4. Head-to-head history (`GET /v4/matches/{id}/head2head`) is fetched for each pairing when needed and cached in memory for 12 hours. Meetings are counted from the individual match records; the response's `aggregates` totals are ignored because they were found to be wrong.
+5. Requests are throttled on the server to the free plan's **10 per minute**. Head-to-head lookups always leave 2 requests a minute free for the season sync. Concurrent requests for the same data share one provider call.
+6. If the provider fails (HTTP 403 or 429, network error, invalid response), the API serves the last saved data **from the same provider, competition and season** and marks it `stale` with a warning that the UI shows. After a failure it waits up to 5 minutes before trying again. With no saved data it returns `429` or `503` with a clear message. It never switches to another provider, another season or the fictional data, and match data is never invented.
+
+The fictional "Development League" in `devFixtures.js` (made-up clubs, fixed random seed) is only used when `FOOTBALL_PROVIDER=fixtures`. The UI shows a yellow "Development sample data" badge whenever it is in use. If the selected real provider's token is missing, the API reports that clearly instead of falling back to fictional data.
 
 ## Prediction engine
 
@@ -126,10 +136,12 @@ Defined in [`database/schema.sql`](database/schema.sql) and safe to run more tha
 users (id PK, name, email, password_hash, created_at)
   └─ unique index on LOWER(email)
 
-matches (id PK, external_match_id UNIQUE, league_id, season, competition, competition_logo, round, venue,
+matches (id PK, provider, external_match_id, league_id, season, competition, competition_logo, round, venue,
          home_team_id, home_team, home_team_logo, away_team_id, away_team, away_team_logo,
          kickoff_at, status, home_score, away_score, updated_at)
-  └─ CHECK scores ≥ 0, CHECK home_team_id <> away_team_id, index (league_id, season, kickoff_at)
+  ├─ UNIQUE (provider, external_match_id)  ids are only unique within one provider
+  ├─ CHECK provider IN ('football-data', 'api-football', 'fixtures')
+  └─ CHECK scores ≥ 0, CHECK home_team_id <> away_team_id, index (provider, league_id, season, kickoff_at)
 
 predictions (id PK, user_id FK→users ON DELETE CASCADE, match_id FK→matches ON DELETE CASCADE,
              predicted_outcome CHECK IN ('HOME','DRAW','AWAY'), predicted_home_score, predicted_away_score,
@@ -139,7 +151,9 @@ predictions (id PK, user_id FK→users ON DELETE CASCADE, match_id FK→matches 
   └─ CHECK score agrees with outcome       e.g. HOME requires home > away
 ```
 
-**Changes from the original proposal:** `matches` gained `league_id`, `season`, `round`, `venue`, `competition_logo`, `home_team_id` and `away_team_id`. The team ids are needed to compute team statistics. Names alone aren't reliable keys. The other columns are used for filtering and display. Every query uses `$1, $2…` placeholders, so none is open to SQL injection.
+**Upgrading an existing database:** running `npm run db:init` again adds the `provider` column, labels existing rows (`fixtures` for league 9999, `api-football` for everything else, since those were the only two sources before), and swaps the old single-provider unique key for the per-provider one. Match ids are kept, so existing predictions stay linked, and no rows are deleted.
+
+**Changes from the original proposal:** `matches` gained `provider`, `league_id`, `season`, `round`, `venue`, `competition_logo`, `home_team_id` and `away_team_id`. The team ids are needed to compute team statistics. Names alone aren't reliable keys. `provider` keeps each data source's ids separate: football-data.org and API-Football number matches and teams differently, so the same number can mean different matches. Season queries always filter by provider, league and season. The other columns are used for filtering and display. Every query uses `$1, $2…` placeholders, so none is open to SQL injection.
 
 ## REST API
 
@@ -148,7 +162,8 @@ Base URL: `http://localhost:4000/api` (local) or `https://<render-service>.onren
 
 | Method | Endpoint | Description | Success | Errors |
 | --- | --- | --- | --- | --- |
-| GET | `/health` | API, database and football-provider status | 200 | 503 |
+| GET | `/health` | API, database and football-provider status (provider, season, request budget, last error) | 200 | 503 |
+| GET | `/provider` | Active data provider and its attribution text (used by the footer) | 200 | — |
 | POST | `/auth/register` | `{ name, email, password }` → `{ user, token }` | 201 | 400, 409, 429 |
 | POST | `/auth/login` | `{ email, password }` → `{ user, token }` | 200 | 400, 401, 429 |
 | POST | `/auth/logout` 🔒 | Ends the session (client discards the token) | 204 | 401 |
@@ -186,13 +201,13 @@ cd ../client && npm install
 createdb against_the_odds
 
 # 3. Configure
-cp server/.env.example server/.env    # then edit DATABASE_URL, JWT_SECRET, FOOTBALL_API_KEY
+cp server/.env.example server/.env    # then edit DATABASE_URL, JWT_SECRET, FOOTBALL_DATA_ORG_TOKEN
 cp client/.env.example client/.env
 
 # 4. Create tables
 cd server && npm run db:init
 
-# 5. (Optional) confirm your API-Football key and season
+# 5. (Optional) check your token, season coverage and the endpoints the app uses
 npm run check:api
 
 # 6. Run (two terminals)
@@ -200,7 +215,7 @@ cd server && npm run dev        # http://localhost:4000
 cd client && npm run dev        # http://localhost:5173
 ```
 
-If `FOOTBALL_API_KEY` is empty, the app runs on clearly labelled development fixtures.
+Get a free football-data.org token at <https://www.football-data.org/client/register>. To work without any token, set `FOOTBALL_PROVIDER=fixtures` to use the clearly labelled fictional league.
 
 ## Environment variables
 
@@ -212,11 +227,15 @@ If `FOOTBALL_API_KEY` is empty, the app runs on clearly labelled development fix
 | `JWT_SECRET` | ✅ | Long random string for signing tokens: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `JWT_EXPIRES_IN` | | Token lifetime (default `7d`) |
 | `CLIENT_ORIGIN` | ✅ in prod | Allowed frontend origin(s), comma-separated (CORS) |
-| `FOOTBALL_API_KEY` | ✅ in prod | API-Football key from dashboard.api-football.com |
-| `FOOTBALL_LEAGUE_ID` | | Default `39` (Premier League) |
+| `FOOTBALL_PROVIDER` | | `football-data` (default), `api-football`, or `fixtures` (fictional development data) |
+| `FOOTBALL_DATA_ORG_TOKEN` | ✅ in prod | football-data.org API token (free plan is enough) |
+| `FOOTBALL_COMPETITION` | | football-data.org competition code, default `PL` (Premier League) |
+| `FOOTBALL_COMPETITION_ID` | | Numeric competition id; only needed for codes other than `PL` (PL = `2021`) |
 | `FOOTBALL_SEASON` | | Starting year of the season, default `2026` (= 2026/27) |
 | `FOOTBALL_CACHE_TTL_MINUTES` | | How long synced fixtures stay fresh (default `60`) |
-| `FOOTBALL_DATA_SOURCE` | | Force `api` or `fixtures` |
+| `FOOTBALL_DATA_ORG_REQUESTS_PER_MINUTE` | | Server-side throttle, default `10` (the free plan limit) |
+| `FOOTBALL_API_KEY` | only for `api-football` | API-Football key from dashboard.api-football.com |
+| `FOOTBALL_LEAGUE_ID` | | API-Football league id, default `39` (Premier League) |
 | `LOCK_STARTED_MATCHES` | | `true` (default) blocks creating or editing predictions after kickoff |
 | `TEST_DATABASE_URL` | | Separate database for `npm test`. **The tests drop and recreate its tables.** |
 | `PORT` | | Default `4000` (Render sets this automatically) |
@@ -245,11 +264,12 @@ If `FOOTBALL_API_KEY` is empty, the app runs on clearly labelled development fix
 2. In Render, go to **New → Blueprint** and select the repository. It reads [`render.yaml`](render.yaml), which sets the root directory to `server`, the build command to `npm ci`, the start command to `npm start` and the health check to `/api/health`.
 3. Enter the prompted values:
    - `DATABASE_URL`: the Neon string
-   - `FOOTBALL_API_KEY`
+   - `FOOTBALL_DATA_ORG_TOKEN`: your football-data.org token
+   - `FOOTBALL_API_KEY`: optional, only if you ever switch `FOOTBALL_PROVIDER` to `api-football` (you can leave it empty)
    - `CLIENT_ORIGIN`: put a placeholder for now and update it after step 3
 
    `JWT_SECRET` is generated automatically.
-4. After it deploys, open `https://<service>.onrender.com/api/health` and check that it reports `"database": "ok"` and `"dataSource": "api-football"`.
+4. After it deploys, open `https://<service>.onrender.com/api/health` and check that it reports `"database": "ok"`, `"id": "football-data"`, `"season": 2026` and `"configured": true`.
    *The free Render plan sleeps when idle, so the first request after a while can take about 50 seconds. Open the health URL a minute before your demo.*
 
 ### 3. Frontend — Vercel
@@ -261,18 +281,25 @@ If `FOOTBALL_API_KEY` is empty, the app runs on clearly labelled development fix
 ### 4. Production smoke test
 Register → browse fixtures → open a match → save a prediction → edit it → delete it → refresh (still logged in, data persists) → log out → `/predictions` redirects to `/login`.
 
-## API-Football plan limits
+## Football data providers and limits
 
-- The free plan allows **100 requests per day**, which reset at 00:00 UTC. It also has a per-minute limit. The caching strategy above keeps normal use far below this.
-- On some plans, **the free tier only covers certain seasons**. Run `npm run check:api` (it uses 2 requests) to see your plan and whether `FOOTBALL_SEASON` is available.
-- If the current season is blocked on your plan, you have two options:
-  1. Upgrade the plan. This keeps live upcoming fixtures.
-  2. Set `FOOTBALL_SEASON` to a season your plan allows **and** `LOCK_STARTED_MATCHES=false`. The data is still genuine, but historical, and users can predict past matches. Explain this in your demo if you choose it.
+### football-data.org (default)
+Checked with a free token on 10 December 2026:
+- `GET /v4/competitions/PL/matches?season=2026` returned all 380 matches of the **2026/27** Premier League: 140 finished and 240 upcoming, with match and team ids, team names, crest URLs, UTC kickoff times, statuses, matchdays and full-time scores.
+- `GET /v4/matches/{id}/head2head` works on the free plan, but only returned **Premier League meetings since 2020**. Its `aggregates` totals were wrong (for example "0 wins, 15 draws" for both teams), so the app counts meetings from the match list instead.
+- Past seasons (2025/26, 2023/24) were also available.
+- **Limits:** 10 requests per minute; no daily cap was stated for registered users. The free plan's scores are described as "delayed", but the length of the delay is not published. Venues are not included, so the match page hides the venue line.
+- **Terms:** football-data.org's terms (on <https://www.football-data.org/about>, dated 1 June 2018) ask apps to show "Football data provided by the Football-Data.org API". The footer shows this, linked to football-data.org. The same terms say club crests and logos are copyrighted by their owners, and that a token covers one application and must not be stored in open-source code repositories. Tokens here live only in server environment variables.
+
+Run `npm run check:api` (2 requests) to check the token, season coverage, finished/upcoming counts and the head-to-head endpoint.
+
+### API-Football (optional)
+Set `FOOTBALL_PROVIDER=api-football` and `FOOTBALL_API_KEY`. When checked on 10 December 2026, the free plan returned "Free plans do not have access to this season, try from 2022 to 2024", so it cannot serve 2026/27 without a paid plan. The adapter is kept, tested and ready if that changes. Switching providers needs no code change, and each provider's cached matches stay separate.
 
 ## Testing
 
 ```bash
-cd server && npm test     # 47 tests: engine unit tests, API integration tests (real Postgres), mocked API-Football tests
+cd server && npm test     # 75 tests: engine unit tests, API integration tests (real Postgres), mocked provider tests, rate limiter
 cd server && npm run lint
 cd client && npm run lint && npm run build
 ```
@@ -289,9 +316,17 @@ What the automated tests cover:
 - ownership enforcement (403)
 - predictions locked at kickoff (409)
 - 404s and malformed JSON (400)
-- API-Football normalisation, database caching, stale fallback on plan errors, and 429/503 surfacing
+- football-data.org normalisation, every status mapping, shoot-out scores, missing scores, undecided teams
+- provider isolation: the same external id from two providers, provider/league/season-scoped queries, fixtures never mixed with real data
+- caching (60-minute TTL), concurrent request de-duplication, the 10-per-minute throttle and head-to-head reserve
+- HTTP 403, 429, network errors and unreadable responses, with stale fallback or 429/503 when nothing is cached
+- head-to-head counted from match records (wrong aggregates ignored), fallback to same-season meetings
+- the schema upgrade from the single-provider version (ids and predictions kept, safe to re-run)
+- the API-Football adapter (normalisation, quota tracking, errors inside HTTP 200 bodies)
 
-Manual browser checks were also done on the development data: the register/login validation messages, create → edit → delete through the UI, persistence after reload, logout, the protected-route redirect, and the mobile layout at 375px.
+Manual browser checks were first done on the development data, then repeated on real 2026/27 football-data.org data: landing page with a real upcoming fixture, match centre opening on Upcoming, crests, the provider badge and footer attribution, match analysis with real head-to-head, register → create → edit → delete a prediction, persistence after reload, logout and login, the protected-route redirect, the kickoff lock (finished match shows "Predictions close at kickoff" and the API returns 409), and the mobile layout at 375px with no horizontal scrolling.
+
+The prediction engine was also run over all 380 real 2026/27 fixtures: every output was valid (probabilities summing to 100, no NaN, predicted score agreeing with the favoured outcome), and no prediction changed when later matches were removed, confirming no future results are used.
 
 ## Design choices
 
@@ -315,8 +350,9 @@ These are technical problems that came up while the code was being built. Add yo
 
 | Challenge | Solution |
 | --- | --- |
-| A 100-requests/day API quota, while every page needs football data | One season-wide request, stored in PostgreSQL with a TTL, all statistics computed locally, and a 5-minute back-off after failures |
-| Building and testing before an API key was available | A seeded, clearly labelled fictional league (`devFixtures.js`), plus mocked-`fetch` tests for the real API-Football code path |
+| Free API quotas (10 requests/minute), while every page needs football data | One season-wide request, stored in PostgreSQL with a TTL, all statistics computed locally, and a 5-minute back-off after failures |
+| API-Football's free plan blocked the current season | Moved to football-data.org behind a provider adapter, kept API-Football as an option, and added a `provider` column so the two sources' ids can never collide |
+| Building and testing before an API key was available | A seeded, clearly labelled fictional league (`devFixtures.js`), plus mocked-`fetch` tests for each real provider's code path |
 | A forecast could disagree with its own predicted score (for example 0–0 shown while a home win was favoured) | The predicted score is the most likely scoreline *within the most likely outcome* |
 | Rounded probabilities summing to 99 or 101 | Largest-remainder rounding, covered by unit tests |
 | Tailwind v4 refuses to `@apply` a custom class (`btn`) | Defined it with `@utility btn { … }` |

@@ -1,6 +1,6 @@
 // GET /api/health — used by Render's health check and handy during the demo.
 import { query } from '../config/db.js';
-import { getProviderStatus } from '../services/footballService.js';
+import { getProviderInfo, getProviderStatus } from '../services/footballService.js';
 
 export async function getHealth(_req, res) {
   let database = 'ok';
@@ -20,4 +20,9 @@ export async function getHealth(_req, res) {
       timestamp: new Date().toISOString(),
     },
   });
+}
+
+// GET /api/provider — which football data provider is active, for attribution in the UI.
+export function getProvider(_req, res) {
+  res.status(200).json({ data: getProviderInfo() });
 }

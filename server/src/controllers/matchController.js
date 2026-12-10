@@ -51,11 +51,12 @@ export async function getMatchAnalysis(req, res) {
   const { matches: activeSeason, meta } = await footballService.getSeasonMatches();
   const match = await loadMatchOr404(req.params.id);
 
-  const active = footballService.activeLeague();
+  // Team statistics only ever use matches from the same provider, competition and season.
+  const active = footballService.activeScope();
   const seasonMatches =
-    match.leagueId === active.leagueId && match.season === active.season
+    match.provider === active.provider && match.leagueId === active.leagueId && match.season === active.season
       ? activeSeason
-      : await matchModel.findMatchesBySeason(match.leagueId, match.season);
+      : await matchModel.findMatchesBySeason(match.provider, match.leagueId, match.season);
 
   const h2h = await footballService.getHeadToHead(match, seasonMatches);
   const analysis = predictMatch(match, seasonMatches, h2h.matches);

@@ -1,5 +1,5 @@
 // Integration tests: real Express app + real PostgreSQL test database.
-// Uses development fixtures (no API key needed). Requires TEST_DATABASE_URL (or DATABASE_URL).
+// Uses development fixtures (FOOTBALL_PROVIDER=fixtures, no token needed). Requires TEST_DATABASE_URL (or DATABASE_URL).
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -24,7 +24,7 @@ async function api(method, path, { body, token } = {}) {
 }
 
 before(async () => {
-  config.football.dataSource = 'fixtures';
+  config.football.provider = 'fixtures';
   const schema = await readFile(new URL('../../database/schema.sql', import.meta.url), 'utf8');
   await pool.query('DROP TABLE IF EXISTS predictions, matches, users CASCADE');
   await pool.query(schema);

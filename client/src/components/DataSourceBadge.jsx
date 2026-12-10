@@ -5,9 +5,10 @@ import { relativeTime } from '../utils/format.js';
 export default function DataSourceBadge({ meta }) {
   if (!meta) return null;
 
+  const providerName = meta.provider?.name || 'football data provider';
   const variants = {
-    live: { icon: Radio, text: 'Live from API-Football', className: 'text-lime border-lime/30 bg-lime/5' },
-    cache: { icon: Database, text: 'API-Football · cached', className: 'text-muted border-pitch-600 bg-pitch-800' },
+    live: { icon: Radio, text: `Live from ${providerName}`, className: 'text-lime border-lime/30 bg-lime/5' },
+    cache: { icon: Database, text: `${providerName} · cached`, className: 'text-muted border-pitch-600 bg-pitch-800' },
     fixtures: { icon: FlaskConical, text: 'Development sample data', className: 'text-amber-300 border-amber-300/30 bg-amber-300/5' },
   };
   const variant = variants[meta.source] || variants.cache;
@@ -24,7 +25,7 @@ export default function DataSourceBadge({ meta }) {
       </span>
       {meta.source === 'fixtures' && (
         <p className="text-xs text-amber-200/80">
-          Fictional clubs used for local development only — no football API key is configured on the server.
+          Fictional clubs used for local development only — the server is set to FOOTBALL_PROVIDER=fixtures.
         </p>
       )}
       {meta.stale && (

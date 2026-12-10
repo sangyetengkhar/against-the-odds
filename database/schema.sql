@@ -18,16 +18,20 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON users (LOWER(email));
 
 -- ---------------------------------------------------------------------------
--- matches: a local copy of fixtures fetched from API-Football.
+-- matches: a local copy of fixtures fetched from the football data provider.
 -- Acts as a persistent cache (fewer external calls) and gives predictions a
 -- real foreign key to point at.
 -- Columns added beyond the original proposal (documented in the README):
+--   provider — which data source the row came from ('football-data', 'api-football'
+--              or 'fixtures' for fictional development data). External ids are only
+--              unique within one provider, so (provider, external_match_id) is the key.
 --   league_id, season, round, venue, competition_logo — used for filtering/display
---   home_team_id, away_team_id — needed to compute team statistics
+--   home_team_id, away_team_id — needed to compute team statistics (provider-specific ids)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS matches (
   id                SERIAL PRIMARY KEY,
-  external_match_id INTEGER      NOT NULL UNIQUE,
+  provider          VARCHAR(20)  NOT NULL,
+  external_match_id INTEGER      NOT NULL,
   league_id         INTEGER      NOT NULL,
   season            INTEGER      NOT NULL,
   competition       VARCHAR(120) NOT NULL,
@@ -48,7 +52,26 @@ CREATE TABLE IF NOT EXISTS matches (
   CHECK (home_team_id <> away_team_id)
 );
 
-CREATE INDEX IF NOT EXISTS matches_league_season_kickoff_idx ON matches (league_id, season, kickoff_at);
+-- Upgrade for databases created before multi-provider support. Safe to re-run:
+-- existing rows keep their ids (so predictions stay linked); nothing is deleted.
+-- Before this change only API-Football (real) and league 9999 (fictional) existed.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS provider VARCHAR(20);
+UPDATE matches SET provider = CASE WHEN league_id = 9999 THEN 'fixtures' ELSE 'api-football' END
+WHERE provider IS NULL;
+ALTER TABLE matches ALTER COLUMN provider SET NOT NULL;
+ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_external_match_id_key; -- old single-provider key
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'matches_provider_check') THEN
+    ALTER TABLE matches ADD CONSTRAINT matches_provider_check
+      CHECK (provider IN ('football-data', 'api-football', 'fixtures'));
+  END IF;
+END $$;
+
+-- External ids can't collide across providers: they are unique per provider.
+CREATE UNIQUE INDEX IF NOT EXISTS matches_provider_external_id_key ON matches (provider, external_match_id);
+DROP INDEX IF EXISTS matches_league_season_kickoff_idx; -- replaced by the provider-scoped index below
+CREATE INDEX IF NOT EXISTS matches_provider_league_season_kickoff_idx ON matches (provider, league_id, season, kickoff_at);
 CREATE INDEX IF NOT EXISTS matches_home_team_idx ON matches (home_team_id);
 CREATE INDEX IF NOT EXISTS matches_away_team_idx ON matches (away_team_id);
 

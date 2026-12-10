@@ -2,8 +2,24 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Navbar from '../components/Navbar.jsx';
 import { LogoMark } from '../components/Logo.jsx';
+import { useProvider } from '../hooks/useProvider.js';
+
+// Data attribution for the active provider (football-data.org's terms ask for this exact wording).
+function Attribution({ provider }) {
+  if (!provider) return 'Football data from a third-party provider.';
+  if (!provider.url) return `${provider.attribution}.`;
+  return (
+    <>
+      <a href={provider.url} target="_blank" rel="noreferrer" className="underline decoration-pitch-600 underline-offset-2 hover:text-ink">
+        {provider.attribution}
+      </a>
+      .
+    </>
+  );
+}
 
 function Footer() {
+  const provider = useProvider();
   return (
     <footer className="mt-20 border-t border-pitch-700">
       <div className="container-page flex flex-col gap-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
@@ -14,7 +30,7 @@ function Footer() {
           </span>
         </div>
         <p className="max-w-lg text-xs leading-relaxed sm:text-right">
-          Football data from API-Football. Predictions are statistical estimates for entertainment and analysis — this is not a
+          <Attribution provider={provider} /> Club names and crests belong to their respective owners. Predictions are statistical estimates for entertainment and analysis — this is not a
           betting service.
         </p>
       </div>

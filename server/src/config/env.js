@@ -18,7 +18,21 @@ function toBoolean(value, fallback) {
   return ['1', 'true', 'yes'].includes(String(value).toLowerCase());
 }
 
-const footballApiKey = process.env.FOOTBALL_API_KEY || '';
+// Which football data provider to use. There is no automatic fallback to another provider
+// or to fictional data: "fixtures" must be chosen explicitly.
+const FOOTBALL_PROVIDERS = ['football-data', 'api-football', 'fixtures'];
+const footballProvider = (process.env.FOOTBALL_PROVIDER || 'football-data').trim().toLowerCase();
+if (!FOOTBALL_PROVIDERS.includes(footballProvider)) {
+  throw new Error(`FOOTBALL_PROVIDER must be one of: ${FOOTBALL_PROVIDERS.join(', ')} (got "${footballProvider}")`);
+}
+
+// football-data.org competition codes and their numeric ids (the id is what we store as league_id).
+const COMPETITION_IDS = { PL: 2021 };
+const competitionCode = (process.env.FOOTBALL_COMPETITION || 'PL').trim().toUpperCase();
+const competitionId = Number(process.env.FOOTBALL_COMPETITION_ID) || COMPETITION_IDS[competitionCode];
+if (footballProvider === 'football-data' && !competitionId) {
+  throw new Error(`Set FOOTBALL_COMPETITION_ID for competition "${competitionCode}"`);
+}
 
 export const config = {
   isProduction,
@@ -39,21 +53,37 @@ export const config = {
     .filter(Boolean),
 
   football: {
-    apiKey: footballApiKey,
-    baseUrl: process.env.FOOTBALL_API_BASE_URL || 'https://v3.football.api-sports.io',
-    leagueId: Number(process.env.FOOTBALL_LEAGUE_ID) || 39, // 39 = English Premier League
-    season: Number(process.env.FOOTBALL_SEASON) || 2026, // API-Football uses the starting year
-    // How long synced fixtures are considered fresh before we call the API again.
+    provider: footballProvider,
+    season: Number(process.env.FOOTBALL_SEASON) || 2026, // the year the season starts: 2026 = 2026/27
+    // How long synced fixtures are considered fresh before we call the provider again.
     cacheTtlMinutes: Number(process.env.FOOTBALL_CACHE_TTL_MINUTES) || 60,
-    // "api" (real data) or "fixtures" (clearly labelled development data).
-    // Defaults to "api" when a key is present, "fixtures" otherwise.
-    dataSource: process.env.FOOTBALL_DATA_SOURCE || (footballApiKey ? 'api' : 'fixtures'),
+
+    footballData: {
+      token: process.env.FOOTBALL_DATA_ORG_TOKEN || '',
+      baseUrl: process.env.FOOTBALL_DATA_ORG_BASE_URL || 'https://api.football-data.org/v4',
+      competition: competitionCode,
+      competitionId,
+      requestsPerMinute: Number(process.env.FOOTBALL_DATA_ORG_REQUESTS_PER_MINUTE) || 10, // free plan limit
+    },
+
+    apiFootball: {
+      apiKey: process.env.FOOTBALL_API_KEY || '',
+      baseUrl: process.env.FOOTBALL_API_BASE_URL || 'https://v3.football.api-sports.io',
+      leagueId: Number(process.env.FOOTBALL_LEAGUE_ID) || 39, // 39 = English Premier League
+      requestsPerMinute: Number(process.env.FOOTBALL_API_REQUESTS_PER_MINUTE) || 10,
+    },
   },
 
   // When true, predictions cannot be created or edited once a match has kicked off.
   lockStartedMatches: toBoolean(process.env.LOCK_STARTED_MATCHES, true),
 };
 
-if (isProduction && config.football.dataSource !== 'api') {
-  console.warn('[config] Production is running WITHOUT the real football API (FOOTBALL_API_KEY missing).');
+const missingCredential =
+  (footballProvider === 'football-data' && !config.football.footballData.token && 'FOOTBALL_DATA_ORG_TOKEN') ||
+  (footballProvider === 'api-football' && !config.football.apiFootball.apiKey && 'FOOTBALL_API_KEY');
+if (missingCredential && !isTest) {
+  console.error(`[config] FOOTBALL_PROVIDER=${footballProvider} but ${missingCredential} is not set. Football data will be unavailable.`);
+}
+if (isProduction && footballProvider === 'fixtures') {
+  console.warn('[config] Production is serving FICTIONAL development fixtures (FOOTBALL_PROVIDER=fixtures).');
 }

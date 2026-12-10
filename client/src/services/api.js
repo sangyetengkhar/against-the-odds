@@ -90,6 +90,7 @@ export const api = {
   me: () => request('/auth/me'),
 
   // Football data
+  getProvider: () => request('/provider'),
   getMatches: (params = {}, signal) => {
     const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
     return request(`/matches${query ? `?${query}` : ''}`, { signal });

@@ -6,7 +6,7 @@ import { pool } from './config/db.js';
 const app = createApp();
 
 const server = app.listen(config.port, () => {
-  console.log(`Against the Odds API listening on port ${config.port} (football data: ${config.football.dataSource})`);
+  console.log(`Against the Odds API listening on port ${config.port} (football data: ${config.football.provider}, season ${config.football.season})`);
 });
 
 // Close connections cleanly when Render (or Ctrl+C) stops the process.
