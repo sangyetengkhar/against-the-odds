@@ -6,7 +6,8 @@ services:
     runtime: node
     plan: free
     rootDir: server
-    buildCommand: npm ci
+    # db:init runs database/schema.sql, which is idempotent (IF NOT EXISTS), so it is safe on every deploy.
+    buildCommand: npm ci && npm run db:init
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:

@@ -37,7 +37,7 @@ Against the Odds is a full-stack football analytics app. It shows Premier League
 | --- | --- |
 | **Landing page** | A hero section with a live preview of the next fixture's forecast, a feature overview, an explanation of the model and calls to action. |
 | **Match Centre** (`/dashboard`) | Upcoming, live and finished fixtures with crests, competition, matchday, kickoff time and status. You can filter by status and matchday and search by team. The next three fixtures are featured at the top. |
-| **Match analysis** (`/matches/:id`) | Scoreboard, win/draw/loss probabilities, predicted score, expected goals and data confidence. Also a factor contribution chart, a team comparison chart, the stats table, form guides, recent results and head-to-head. Finished matches show whether the model called the result. |
+| **Match analysis** (`/matches/:id`) | Scoreboard, win/draw/loss probabilities, predicted score, expected goals and data confidence. Also factor contribution bars, a team comparison with paired bars, form guides, recent results, head-to-head and a collapsible explanation of the method. Finished matches show whether the model called the result. |
 | **Your predictions** | Logged-in users pick home, draw or away and can add an exact score. Picks can be edited until kickoff and deleted at any time. One prediction per user per match. |
 | **My Predictions** (`/predictions`) | Every saved pick with match info, status, actual result, a Correct / Missed / Exact score label, accuracy stats, filters, inline editing and a delete confirmation. |
 | **Authentication** | Register, log in and log out. Passwords are hashed with bcrypt and sessions use JWTs. Pages and API routes are protected, and the session survives a page refresh. |
@@ -45,7 +45,7 @@ Against the Odds is a full-stack football analytics app. It shows Premier League
 
 ## Tech stack
 
-- **Frontend:** React 19, Vite, Tailwind CSS v4, React Router, Recharts, Lucide icons (JavaScript, client-side rendering)
+- **Frontend:** React 19, Vite, Tailwind CSS v4, React Router, Lucide icons (JavaScript, client-side rendering)
 - **Backend:** Node.js, Express 5, `pg` (plain parameterized SQL, no ORM), `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `dotenv`
 - **Database:** PostgreSQL (Neon in production)
 - **External API:** [football-data.org](https://www.football-data.org/) API v4 (default, free plan). [API-Football](https://www.api-football.com/) v3 is supported as an optional alternative.
@@ -252,16 +252,11 @@ Get a free football-data.org token at <https://www.football-data.org/client/regi
 
 ### 1. Database — Neon
 1. Create a project at [neon.tech](https://neon.tech) and copy the **connection string** (it ends with `?sslmode=require`).
-2. Create the tables from your machine:
-   ```bash
-   cd server
-   DATABASE_URL="postgresql://…neon.tech/neondb?sslmode=require" npm run db:init
-   ```
-   or `psql "<connection string>" -f database/schema.sql`.
+2. The tables are created automatically: Render's build command runs `npm run db:init`, which applies `database/schema.sql`. The script only uses `IF NOT EXISTS`, so it is safe to run on every deploy. To create them by hand instead, run `psql "<connection string>" -f database/schema.sql`.
 
 ### 2. API — Render
 1. Push the repository to GitHub.
-2. In Render, go to **New → Blueprint** and select the repository. It reads [`render.yaml`](render.yaml), which sets the root directory to `server`, the build command to `npm ci`, the start command to `npm start` and the health check to `/api/health`.
+2. In Render, go to **New → Blueprint** and select the repository. It reads [`render.yaml`](render.yaml), which sets the root directory to `server`, the build command to `npm ci && npm run db:init` (installs dependencies and creates the tables), the start command to `npm start` and the health check to `/api/health`.
 3. Enter the prompted values:
    - `DATABASE_URL`: the Neon string
    - `FOOTBALL_DATA_ORG_TOKEN`: your football-data.org token
@@ -330,15 +325,16 @@ The prediction engine was also run over all 380 real 2026/27 fixtures: every out
 
 ## Design choices
 
-- **Visual identity.** A dark "floodlit pitch" palette (`#101914` / `#192820`), with a single lime accent (`#C7FA54`) for the home side and sky blue for the away side, so charts read the same everywhere. Barlow Condensed is used for headings and numbers, Inter for body text. Faint pitch markings appear behind hero sections. Cards are kept flat with small corner radii, and gradients and glassmorphism are avoided.
-- **The analysis page is the centrepiece.** It goes from the headline numbers (probabilities, predicted score) to *why* (factor chart plus sentences) to the evidence (team stats, recent results, head-to-head).
+- **Visual identity.** A minimalist, near-neutral dark green palette (`#0e1211` / `#151a18`). Lime (`#C7FA54`) is used sparingly for the home side and key actions, and sky blue for the away side, so comparisons read the same everywhere. Inter is used for the interface; Barlow Condensed only for the wordmark, scores and a few headline figures. Headings are sentence case. There are no decorative patterns, entrance animations, gradients or frosted glass.
+- **Lightweight comparison bars instead of a chart library.** Factor contributions and team statistics are drawn with plain CSS bars, and every value is also shown as text. This keeps the match page small and accessible.
+- **The analysis page is the centrepiece.** It goes from the headline numbers (probabilities, predicted score) to *why* (factor bars plus sentences) to the evidence (team stats, recent results, head-to-head).
 - **Accessibility:**
   - semantic landmarks and a skip link
   - visible focus rings
   - the native `<dialog>` for confirmations
   - radio inputs for picking an outcome
   - `aria-live` regions for loading and errors
-  - text alternatives for the charts (every chart is also explained as a list or table)
+  - text alternatives for the comparison bars (every bar's value is also shown as text)
   - support for `prefers-reduced-motion`
 - **JWT in an `Authorization` header (not cookies).** The client (Vercel) and API (Render) run on different domains. Cross-site cookies need `SameSite=None` and are blocked by some browsers. Bearer tokens work reliably across domains. The trade-off: the token lives in `localStorage`, so the app avoids rendering untrusted HTML, and React escapes output by default.
 - **PostgreSQL as the API cache.** It survives Render restarts and keeps API usage predictable. It also gives predictions a real foreign key to a match.
