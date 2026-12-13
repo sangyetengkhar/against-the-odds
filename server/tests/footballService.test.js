@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pool } from '../src/config/db.js';
 import { config } from '../src/config/env.js';
+import { assertConnectedToTestDatabase } from '../src/config/testDatabaseGuard.js';
 import * as footballService from '../src/services/footballService.js';
 import * as matchModel from '../src/models/matchModel.js';
 import { normaliseMatch, mapStatus, displayTeamName } from '../src/services/providers/footballDataOrg.js';
@@ -74,6 +75,7 @@ function useFootballData(overrides = {}) {
 }
 
 async function resetTables() {
+  await assertConnectedToTestDatabase(pool);
   await pool.query('DROP TABLE IF EXISTS predictions, matches, users CASCADE');
   await pool.query(schemaSql);
 }

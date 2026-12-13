@@ -1,6 +1,7 @@
 // Loads environment variables once and exposes a typed, validated config object.
 // Every other module imports from here instead of reading process.env directly.
 import 'dotenv/config';
+import { assertSafeTestDatabase } from './testDatabaseGuard.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const isTest = process.env.NODE_ENV === 'test';
@@ -34,14 +35,18 @@ if (footballProvider === 'football-data' && !competitionId) {
   throw new Error(`Set FOOTBALL_COMPETITION_ID for competition "${competitionCode}"`);
 }
 
+// The tests drop and recreate tables, so they need their own local "_test" database.
+// This runs before db.js opens any connection.
+if (isTest) {
+  assertSafeTestDatabase({ testUrl: process.env.TEST_DATABASE_URL, developmentUrl: process.env.DATABASE_URL });
+}
+
 export const config = {
   isProduction,
   isTest,
   port: Number(process.env.PORT) || 4000,
 
-  databaseUrl: isTest
-    ? process.env.TEST_DATABASE_URL || required('DATABASE_URL')
-    : required('DATABASE_URL'),
+  databaseUrl: isTest ? process.env.TEST_DATABASE_URL : required('DATABASE_URL'),
 
   jwtSecret: isTest ? process.env.JWT_SECRET || 'test-only-secret' : required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',

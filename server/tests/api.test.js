@@ -1,11 +1,12 @@
 // Integration tests: real Express app + real PostgreSQL test database.
-// Uses development fixtures (FOOTBALL_PROVIDER=fixtures, no token needed). Requires TEST_DATABASE_URL (or DATABASE_URL).
+// Uses development fixtures (FOOTBALL_PROVIDER=fixtures, no token needed). Requires TEST_DATABASE_URL: a local database whose name ends in _test.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/config/db.js';
 import { config } from '../src/config/env.js';
+import { assertConnectedToTestDatabase } from '../src/config/testDatabaseGuard.js';
 
 let server;
 let baseUrl;
@@ -26,6 +27,7 @@ async function api(method, path, { body, token } = {}) {
 before(async () => {
   config.football.provider = 'fixtures';
   const schema = await readFile(new URL('../../database/schema.sql', import.meta.url), 'utf8');
+  await assertConnectedToTestDatabase(pool);
   await pool.query('DROP TABLE IF EXISTS predictions, matches, users CASCADE');
   await pool.query(schema);
   server = createApp().listen(0);

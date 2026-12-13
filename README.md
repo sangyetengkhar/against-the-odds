@@ -108,7 +108,7 @@ cd client
 npm run dev        # http://localhost:5173
 ```
 
-Warning: the integration tests drop and recreate their tables. Before running them, set `TEST_DATABASE_URL` in `server/.env` to a separate test database. Without it, the tests use `DATABASE_URL`.
+Warning: the integration tests drop and recreate their tables. Before running them, set `TEST_DATABASE_URL` in `server/.env` to a separate test database. The tests refuse to run unless it points to a database on your own machine whose name ends in `_test` and which is not the `DATABASE_URL` database.
 
 To run the tests, lint checks and production build from the project folder:
 
@@ -125,7 +125,7 @@ cd client && npm run lint && npm run build && cd ..
 
 The backend runs on Render's free plan, which sleeps after about 15 minutes without traffic, so the first request after that can take around 50 seconds.
 
-All 75 automated tests pass, both lint checks are clean and the production build succeeds. The tests cover the prediction model, authentication, prediction CRUD and ownership checks, the kickoff lock, and the football data caching and error handling. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile.
+All 90 automated tests pass, both lint checks are clean and the production build succeeds. The tests cover the prediction model, authentication, prediction CRUD and ownership checks, the kickoff lock, the football data caching and error handling, and the test database safeguards. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile.
 
 ## Project Reflection
 
