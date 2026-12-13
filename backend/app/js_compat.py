@@ -131,3 +131,53 @@ def to_iso_string(moment: datetime) -> str:
         f"{utc.year:04d}-{utc.month:02d}-{utc.day:02d}T"
         f"{utc.hour:02d}:{utc.minute:02d}:{utc.second:02d}.{utc.microsecond // 1000:03d}Z"
     )
+
+
+def truthy(value: object) -> bool:
+    """JavaScript truthiness: false, 0, NaN, "", null and undefined are falsy; objects never are."""
+    if value is None or value is False:
+        return False
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return value != 0 and not math.isnan(value)
+    if isinstance(value, str):
+        return value != ""
+    return True  # true, dicts and lists (even empty ones) are truthy
+
+
+def is_integer(value: object) -> TypeIs[int | float]:
+    """Number.isInteger: a finite number with no fractional part (2.0 counts; booleans do not)."""
+    return is_finite_number(value) and float(value).is_integer()
+
+
+def as_javascript_number(value: int | float) -> int | float:
+    """The value as JavaScript would hold and serialise it: integral floats become ints (2.0 -> 2)."""
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
+_DECIMAL_LITERAL: Final = re.compile(
+    r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+)  # ASCII digits only, unlike \d
+_RADIX_LITERALS: Final = (
+    (re.compile(r"0[xX][0-9a-fA-F]+"), 16),
+    (re.compile(r"0[oO][0-7]+"), 8),
+    (re.compile(r"0[bB][01]+"), 2),
+)
+
+
+def number_from_string(text: str) -> float:
+    """Number(text) for a string: trims JavaScript whitespace, "" is 0, anything invalid is NaN.
+
+    Unlike float(), it refuses "inf", "nan" and "1_000", and accepts "Infinity" and the
+    0x, 0o and 0b prefixes, as JavaScript does.
+    """
+    trimmed = trim(text)
+    if trimmed == "":
+        return 0.0
+    if _DECIMAL_LITERAL.fullmatch(trimmed):
+        return float(trimmed)
+    if trimmed in ("Infinity", "+Infinity", "-Infinity"):
+        return -math.inf if trimmed.startswith("-") else math.inf
+    for pattern, base in _RADIX_LITERALS:
+        if pattern.fullmatch(trimmed):
+            return float(int(trimmed[2:], base))
+    return math.nan

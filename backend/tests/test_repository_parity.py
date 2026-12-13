@@ -14,37 +14,26 @@ last sync time) differ between the runs, so only their format is compared.
 """
 
 import json
-import os
-import re
-import shutil
-import subprocess
-import time
 from collections.abc import Callable, Mapping
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
-from database_lifecycle import ProtectedTestDatabase
+from express_parity import ISO_DATE, as_express_json, run_express_script, start_after_express_exits
 from sqlalchemy.exc import DBAPIError
 
 from app.auth import repository as users
 from app.config import Settings
 from app.db.engine import Database
 from app.db.health import database_is_available
-from app.js_compat import to_iso_string
 from app.matches import repository as matches
 from app.predictions import repository as predictions
-from app.test_database_guard import UnsafeTestDatabaseError
 
 pytestmark = [pytest.mark.database, pytest.mark.standalone_database]
 
 PARITY_DIR = Path(__file__).parent / "repository_parity"
-SERVER_DIR = Path(__file__).resolve().parents[2] / "server"
 NOW_KEYS = frozenset({"createdAt", "updatedAt"})
-ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 NOW_PLACEHOLDER = "<set by NOW()>"
-START_ATTEMPTS = 10
 
 type Operation = Callable[..., object]
 
@@ -93,23 +82,6 @@ def python_operations(database: Database) -> dict[str, Operation]:
     }
 
 
-def start_after_express_exits(settings: Settings) -> ProtectedTestDatabase:
-    # The Node.js process has closed its connections, but PostgreSQL can list a closing session
-    # for a few milliseconds longer, and the guard refuses while any other session is listed.
-    # Each attempt runs every check again; only that one refusal is retried, briefly.
-    for attempt in range(1, START_ATTEMPTS + 1):
-        lifecycle = ProtectedTestDatabase(settings)
-        try:
-            lifecycle.start()
-        except UnsafeTestDatabaseError as error:
-            if not str(error).startswith("Other sessions are connected") or attempt == START_ATTEMPTS:
-                raise
-            time.sleep(0.2)
-        else:
-            return lifecycle
-    raise AssertionError("unreachable")
-
-
 def run_python(settings: Settings, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
     lifecycle = start_after_express_exits(settings)
     try:
@@ -127,36 +99,8 @@ def run_python(settings: Settings, steps: list[dict[str, Any]]) -> list[dict[str
 
 
 def run_express() -> list[dict[str, Any]]:
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("Node.js is not on PATH (run `nvm use` in the repository root first)")
-    version = subprocess.run([node, "--version"], capture_output=True, text=True, check=True).stdout.strip()
-    if not version.startswith("v26."):
-        pytest.skip(f"the Express comparison needs Node.js 26 (found {version}; run `nvm use` first)")
-    completed = subprocess.run(
-        [node, str(PARITY_DIR / "express_repositories.mjs")],
-        cwd=SERVER_DIR,  # env.js loads server/.env from the working directory
-        env={**os.environ, "NODE_ENV": "test"},
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-    # Express's errors never contain the connection string; only the end of stderr is shown.
-    assert completed.returncode == 0, f"the Express script failed:\n{completed.stderr[-2000:]}"
-    results: list[dict[str, Any]] = json.loads(completed.stdout)
+    results: list[dict[str, Any]] = run_express_script(PARITY_DIR / "express_repositories.mjs")
     return results
-
-
-def as_express_json(value: object) -> Any:
-    """Round-trips through JSON, writing datetimes as JavaScript's Date#toJSON does."""
-
-    def default(item: object) -> str:
-        if isinstance(item, datetime):
-            return to_iso_string(item)
-        raise TypeError(f"not JSON serialisable: {type(item).__name__}")
-
-    return json.loads(json.dumps(value, default=default))
 
 
 def mask_now(value: object, *, key: str | None = None) -> object:
