@@ -448,6 +448,7 @@ def test_the_claim_uses_the_shared_advisory_lock_key() -> None:
 
 
 @pytest.mark.database
+@pytest.mark.standalone_database  # claims the lock itself, so it runs before the shared lifecycle
 def test_the_local_test_database_passes_every_check(database_settings: Settings) -> None:
     session = connect_to_test_database(
         database_settings,

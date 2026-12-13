@@ -39,6 +39,7 @@ addopts = ["-ra", "--strict-markers", "--strict-config"]
 xfail_strict = true
 markers = [
   "database: needs the local PostgreSQL test database (runs only with APP_ENV=test and TEST_DATABASE_URL)",
+  "standalone_database: opens its own protected test database lifecycle; runs before the shared one starts",
 ]
 filterwarnings = ["error"]
 

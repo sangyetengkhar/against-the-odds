@@ -119,7 +119,7 @@ cd client && npm run lint && npm run build && cd ..
 
 ### Python backend (in development)
 
-A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has a basic health endpoint, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. The application itself does not connect to the database or the football data API yet.
+A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has a basic health endpoint, its database connection layer and the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not read or write application data through the API yet, and it never calls the football data API: while Express is the live backend, only Express synchronises matches (`FOOTBALL_SYNC_ENABLED` is `false` by default).
 
 The Python prediction engine (`backend/app/prediction/`) is a port of the same weighted statistical model with a Poisson goal model; it is not machine learning. It uses only Python's standard library and must give exactly the same results as the JavaScript engine. To check that, a Node.js script runs the unchanged JavaScript code on deterministic fictional and synthetic matches (including a complete fictional season) and saves the results in `backend/tests/golden/`; the Python tests compare their own results with these files. Integers, text and every rounded value must match exactly; only unrounded intermediate values may differ, by at most one part in 10¹³.
 
@@ -129,9 +129,16 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) (for example `brew install uv`).
 uv python install 3.14
 cd backend
 uv sync --locked                                       # install the exact versions in uv.lock
-cp .env.example .env                                   # optional: local settings
+cp .env.example .env && chmod 600 .env                 # then fill in the two database URLs
 uv run uvicorn app.main:app --reload --port 8000       # http://localhost:8000/api/health
 ```
+
+`backend/.env` needs `DATABASE_URL` and `TEST_DATABASE_URL`, the same URLs as in `server/.env` (see `backend/.env.example`; the file is ignored by Git). The application connects with SQLAlchemy Core (synchronous, no ORM) and psycopg 3. Its connection settings are deliberately strict, so that a missing or ambiguous value can never send it to another database:
+
+- Every value must be in the URL: host `localhost`, `127.0.0.1` or `::1` over TCP, port `5433`, database `against_the_odds`, role `ato_dev` and its password. libpq never fills anything in from `PGHOST`, `PGPORT` or other `PG*` variables, and variables that could redirect the connection (`PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE`, `PGSYSCONFDIR`, `PGOPTIONS`) or change how dates and text are formatted (`PGTZ`, `PGDATESTYLE`, `PGCLIENTENCODING`) are refused.
+- Each new connection confirms its database, role, loopback address and port, and that the role is an ordinary one (no superuser or administrative privileges, no membership in another role).
+- The engine is created when the application starts and disposed when it stops. It keeps up to 10 connections (5 plus 5 overflow), waits at most 10 seconds for a free one, and tests each connection before use. Reads roll back anything uncommitted; writes run in transactions that commit together or roll back together.
+- Production connections are not enabled yet.
 
 Interactive API documentation is available at <http://localhost:8000/docs> outside production. To run the tests and checks from `backend/`:
 
@@ -149,11 +156,12 @@ node backend/tests/golden/generate_golden.mjs           # rewrite backend/tests/
 node backend/tests/golden/generate_golden.mjs --check   # fail if they are out of date
 ```
 
-Unit tests need no database. Tests that use PostgreSQL are marked `database` and are skipped unless `APP_ENV=test` is set. Because database tests will drop and recreate tables, they are stricter than the Express tests:
+Unit tests need no database or network: a unit test that tries to open either fails. Tests that use PostgreSQL are marked `database` and are skipped unless `APP_ENV=test` is set. Because database tests drop and recreate the application tables (with `database/schema.sql`), they are stricter than the Express tests:
 
 - `TEST_DATABASE_URL` is required (it never falls back to `DATABASE_URL`) and must be a single `postgresql://` URL that sets the host, port, database and user itself: host `localhost`, `127.0.0.1` or `::1` over TCP (no Unix sockets), port `5433`, database `against_the_odds_test`, role `ato_test`. Ambiguous URLs (a value set twice, several hosts, extra parameters such as `service` or `options`) are refused, as are the libpq variables `PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE`, `PGSYSCONFDIR` and `PGOPTIONS`.
-- All of this is checked before a connection is opened. After connecting, the tests confirm the database, role, loopback address and port, refuse superuser connections, take a PostgreSQL advisory lock and refuse to continue while any other session is connected to the test database.
+- All of this is checked before a connection is opened. After connecting, the tests confirm the database, role, loopback address and port, refuse superuser connections and roles with extra privileges, take a PostgreSQL advisory lock and refuse to continue while any other session is connected to the test database.
 - The Express tests take the same advisory lock (key `0x41544F5F54455354`), so whichever suite starts second stops before changing anything. PostgreSQL releases the lock when its connection closes, so a crashed or interrupted run never leaves it held.
+- The Python run holds the lock on a dedicated connection before it opens any other, and every further connection also takes its own shared hold on the same lock. So if one connection is lost, the database stays claimed for as long as any connection of the run is open: another run cannot start resetting tables underneath it. Losing the dedicated connection still stops the run: no further test, connection or reset is allowed. The lock is released only after every other connection has closed.
 - Error messages never include the connection string, and `--showlocals` is refused when `APP_ENV=test`.
 
 Even so, run the Express and Python test suites one after the other, not at the same time: the second one will refuse to start. To run every Python test, including the database tests:

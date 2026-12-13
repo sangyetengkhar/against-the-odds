@@ -2,33 +2,99 @@
 
 This is the only module that reads application settings from the environment (and from
 backend/.env when it exists). Everything else receives a Settings object, which keeps
-configuration explicit and easy to test. (The test database guard also inspects libpq's own
+configuration explicit and easy to test. (The database safety checks also inspect libpq's own
 PG* variables, because libpq reads those directly.)
+
+The football settings mirror server/src/config/env.js, with the same names and defaults. One
+deliberate difference: Express silently replaces an invalid number (FOOTBALL_SEASON=abc or 0)
+with the default, while this module refuses it, so a typo cannot quietly select another season.
+An unset or empty variable still means the default, as in Express.
 """
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import SecretStr
+from pydantic import Field, PositiveInt, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 AppEnv = Literal["development", "test", "production"]
 
+# API-Football is not available here: the Python backend omits that adapter because nothing
+# uses it (production and development use football-data.org). Existing database rows from it are
+# kept, and stay separate because every query is scoped by provider.
+FootballProvider = Literal["football-data", "fixtures"]
+
+# football-data.org competition codes and their numeric ids (the id is stored as league_id).
+COMPETITION_IDS = {"PL": 2021}
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        # An empty variable means "use the default", as `process.env.X || default` does in Express.
+        env_ignore_empty=True,
+    )
 
     # APP_ENV: development (default), test or production.
     app_env: AppEnv = "development"
 
     # Connection strings are secrets: SecretStr keeps them out of reprs, logs and error output.
-    # The application does not connect to a database yet. DATABASE_URL is read only so the
-    # test database guard can refuse a TEST_DATABASE_URL that points at the same database.
+    # Development connects with DATABASE_URL. Tests use only TEST_DATABASE_URL, through the test
+    # database guard and lock; DATABASE_URL is then read only to refuse a test URL that points
+    # at the development database. See app.db.engine for the rules each one must meet.
     database_url: SecretStr | None = None
     test_database_url: SecretStr | None = None
+
+    # Which football data provider to use. There is no automatic fallback to another provider or
+    # to fictional data: "fixtures" must be chosen explicitly.
+    football_provider: FootballProvider = "football-data"
+    football_competition: str = "PL"
+    # Defaults to the id of FOOTBALL_COMPETITION in COMPETITION_IDS.
+    football_competition_id: PositiveInt | None = None
+    # The year the season starts (2026 = 2026/27). Years after 9998 cannot be represented by
+    # Python's datetime, which the fixtures provider needs.
+    football_season: Annotated[int, Field(ge=1, le=9998)] = 2026
+    # How long synced fixtures are considered fresh before the provider is called again.
+    football_cache_ttl_minutes: PositiveInt = 60
+
+    football_data_org_token: SecretStr | None = None
+    football_data_org_base_url: str = "https://api.football-data.org/v4"
+    football_data_org_requests_per_minute: PositiveInt = 10  # the free plan's limit
+
+    # While Express is the live backend, only Express calls football-data.org and writes synced
+    # matches. Python never syncs unless this is explicitly enabled.
+    football_sync_enabled: bool = False
+
+    @field_validator("football_provider", mode="before")
+    @classmethod
+    def _normalise_provider(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        provider = value.strip().lower()
+        if provider == "api-football":
+            raise ValueError(
+                "FOOTBALL_PROVIDER=api-football is not supported by the Python backend (the unused "
+                "API-Football adapter was omitted). Use football-data or fixtures."
+            )
+        return provider
+
+    @field_validator("football_competition", mode="before")
+    @classmethod
+    def _normalise_competition(cls, value: object) -> object:
+        return value.strip().upper() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _resolve_competition_id(self) -> Self:
+        if self.football_competition_id is None:
+            self.football_competition_id = COMPETITION_IDS.get(self.football_competition)
+        if self.football_provider == "football-data" and self.football_competition_id is None:
+            raise ValueError(f'Set FOOTBALL_COMPETITION_ID for competition "{self.football_competition}"')
+        return self
 
     @property
     def is_production(self) -> bool:
