@@ -119,7 +119,7 @@ cd client && npm run lint && npm run build && cd ..
 
 ### Python backend (in development)
 
-A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has a basic health endpoint, its database connection layer and the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not read or write application data through the API yet, and it never calls the football data API: while Express is the live backend, only Express synchronises matches (`FOOTBALL_SYNC_ENABLED` is `false` by default).
+A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has a basic health endpoint, its database connection layer and repositories, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not read or write application data through the API yet, and it never calls the football data API: while Express is the live backend, only Express synchronises matches (`FOOTBALL_SYNC_ENABLED` is `false` by default).
 
 The Python prediction engine (`backend/app/prediction/`) is a port of the same weighted statistical model with a Poisson goal model; it is not machine learning. It uses only Python's standard library and must give exactly the same results as the JavaScript engine. To check that, a Node.js script runs the unchanged JavaScript code on deterministic fictional and synthetic matches (including a complete fictional season) and saves the results in `backend/tests/golden/`; the Python tests compare their own results with these files. Integers, text and every rounded value must match exactly; only unrounded intermediate values may differ, by at most one part in 10¹³.
 
@@ -139,6 +139,8 @@ uv run uvicorn app.main:app --reload --port 8000       # http://localhost:8000/a
 - Each new connection confirms its database, role, loopback address and port, and that the role is an ordinary one (no superuser or administrative privileges, no membership in another role).
 - The engine is created when the application starts and disposed when it stops. It keeps up to 10 connections (5 plus 5 overflow), waits at most 10 seconds for a free one, and tests each connection before use. Reads roll back anything uncommitted; writes run in transactions that commit together or roll back together.
 - Production connections are not enabled yet.
+
+The repositories (`app/auth/repository.py`, `app/matches/repository.py`, `app/predictions/repository.py`, and the `SELECT 1` health query in `app/db/health.py`) are Python versions of the Express models. They run the same parameterised SQL through SQLAlchemy Core (no ORM) and return rows with the same camelCase field names. Every query that reads or changes a prediction filters by its owner in the SQL itself, the password hash is returned only by the login lookup, and a batch of matches is saved in one transaction (all or nothing). Database errors are not caught, so their PostgreSQL error codes (for example `23505` for a duplicate) stay available to the API layer.
 
 Interactive API documentation is available at <http://localhost:8000/docs> outside production. To run the tests and checks from `backend/`:
 
@@ -169,6 +171,8 @@ Even so, run the Express and Python test suites one after the other, not at the 
 ```bash
 APP_ENV=test uv run pytest      # TEST_DATABASE_URL from the environment or backend/.env
 ```
+
+The repository tests write only synthetic records, and only to the test database. One of them also compares the Python repositories with the unchanged Express models: Node.js 26 (`nvm use` in the repository root) runs the steps in `backend/tests/repository_parity/scenario.json` through the Express models, then Python runs the same steps; each starts from freshly recreated tables and takes the shared lock, one after the other. Without Node.js 26 on the `PATH`, that test is skipped. The unit tests also check that each Python query is exactly the SQL of the Express model it replaces.
 
 ## Deployment and Testing
 

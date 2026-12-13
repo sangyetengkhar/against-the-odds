@@ -1,0 +1,84 @@
+{
+  "description": "Synthetic repository steps run by both backends on a freshly reset test database. Arguments follow the Express model signatures. Ids are predictable because the tables are recreated first; failed inserts also use up ids, the same way in both.",
+  "steps": [
+    {"op": "createUser", "args": [{"name": "Synthetic Alice", "email": "Alice.Synthetic@Example.Invalid", "passwordHash": "synthetic-hash-alice"}]},
+    {"op": "createUser", "args": [{"name": "Synthetic Bob", "email": "bob.synthetic@example.invalid", "passwordHash": "synthetic-hash-bob"}]},
+    {"op": "createUser", "args": [{"name": "Alice Again", "email": "ALICE.SYNTHETIC@example.invalid", "passwordHash": "synthetic-hash"}]},
+    {"op": "createUser", "args": [{"name": " X ", "email": "short.name@example.invalid", "passwordHash": "synthetic-hash"}]},
+    {"op": "createUser", "args": [{"name": "Robert'); DROP TABLE users;--", "email": "injection@example.invalid", "passwordHash": "synthetic-hash"}]},
+    {"op": "emailExists", "args": ["alice.synthetic@EXAMPLE.invalid"]},
+    {"op": "emailExists", "args": ["nobody@example.invalid"]},
+    {"op": "emailExists", "args": ["' OR '1'='1"]},
+    {"op": "findUserWithHashByEmail", "args": ["ALICE.SYNTHETIC@EXAMPLE.INVALID"]},
+    {"op": "findUserWithHashByEmail", "args": ["nobody@example.invalid"]},
+    {"op": "findUserById", "args": [2]},
+    {"op": "findUserById", "args": [999]},
+    {"op": "findUserById", "args": [5]},
+
+    {"op": "upsertMatches", "args": [[
+      {"provider": "football-data", "externalMatchId": 5001, "leagueId": 2021, "season": 2026, "competition": "Synthetic League", "competitionLogo": null, "round": "Matchday 2", "venue": null, "homeTeamId": 11, "homeTeam": "Northbridge FC", "homeTeamLogo": null, "awayTeamId": 12, "awayTeam": "Ashford Rovers", "awayTeamLogo": null, "kickoffAt": "2026-08-21T19:00:00Z", "status": "NS", "homeScore": null, "awayScore": null},
+      {"provider": "football-data", "externalMatchId": 5002, "leagueId": 2021, "season": 2026, "competition": "Synthetic League", "competitionLogo": "https://example.invalid/league.png", "round": "Matchday 2", "venue": "Synthetic Park", "homeTeamId": 13, "homeTeam": "Kingsmere United", "homeTeamLogo": "https://example.invalid/13.png", "awayTeamId": 14, "awayTeam": "Harbour City", "awayTeamLogo": "https://example.invalid/14.png", "kickoffAt": "2026-08-21T19:00:00.000Z", "status": "FT", "homeScore": 2, "awayScore": 1},
+      {"provider": "football-data", "externalMatchId": 5003, "leagueId": 2021, "season": 2026, "competition": "Synthetic League", "competitionLogo": null, "round": "Matchday 1", "venue": "Robert'); DROP TABLE matches;--", "homeTeamId": 12, "homeTeam": "Ashford Rovers", "homeTeamLogo": null, "awayTeamId": 13, "awayTeam": "Kingsmere United", "awayTeamLogo": null, "kickoffAt": "2026-01-15T11:30:00Z", "status": "FT", "homeScore": 0, "awayScore": 0},
+      {"provider": "api-football", "externalMatchId": 5001, "leagueId": 39, "season": 2026, "competition": "Old Provider League", "competitionLogo": null, "round": "Regular Season - 1", "venue": null, "homeTeamId": 11, "homeTeam": "Northbridge FC", "homeTeamLogo": null, "awayTeamId": 12, "awayTeam": "Ashford Rovers", "awayTeamLogo": null, "kickoffAt": "2026-08-21T19:00:00Z", "status": "NS", "homeScore": null, "awayScore": null},
+      {"provider": "football-data", "externalMatchId": 4001, "leagueId": 2021, "season": 2025, "competition": "Synthetic League", "competitionLogo": null, "round": "Matchday 38", "venue": null, "homeTeamId": 11, "homeTeam": "Northbridge FC", "homeTeamLogo": null, "awayTeamId": 14, "awayTeam": "Harbour City", "awayTeamLogo": null, "kickoffAt": "2026-05-24T15:00:00Z", "status": "FT", "homeScore": 3, "awayScore": 3}
+    ]]},
+    {"op": "upsertMatches", "args": [[]]},
+    {"op": "findMatchesBySeason", "args": ["football-data", 2021, 2026]},
+    {"op": "findMatchesBySeason", "args": ["api-football", 39, 2026]},
+    {"op": "findMatchesBySeason", "args": ["fixtures", 9999, 2026]},
+    {"op": "upsertMatches", "args": [[
+      {"provider": "football-data", "externalMatchId": 5001, "leagueId": 2022, "season": 2030, "competition": "Synthetic League (renamed)", "competitionLogo": null, "round": "Matchday 2", "venue": "Synthetic Ground", "homeTeamId": 91, "homeTeam": "Northbridge", "homeTeamLogo": null, "awayTeamId": 92, "awayTeam": "Ashford Rovers", "awayTeamLogo": null, "kickoffAt": "2026-08-21T20:30:00+01:00", "status": "FT", "homeScore": 1, "awayScore": 2}
+    ]]},
+    {"op": "findMatchById", "args": [1]},
+    {"op": "findMatchById", "args": [4]},
+    {"op": "findMatchById", "args": [999]},
+    {"op": "getLastSyncedAt", "args": ["football-data", 2021, 2026]},
+    {"op": "getLastSyncedAt", "args": ["fixtures", 9999, 2026]},
+    {"op": "upsertMatches", "args": [[
+      {"provider": "football-data", "externalMatchId": 5004, "leagueId": 2021, "season": 2026, "competition": "Synthetic League", "competitionLogo": null, "round": "Matchday 3", "venue": null, "homeTeamId": 11, "homeTeam": "Northbridge FC", "homeTeamLogo": null, "awayTeamId": 13, "awayTeam": "Kingsmere United", "awayTeamLogo": null, "kickoffAt": "2026-08-28T19:00:00Z", "status": "NS", "homeScore": null, "awayScore": null},
+      {"provider": "football-data", "externalMatchId": 5005, "leagueId": 2021, "season": 2026, "competition": "Synthetic League", "competitionLogo": null, "round": "Matchday 3", "venue": null, "homeTeamId": 14, "homeTeam": "Harbour City", "homeTeamLogo": null, "awayTeamId": 14, "awayTeam": "Harbour City", "awayTeamLogo": null, "kickoffAt": "2026-08-28T19:00:00Z", "status": "NS", "homeScore": null, "awayScore": null}
+    ]]},
+    {"op": "upsertMatches", "args": [[
+      {"provider": "football-data", "externalMatchId": 5006, "leagueId": 2021, "season": 2026, "round": "Matchday 3", "homeTeamId": 11, "homeTeam": "Northbridge FC", "awayTeamId": 12, "awayTeam": "Ashford Rovers", "kickoffAt": "2026-08-29T19:00:00Z", "status": "NS"}
+    ]]},
+    {"op": "upsertMatches", "args": [[
+      {"provider": "unknown-provider", "externalMatchId": 5007, "leagueId": 2021, "season": 2026, "competition": "Synthetic League", "competitionLogo": null, "round": null, "venue": null, "homeTeamId": 11, "homeTeam": "Northbridge FC", "homeTeamLogo": null, "awayTeamId": 12, "awayTeam": "Ashford Rovers", "awayTeamLogo": null, "kickoffAt": "2026-08-29T19:00:00Z", "status": "NS", "homeScore": null, "awayScore": null}
+    ]]},
+    {"op": "upsertMatches", "args": [[
+      {"provider": "football-data", "externalMatchId": 5008, "leagueId": 2021, "season": 2026, "competition": "Synthetic League", "competitionLogo": null, "round": null, "venue": null, "homeTeamId": 11, "homeTeam": "Northbridge FC", "homeTeamLogo": null, "awayTeamId": 12, "awayTeam": "Ashford Rovers", "awayTeamLogo": null, "kickoffAt": "2026-08-29T19:00:00Z", "status": "FT", "homeScore": -1, "awayScore": 0}
+    ]]},
+    {"op": "findMatchesBySeason", "args": ["football-data", 2021, 2026]},
+
+    {"op": "createPrediction", "args": [{"userId": 1, "matchId": 1, "predictedOutcome": "HOME", "predictedHomeScore": 2, "predictedAwayScore": 1}]},
+    {"op": "createPrediction", "args": [{"userId": 1, "matchId": 3, "predictedOutcome": "DRAW"}]},
+    {"op": "createPrediction", "args": [{"userId": 2, "matchId": 1, "predictedOutcome": "AWAY", "predictedHomeScore": 0, "predictedAwayScore": 3}]},
+    {"op": "createPrediction", "args": [{"userId": 2, "matchId": 2, "predictedOutcome": "HOME", "predictedHomeScore": 2, "predictedAwayScore": 0}]},
+    {"op": "createPrediction", "args": [{"userId": 1, "matchId": 1, "predictedOutcome": "DRAW"}]},
+    {"op": "createPrediction", "args": [{"userId": 1, "matchId": 999, "predictedOutcome": "DRAW"}]},
+    {"op": "createPrediction", "args": [{"userId": 999, "matchId": 2, "predictedOutcome": "DRAW"}]},
+    {"op": "createPrediction", "args": [{"userId": 1, "matchId": 2, "predictedOutcome": "HOME", "predictedHomeScore": 0, "predictedAwayScore": 1}]},
+    {"op": "createPrediction", "args": [{"userId": 1, "matchId": 2, "predictedOutcome": "HOME", "predictedHomeScore": 1}]},
+    {"op": "createPrediction", "args": [{"userId": 1, "matchId": 2, "predictedOutcome": "WIN"}]},
+    {"op": "createPrediction", "args": [{"userId": 1, "matchId": 2, "predictedOutcome": "HOME", "predictedHomeScore": 21, "predictedAwayScore": 0}]},
+    {"op": "findPredictionsByUser", "args": [1]},
+    {"op": "findPredictionsByUser", "args": [2]},
+    {"op": "findPredictionsByUser", "args": [999]},
+    {"op": "findPredictionForUserAndMatch", "args": [1, 1]},
+    {"op": "findPredictionForUserAndMatch", "args": [2, 3]},
+    {"op": "findPredictionById", "args": [3]},
+    {"op": "findPredictionById", "args": [999]},
+    {"op": "findPredictionWithMatch", "args": [3, 2]},
+    {"op": "findPredictionWithMatch", "args": [3, 1]},
+    {"op": "findPredictionWithMatch", "args": [999, 1]},
+    {"op": "updatePrediction", "args": [1, 1, {"predictedOutcome": "AWAY", "predictedHomeScore": 1, "predictedAwayScore": 2}]},
+    {"op": "updatePrediction", "args": [1, 2, {"predictedOutcome": "HOME", "predictedHomeScore": 5, "predictedAwayScore": 0}]},
+    {"op": "updatePrediction", "args": [999, 1, {"predictedOutcome": "DRAW"}]},
+    {"op": "updatePrediction", "args": [1, 1, {"predictedOutcome": "HOME", "predictedHomeScore": 0, "predictedAwayScore": 0}]},
+    {"op": "findPredictionWithMatch", "args": [1, 1]},
+    {"op": "deletePrediction", "args": [1, 2]},
+    {"op": "deletePrediction", "args": [1, 1]},
+    {"op": "deletePrediction", "args": [1, 1]},
+    {"op": "findPredictionsByUser", "args": [1]},
+    {"op": "health", "args": []}
+  ]
+}
