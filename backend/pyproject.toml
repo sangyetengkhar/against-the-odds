@@ -1,0 +1,77 @@
+[project]
+name = "against-the-odds-backend"
+version = "0.1.0"
+description = "FastAPI backend for Against the Odds (in development; the Express API in server/ is still the live backend)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "alembic>=1.20.1",
+    "bcrypt>=5.1.0",
+    "fastapi>=0.168.0",
+    "httpx>=0.28.1,<0.29",
+    "psycopg[binary]>=3.3.10",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.uv]
+# This is an application, not a library: nothing is built or installed as a package.
+package = false
+# Use only uv's own Python builds, never Anaconda, Homebrew or system Python found on PATH,
+# and never download one silently (install it explicitly with `uv python install 3.14`).
+python-preference = "only-managed"
+python-downloads = "manual"
+required-version = ">=0.13"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+filterwarnings = [
+  "error",
+  # Starlette's TestClient now prefers the httpx2 fork. Switching is a pending decision;
+  # until then, only this one deprecation is allowed.
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+  "E", "W",  # pycodestyle
+  "F",       # pyflakes
+  "I",       # import sorting
+  "N",       # naming
+  "B",       # likely bugs
+  "UP",      # modern syntax
+  "SIM",     # simplifications
+  "S",       # security checks
+  "PT",      # pytest style
+  "RUF",     # Ruff-specific rules
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest checks results
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["app", "tests"]
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true

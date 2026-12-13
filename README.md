@@ -117,6 +117,29 @@ cd server && npm test && npm run lint && cd ..
 cd client && npm run lint && npm run build && cd ..
 ```
 
+### Python backend (in development)
+
+A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it only has a basic health endpoint and does not connect to the database or the football data API.
+
+Prerequisites: [uv](https://docs.astral.sh/uv/) (for example `brew install uv`). uv installs and uses its own Python 3.14 and keeps the project's packages in `backend/.venv`.
+
+```bash
+uv python install 3.14
+cd backend
+uv sync --locked                                       # install the exact versions in uv.lock
+cp .env.example .env                                   # optional: local settings
+uv run uvicorn app.main:app --reload --port 8000       # http://localhost:8000/api/health
+```
+
+Interactive API documentation is available at <http://localhost:8000/docs> outside production. To run the tests and checks from `backend/`:
+
+```bash
+uv run pytest
+uv run ruff check
+uv run ruff format --check
+uv run mypy
+```
+
 ## Deployment and Testing
 
 - Vercel hosts the React frontend (root directory `client`).
