@@ -119,7 +119,9 @@ cd client && npm run lint && npm run build && cd ..
 
 ### Python backend (in development)
 
-A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has a basic health endpoint and the safeguards for its database tests; the application itself does not connect to the database or the football data API.
+A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has a basic health endpoint, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. The application itself does not connect to the database or the football data API yet.
+
+The Python prediction engine (`backend/app/prediction/`) is a port of the same weighted statistical model with a Poisson goal model; it is not machine learning. It uses only Python's standard library and must give exactly the same results as the JavaScript engine. To check that, a Node.js script runs the unchanged JavaScript code on deterministic fictional and synthetic matches (including a complete fictional season) and saves the results in `backend/tests/golden/`; the Python tests compare their own results with these files. Integers, text and every rounded value must match exactly; only unrounded intermediate values may differ, by at most one part in 10¹³.
 
 Prerequisites: [uv](https://docs.astral.sh/uv/) (for example `brew install uv`). uv installs and uses its own Python 3.14 and keeps the project's packages in `backend/.venv`.
 
@@ -138,6 +140,13 @@ uv run pytest
 uv run ruff check
 uv run ruff format --check
 uv run mypy
+```
+
+The prediction, limiter and fixtures tests need neither PostgreSQL nor a network connection. After any change to the JavaScript engine, limiter or fixtures, regenerate the expected results with Node.js from the repository root, or check that they are current:
+
+```bash
+node backend/tests/golden/generate_golden.mjs           # rewrite backend/tests/golden/*.json
+node backend/tests/golden/generate_golden.mjs --check   # fail if they are out of date
 ```
 
 Unit tests need no database. Tests that use PostgreSQL are marked `database` and are skipped unless `APP_ENV=test` is set. Because database tests will drop and recreate tables, they are stricter than the Express tests:

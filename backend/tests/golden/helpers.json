@@ -1,0 +1,1784 @@
+{
+ "weights": {
+  "form": 0.35,
+  "attack": 0.25,
+  "defence": 0.2,
+  "home": 0.1,
+  "h2h": 0.1
+ },
+ "modelConstants": {
+  "FORM_WINDOW": 5,
+  "PRIOR_GAMES": 3,
+  "H2H_WINDOW": 10,
+  "EDGE_TO_SHARE": 0.3,
+  "MIN_TOTAL_GOALS": 1.2,
+  "MAX_TOTAL_GOALS": 4.8,
+  "MAX_GOALS_GRID": 10,
+  "DEFAULT_GOALS_PER_TEAM": 1.4,
+  "DEFAULT_POINTS_PER_GAME": 1.37
+ },
+ "poisson": [
+  {
+   "lambda": 0,
+   "values": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "lambda": -1,
+   "values": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "lambda": 1e-9,
+   "values": [
+    0.999999999,
+    9.999999990000001e-10,
+    4.999999995e-19,
+    1.6666666650000004e-28,
+    4.166666662500001e-38,
+    8.333333325000003e-48,
+    1.3888888875000005e-57,
+    1.984126982142858e-67,
+    2.4801587276785726e-77,
+    2.7557319196428587e-87,
+    2.755731919642859e-97,
+    2.5052108360389625e-107,
+    2.0876756966991358e-117
+   ]
+  },
+  {
+   "lambda": 0.25,
+   "values": [
+    0.7788007830714049,
+    0.19470019576785122,
+    0.024337524470981402,
+    0.00202812703924845,
+    0.00012675793995302814,
+    0.000006337896997651407,
+    2.640790415688086e-7,
+    9.431394341743165e-9,
+    2.947310731794739e-10,
+    8.186974254985386e-12,
+    2.0467435637463466e-13,
+    4.6516899176053335e-15,
+    9.691020661677778e-17
+   ]
+  },
+  {
+   "lambda": 1,
+   "values": [
+    0.36787944117144233,
+    0.36787944117144233,
+    0.18393972058572117,
+    0.06131324019524039,
+    0.015328310048810098,
+    0.0030656620097620196,
+    0.0005109436682936699,
+    0.00007299195261338141,
+    0.000009123994076672677,
+    0.0000010137771196302974,
+    1.0137771196302975e-7,
+    9.216155633002704e-9,
+    7.68012969416892e-10
+   ]
+  },
+  {
+   "lambda": 1.3,
+   "values": [
+    0.2725317930340126,
+    0.3542913309442164,
+    0.23028936511374065,
+    0.09979205821595429,
+    0.03243241892018515,
+    0.008432428919248138,
+    0.0018270262658370965,
+    0.0003393048779411751,
+    0.000055137042665440954,
+    0.00000796423949611925,
+    0.0000010353511344955025,
+    1.2235967953128664e-7,
+    1.3255631949222722e-8
+   ]
+  },
+  {
+   "lambda": 1.5,
+   "values": [
+    0.22313016014842982,
+    0.33469524022264474,
+    0.25102143016698353,
+    0.12551071508349176,
+    0.04706651815630941,
+    0.014119955446892825,
+    0.003529988861723206,
+    0.0007564261846549727,
+    0.0001418299096228074,
+    0.0000236383182704679,
+    0.0000035457477405701846,
+    4.835110555322978e-7,
+    6.043888194153724e-8
+   ]
+  },
+  {
+   "lambda": 2.4,
+   "values": [
+    0.09071795328941251,
+    0.21772308789459002,
+    0.261267705473508,
+    0.2090141643788064,
+    0.12540849862728384,
+    0.06019607934109624,
+    0.024078431736438494,
+    0.008255462309636056,
+    0.0024766386928908165,
+    0.0006604369847708844,
+    0.00015850487634501222,
+    0.00003458288211163903,
+    0.000006916576422327806
+   ]
+  },
+  {
+   "lambda": 3.84,
+   "values": [
+    0.021493601345089923,
+    0.08253542916514531,
+    0.158468023997079,
+    0.20283907071626106,
+    0.19472550788761064,
+    0.14954919005768497,
+    0.09571148163691837,
+    0.05250458421225236,
+    0.02520220042188113,
+    0.010752938846669283,
+    0.004129128517121004,
+    0.001441441227794969,
+    0.00046126119289438994
+   ]
+  },
+  {
+   "lambda": 4.8,
+   "values": [
+    0.00822974704902003,
+    0.03950278583529614,
+    0.09480668600471075,
+    0.15169069760753717,
+    0.1820288371290446,
+    0.17474768364388282,
+    0.13979814691510623,
+    0.09586158645607286,
+    0.0575169518736437,
+    0.030675707665943314,
+    0.014724339679652788,
+    0.006425166405666672,
+    0.0025700665622666683
+   ]
+  },
+  {
+   "lambda": 10,
+   "values": [
+    0.00004539992976248485,
+    0.00045399929762484845,
+    0.0022699964881242422,
+    0.0075666549604141405,
+    0.018916637401035354,
+    0.0378332748020707,
+    0.06305545800345118,
+    0.09007922571921596,
+    0.11259903214901995,
+    0.1251100357211333,
+    0.1251100357211333,
+    0.11373639611012118,
+    0.09478033009176765
+   ]
+  }
+ ],
+ "relativeDifference": [
+  {
+   "a": 0,
+   "b": 0,
+   "value": 0
+  },
+  {
+   "a": 2,
+   "b": 0,
+   "value": 1
+  },
+  {
+   "a": 0,
+   "b": 2,
+   "value": -1
+  },
+  {
+   "a": 3,
+   "b": 1,
+   "value": 0.5
+  },
+  {
+   "a": 1,
+   "b": 3,
+   "value": -0.5
+  },
+  {
+   "a": -1,
+   "b": 0.5,
+   "value": 0
+  },
+  {
+   "a": 1e+308,
+   "b": 1e+308,
+   "value": 0
+  },
+  {
+   "a": 0.1,
+   "b": 0.2,
+   "value": -0.3333333333333333
+  },
+  {
+   "a": 5,
+   "b": -1,
+   "value": 1
+  },
+  {
+   "a": -3,
+   "b": -1,
+   "value": 0
+  },
+  {
+   "a": "NaN",
+   "b": 1,
+   "value": 0
+  }
+ ],
+ "scorelines": [
+  {
+   "home": 1.3,
+   "away": 1.3,
+   "value": {
+    "home": 0.36804296588588775,
+    "draw": 0.26391406822822455,
+    "away": 0.3680429658858877,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 1,
+      "away": 0,
+      "probability": 0.09655565167863404
+     },
+     "DRAW": {
+      "home": 1,
+      "away": 1,
+      "probability": 0.12552234718222427
+     },
+     "AWAY": {
+      "home": 0,
+      "away": 1,
+      "probability": 0.09655565167863404
+     }
+    },
+    "gridTotal": 0.9999997258488817
+   }
+  },
+  {
+   "home": 0.18,
+   "away": 1.02,
+   "value": {
+    "home": 0.06485205503052183,
+    "draw": 0.3590840881090039,
+    "away": 0.5760638568604743,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 1,
+      "away": 0,
+      "probability": 0.05421495814419638
+     },
+     "DRAW": {
+      "home": 0,
+      "away": 0,
+      "probability": 0.3011942119122021
+     },
+     "AWAY": {
+      "home": 0,
+      "away": 1,
+      "probability": 0.30721809615044615
+     }
+    },
+    "gridTotal": 0.9999999877322712
+   }
+  },
+  {
+   "home": 4.08,
+   "away": 0.72,
+   "value": {
+    "home": 0.9161035944960118,
+    "draw": 0.05734367222725793,
+    "away": 0.0265527332767303,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 4,
+      "away": 0,
+      "probability": 0.09502019066159335
+     },
+     "DRAW": {
+      "home": 1,
+      "away": 1,
+      "probability": 0.02417570493120124
+     },
+     "AWAY": {
+      "home": 1,
+      "away": 2,
+      "probability": 0.008703253775232447
+     }
+    },
+    "gridTotal": 0.9967106897988744
+   }
+  },
+  {
+   "home": 2.4,
+   "away": 2.4,
+   "value": {
+    "home": 0.40619882496755977,
+    "draw": 0.18760235006488038,
+    "away": 0.4061988249675598,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 2,
+      "away": 1,
+      "probability": 0.05688401160282645
+     },
+     "DRAW": {
+      "home": 2,
+      "away": 2,
+      "probability": 0.06826081392339174
+     },
+     "AWAY": {
+      "home": 1,
+      "away": 2,
+      "probability": 0.05688401160282645
+     }
+    },
+    "gridTotal": 0.9999139290616881
+   }
+  },
+  {
+   "home": 0.6,
+   "away": 0.6,
+   "value": {
+    "home": 0.29010896051039714,
+    "draw": 0.4197820789792057,
+    "away": 0.2901089605103972,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 1,
+      "away": 0,
+      "probability": 0.1807165271473213
+     },
+     "DRAW": {
+      "home": 0,
+      "away": 0,
+      "probability": 0.3011942119122022
+     },
+     "AWAY": {
+      "home": 0,
+      "away": 1,
+      "probability": 0.1807165271473213
+     }
+    },
+    "gridTotal": 0.9999999998950109
+   }
+  },
+  {
+   "home": 3.84,
+   "away": 0.96,
+   "value": {
+    "home": 0.8691818003548002,
+    "draw": 0.08122013586790165,
+    "away": 0.04959806377729818,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 3,
+      "away": 0,
+      "probability": 0.07766563717505903
+     },
+     "DRAW": {
+      "home": 1,
+      "away": 1,
+      "probability": 0.03033813952150744
+     },
+     "AWAY": {
+      "home": 1,
+      "away": 2,
+      "probability": 0.014562306970323574
+     }
+    },
+    "gridTotal": 0.9979111501668488
+   }
+  },
+  {
+   "home": 0.96,
+   "away": 3.84,
+   "value": {
+    "home": 0.049598063777298175,
+    "draw": 0.08122013586790164,
+    "away": 0.8691818003548002,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 2,
+      "away": 1,
+      "probability": 0.014562306970323574
+     },
+     "DRAW": {
+      "home": 1,
+      "away": 1,
+      "probability": 0.03033813952150744
+     },
+     "AWAY": {
+      "home": 0,
+      "away": 3,
+      "probability": 0.07766563717505903
+     }
+    },
+    "gridTotal": 0.997911150166849
+   }
+  },
+  {
+   "home": 0.6,
+   "away": 0.6,
+   "value": {
+    "home": 0.29010896051039714,
+    "draw": 0.4197820789792057,
+    "away": 0.2901089605103972,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 1,
+      "away": 0,
+      "probability": 0.1807165271473213
+     },
+     "DRAW": {
+      "home": 0,
+      "away": 0,
+      "probability": 0.3011942119122022
+     },
+     "AWAY": {
+      "home": 0,
+      "away": 1,
+      "probability": 0.1807165271473213
+     }
+    },
+    "gridTotal": 0.9999999998950109
+   }
+  },
+  {
+   "home": 4.08,
+   "away": 0.72,
+   "value": {
+    "home": 0.9161035944960118,
+    "draw": 0.05734367222725793,
+    "away": 0.0265527332767303,
+    "bestScoreByOutcome": {
+     "HOME": {
+      "home": 4,
+      "away": 0,
+      "probability": 0.09502019066159335
+     },
+     "DRAW": {
+      "home": 1,
+      "away": 1,
+      "probability": 0.02417570493120124
+     },
+     "AWAY": {
+      "home": 1,
+      "away": 2,
+      "probability": 0.008703253775232447
+     }
+    },
+    "gridTotal": 0.9967106897988744
+   }
+  }
+ ],
+ "wholePercentages": [
+  {
+   "fractions": [
+    0.3333333333333333,
+    0.3333333333333333,
+    0.3333333333333333
+   ],
+   "value": [
+    34,
+    33,
+    33
+   ]
+  },
+  {
+   "fractions": [
+    0.455,
+    0.275,
+    0.27
+   ],
+   "value": [
+    45,
+    28,
+    27
+   ]
+  },
+  {
+   "fractions": [
+    0.999,
+    0.0005,
+    0.0005
+   ],
+   "value": [
+    100,
+    0,
+    0
+   ]
+  },
+  {
+   "fractions": [
+    0,
+    0,
+    1
+   ],
+   "value": [
+    0,
+    0,
+    100
+   ]
+  },
+  {
+   "fractions": [
+    0.285,
+    0.285,
+    0.43
+   ],
+   "value": [
+    29,
+    28,
+    43
+   ]
+  },
+  {
+   "fractions": [
+    0.5,
+    0.5,
+    0
+   ],
+   "value": [
+    50,
+    50,
+    0
+   ]
+  },
+  {
+   "fractions": [
+    0.125,
+    0.375,
+    0.5
+   ],
+   "value": [
+    13,
+    37,
+    50
+   ]
+  },
+  {
+   "fractions": [
+    0.335,
+    0.335,
+    0.33
+   ],
+   "value": [
+    34,
+    33,
+    33
+   ]
+  },
+  {
+   "fractions": [
+    0.30000000000000004,
+    0.3,
+    0.4
+   ],
+   "value": [
+    30,
+    30,
+    40
+   ]
+  },
+  {
+   "fractions": [
+    0.07,
+    0.57,
+    0.36
+   ],
+   "value": [
+    7,
+    57,
+    36
+   ]
+  },
+  {
+   "fractions": [
+    0.29,
+    0.29,
+    0.42
+   ],
+   "value": [
+    29,
+    29,
+    42
+   ]
+  },
+  {
+   "fractions": [
+    0.58,
+    0.14,
+    0.28
+   ],
+   "value": [
+    58,
+    14,
+    28
+   ]
+  },
+  {
+   "fractions": [
+    0.565,
+    0.005,
+    0.43
+   ],
+   "value": [
+    56,
+    1,
+    43
+   ]
+  },
+  {
+   "fractions": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "value": [
+    20,
+    20,
+    20,
+    20,
+    20
+   ]
+  },
+  {
+   "fractions": [
+    0.3333,
+    0.3333,
+    0.3334
+   ],
+   "value": [
+    33,
+    33,
+    34
+   ]
+  },
+  {
+   "fractions": [
+    0.996,
+    0.002,
+    0.002
+   ],
+   "value": [
+    100,
+    0,
+    0
+   ]
+  }
+ ],
+ "mathRound": [
+  {
+   "x": 0.5,
+   "value": 1
+  },
+  {
+   "x": 1.5,
+   "value": 2
+  },
+  {
+   "x": 2.5,
+   "value": 3
+  },
+  {
+   "x": -0.5,
+   "value": {
+    "negativeZero": true
+   }
+  },
+  {
+   "x": -1.5,
+   "value": -1
+  },
+  {
+   "x": -2.5,
+   "value": -2
+  },
+  {
+   "x": -0.4,
+   "value": {
+    "negativeZero": true
+   }
+  },
+  {
+   "x": {
+    "negativeZero": true
+   },
+   "value": {
+    "negativeZero": true
+   }
+  },
+  {
+   "x": 0,
+   "value": 0
+  },
+  {
+   "x": 0.49999999999999994,
+   "value": 0
+  },
+  {
+   "x": -0.49999999999999994,
+   "value": {
+    "negativeZero": true
+   }
+  },
+  {
+   "x": 100.49999999999999,
+   "value": 100
+  },
+  {
+   "x": 267.5,
+   "value": 268
+  },
+  {
+   "x": 28.499999999999996,
+   "value": 28
+  },
+  {
+   "x": 4503599627370495.5,
+   "value": 4503599627370496
+  },
+  {
+   "x": -4503599627370495.5,
+   "value": -4503599627370495
+  },
+  {
+   "x": 9007199254740994,
+   "value": 9007199254740994
+  },
+  {
+   "x": 0.30000000000000004,
+   "value": 0
+  },
+  {
+   "x": -1e-300,
+   "value": {
+    "negativeZero": true
+   }
+  },
+  {
+   "x": 1e-300,
+   "value": 0
+  }
+ ],
+ "roundToPlaces": [
+  {
+   "x": 1.005,
+   "places": 2,
+   "value": 1
+  },
+  {
+   "x": 2.675,
+   "places": 2,
+   "value": 2.68
+  },
+  {
+   "x": -0.0004,
+   "places": 3,
+   "value": {
+    "negativeZero": true
+   }
+  },
+  {
+   "x": -0.0005,
+   "places": 3,
+   "value": {
+    "negativeZero": true
+   }
+  },
+  {
+   "x": 0.0005,
+   "places": 3,
+   "value": 0.001
+  },
+  {
+   "x": 1.005,
+   "places": 2,
+   "value": 1
+  },
+  {
+   "x": 0.125,
+   "places": 2,
+   "value": 0.13
+  },
+  {
+   "x": 0.135,
+   "places": 2,
+   "value": 0.14
+  },
+  {
+   "x": -0.125,
+   "places": 2,
+   "value": -0.12
+  },
+  {
+   "x": 0.3885,
+   "places": 3,
+   "value": 0.389
+  },
+  {
+   "x": -0.3885,
+   "places": 3,
+   "value": -0.388
+  },
+  {
+   "x": 1,
+   "places": 2,
+   "value": 1
+  },
+  {
+   "x": 0,
+   "places": 3,
+   "value": 0
+  },
+  {
+   "x": {
+    "negativeZero": true
+   },
+   "places": 3,
+   "value": {
+    "negativeZero": true
+   }
+  }
+ ],
+ "dateParsing": [
+  {
+   "input": "2026-08-01T15:00:00.000Z",
+   "value": 1785596400000
+  },
+  {
+   "input": "2026-08-01T15:00:00Z",
+   "value": 1785596400000
+  },
+  {
+   "input": "2026-08-01T17:00:00+02:00",
+   "value": 1785596400000
+  },
+  {
+   "input": "2026-08-01",
+   "value": 1785542400000
+  },
+  {
+   "input": "2026-08-01T15:00Z",
+   "value": 1785596400000
+  },
+  {
+   "input": "2026-08-01T15:00:00.123456Z",
+   "value": 1785596400123
+  },
+  {
+   "input": "2024-02-29T23:59:59.999Z",
+   "value": 1709251199999
+  },
+  {
+   "input": "not a date",
+   "value": "NaN"
+  },
+  {
+   "input": "",
+   "value": "NaN"
+  },
+  {
+   "input": "2026-13-01T00:00:00Z",
+   "value": "NaN"
+  },
+  {
+   "input": null,
+   "value": 0
+  }
+ ],
+ "isoStrings": [
+  {
+   "ms": 0,
+   "value": "1970-01-01T00:00:00.000Z"
+  },
+  {
+   "ms": 1,
+   "value": "1970-01-01T00:00:00.001Z"
+  },
+  {
+   "ms": 1755345600000,
+   "value": "2025-08-16T12:00:00.000Z"
+  },
+  {
+   "ms": -1400490000000,
+   "value": "1925-08-15T15:00:00.000Z"
+  },
+  {
+   "ms": -58991360400000,
+   "value": "0100-08-21T15:00:00.000Z"
+  },
+  {
+   "ms": 1709251199999,
+   "value": "2024-02-29T23:59:59.999Z"
+  },
+  {
+   "ms": 253370764799999,
+   "value": "9998-12-31T23:59:59.999Z"
+  }
+ ],
+ "describeFactor": [
+  {
+   "key": "form",
+   "score": -1,
+   "value": "Away Side clearly have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": -0.401,
+   "value": "Away Side clearly have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": -0.4,
+   "value": "Away Side have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": -0.151,
+   "value": "Away Side have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": -0.15,
+   "value": "Away Side slightly have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": -0.05,
+   "value": "Away Side slightly have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": -0.049,
+   "value": "Recent form is evenly matched."
+  },
+  {
+   "key": "form",
+   "score": {
+    "negativeZero": true
+   },
+   "value": "Recent form is evenly matched."
+  },
+  {
+   "key": "form",
+   "score": 0,
+   "value": "Recent form is evenly matched."
+  },
+  {
+   "key": "form",
+   "score": 0.04,
+   "value": "Recent form is evenly matched."
+  },
+  {
+   "key": "form",
+   "score": 0.049,
+   "value": "Recent form is evenly matched."
+  },
+  {
+   "key": "form",
+   "score": 0.05,
+   "value": "Home Side slightly have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": 0.051,
+   "value": "Home Side slightly have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": 0.15,
+   "value": "Home Side slightly have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": 0.151,
+   "value": "Home Side have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": 0.4,
+   "value": "Home Side have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": 0.401,
+   "value": "Home Side clearly have the better recent form."
+  },
+  {
+   "key": "form",
+   "score": 1,
+   "value": "Home Side clearly have the better recent form."
+  },
+  {
+   "key": "attack",
+   "score": -1,
+   "value": "Away Side clearly score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": -0.401,
+   "value": "Away Side clearly score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": -0.4,
+   "value": "Away Side score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": -0.151,
+   "value": "Away Side score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": -0.15,
+   "value": "Away Side slightly score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": -0.05,
+   "value": "Away Side slightly score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": -0.049,
+   "value": "Attacking output is evenly matched."
+  },
+  {
+   "key": "attack",
+   "score": {
+    "negativeZero": true
+   },
+   "value": "Attacking output is evenly matched."
+  },
+  {
+   "key": "attack",
+   "score": 0,
+   "value": "Attacking output is evenly matched."
+  },
+  {
+   "key": "attack",
+   "score": 0.04,
+   "value": "Attacking output is evenly matched."
+  },
+  {
+   "key": "attack",
+   "score": 0.049,
+   "value": "Attacking output is evenly matched."
+  },
+  {
+   "key": "attack",
+   "score": 0.05,
+   "value": "Home Side slightly score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": 0.051,
+   "value": "Home Side slightly score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": 0.15,
+   "value": "Home Side slightly score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": 0.151,
+   "value": "Home Side score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": 0.4,
+   "value": "Home Side score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": 0.401,
+   "value": "Home Side clearly score more goals per game."
+  },
+  {
+   "key": "attack",
+   "score": 1,
+   "value": "Home Side clearly score more goals per game."
+  },
+  {
+   "key": "defence",
+   "score": -1,
+   "value": "Away Side clearly concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": -0.401,
+   "value": "Away Side clearly concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": -0.4,
+   "value": "Away Side concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": -0.151,
+   "value": "Away Side concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": -0.15,
+   "value": "Away Side slightly concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": -0.05,
+   "value": "Away Side slightly concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": -0.049,
+   "value": "Defensive records is evenly matched."
+  },
+  {
+   "key": "defence",
+   "score": {
+    "negativeZero": true
+   },
+   "value": "Defensive records is evenly matched."
+  },
+  {
+   "key": "defence",
+   "score": 0,
+   "value": "Defensive records is evenly matched."
+  },
+  {
+   "key": "defence",
+   "score": 0.04,
+   "value": "Defensive records is evenly matched."
+  },
+  {
+   "key": "defence",
+   "score": 0.049,
+   "value": "Defensive records is evenly matched."
+  },
+  {
+   "key": "defence",
+   "score": 0.05,
+   "value": "Home Side slightly concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": 0.051,
+   "value": "Home Side slightly concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": 0.15,
+   "value": "Home Side slightly concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": 0.151,
+   "value": "Home Side concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": 0.4,
+   "value": "Home Side concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": 0.401,
+   "value": "Home Side clearly concede fewer goals per game."
+  },
+  {
+   "key": "defence",
+   "score": 1,
+   "value": "Home Side clearly concede fewer goals per game."
+  },
+  {
+   "key": "home",
+   "score": -1,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": -0.401,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": -0.4,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": -0.151,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": -0.15,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": -0.05,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": -0.049,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": {
+    "negativeZero": true
+   },
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0.04,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0.049,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0.05,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0.051,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0.15,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0.151,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0.4,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 0.401,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "home",
+   "score": 1,
+   "value": "Home  Side play at home, which historically adds a small edge."
+  },
+  {
+   "key": "h2h",
+   "score": -1,
+   "value": "Away Side clearly have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": -0.401,
+   "value": "Away Side clearly have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": -0.4,
+   "value": "Away Side have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": -0.151,
+   "value": "Away Side have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": -0.15,
+   "value": "Away Side slightly have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": -0.05,
+   "value": "Away Side slightly have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": -0.049,
+   "value": "Head-to-head history is evenly matched."
+  },
+  {
+   "key": "h2h",
+   "score": {
+    "negativeZero": true
+   },
+   "value": "Head-to-head history is evenly matched."
+  },
+  {
+   "key": "h2h",
+   "score": 0,
+   "value": "Head-to-head history is evenly matched."
+  },
+  {
+   "key": "h2h",
+   "score": 0.04,
+   "value": "Head-to-head history is evenly matched."
+  },
+  {
+   "key": "h2h",
+   "score": 0.049,
+   "value": "Head-to-head history is evenly matched."
+  },
+  {
+   "key": "h2h",
+   "score": 0.05,
+   "value": "Home Side slightly have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": 0.051,
+   "value": "Home Side slightly have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": 0.15,
+   "value": "Home Side slightly have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": 0.151,
+   "value": "Home Side have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": 0.4,
+   "value": "Home Side have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": 0.401,
+   "value": "Home Side clearly have the better record in recent meetings."
+  },
+  {
+   "key": "h2h",
+   "score": 1,
+   "value": "Home Side clearly have the better record in recent meetings."
+  }
+ ],
+ "testSeason": [
+  {
+   "id": 1,
+   "homeTeamId": 1,
+   "awayTeamId": 3,
+   "homeTeam": "Team 1",
+   "awayTeam": "Team 3",
+   "homeScore": 3,
+   "awayScore": 0,
+   "status": "FT",
+   "kickoffAt": "2026-08-02T15:00:00.000Z"
+  },
+  {
+   "id": 2,
+   "homeTeamId": 4,
+   "awayTeamId": 2,
+   "homeTeam": "Team 4",
+   "awayTeam": "Team 2",
+   "homeScore": 2,
+   "awayScore": 0,
+   "status": "FT",
+   "kickoffAt": "2026-08-02T15:00:00.000Z"
+  },
+  {
+   "id": 3,
+   "homeTeamId": 3,
+   "awayTeamId": 1,
+   "homeTeam": "Team 3",
+   "awayTeam": "Team 1",
+   "homeScore": 0,
+   "awayScore": 2,
+   "status": "FT",
+   "kickoffAt": "2026-08-09T15:00:00.000Z"
+  },
+  {
+   "id": 4,
+   "homeTeamId": 2,
+   "awayTeamId": 4,
+   "homeTeam": "Team 2",
+   "awayTeam": "Team 4",
+   "homeScore": 1,
+   "awayScore": 1,
+   "status": "FT",
+   "kickoffAt": "2026-08-09T15:00:00.000Z"
+  },
+  {
+   "id": 5,
+   "homeTeamId": 1,
+   "awayTeamId": 4,
+   "homeTeam": "Team 1",
+   "awayTeam": "Team 4",
+   "homeScore": 4,
+   "awayScore": 1,
+   "status": "FT",
+   "kickoffAt": "2026-08-16T15:00:00.000Z"
+  },
+  {
+   "id": 6,
+   "homeTeamId": 3,
+   "awayTeamId": 2,
+   "homeTeam": "Team 3",
+   "awayTeam": "Team 2",
+   "homeScore": 2,
+   "awayScore": 0,
+   "status": "FT",
+   "kickoffAt": "2026-08-16T15:00:00.000Z"
+  },
+  {
+   "id": 7,
+   "homeTeamId": 4,
+   "awayTeamId": 1,
+   "homeTeam": "Team 4",
+   "awayTeam": "Team 1",
+   "homeScore": 1,
+   "awayScore": 2,
+   "status": "FT",
+   "kickoffAt": "2026-08-23T15:00:00.000Z"
+  },
+  {
+   "id": 8,
+   "homeTeamId": 2,
+   "awayTeamId": 3,
+   "homeTeam": "Team 2",
+   "awayTeam": "Team 3",
+   "homeScore": 0,
+   "awayScore": 1,
+   "status": "FT",
+   "kickoffAt": "2026-08-23T15:00:00.000Z"
+  }
+ ],
+ "leagueAverages": [
+  {
+   "useTestSeason": false,
+   "before": 0,
+   "value": {
+    "goalsPerTeam": 1.4,
+    "pointsPerGame": 1.37,
+    "sampleSize": 0
+   }
+  },
+  {
+   "useTestSeason": true,
+   "before": 1788188400000,
+   "value": {
+    "goalsPerTeam": 1.25,
+    "pointsPerGame": 1.4375,
+    "sampleSize": 8
+   }
+  },
+  {
+   "useTestSeason": true,
+   "before": 1786287600000,
+   "value": {
+    "goalsPerTeam": 1.25,
+    "pointsPerGame": 1.5,
+    "sampleSize": 2
+   }
+  }
+ ],
+ "teamProfiles": [
+  {
+   "teamId": 1,
+   "before": 1788188400000,
+   "value": {
+    "teamId": 1,
+    "matchesPlayed": 4,
+    "wins": 4,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 11,
+    "goalsAgainst": 2,
+    "goalsForPerGame": 2.75,
+    "goalsAgainstPerGame": 0.5,
+    "recentPointsPerGame": 3,
+    "adjusted": {
+     "goalsForPerGame": 2.107142857142857,
+     "goalsAgainstPerGame": 0.8214285714285714,
+     "recentPointsPerGame": 2.330357142857143
+    },
+    "form": [
+     "W",
+     "W",
+     "W",
+     "W"
+    ],
+    "recentMatches": [
+     {
+      "matchId": 7,
+      "opponent": "Team 4",
+      "venue": "A",
+      "scored": 2,
+      "conceded": 1,
+      "result": "W",
+      "kickoffAt": "2026-08-23T15:00:00.000Z"
+     },
+     {
+      "matchId": 5,
+      "opponent": "Team 4",
+      "venue": "H",
+      "scored": 4,
+      "conceded": 1,
+      "result": "W",
+      "kickoffAt": "2026-08-16T15:00:00.000Z"
+     },
+     {
+      "matchId": 3,
+      "opponent": "Team 3",
+      "venue": "A",
+      "scored": 2,
+      "conceded": 0,
+      "result": "W",
+      "kickoffAt": "2026-08-09T15:00:00.000Z"
+     },
+     {
+      "matchId": 1,
+      "opponent": "Team 3",
+      "venue": "H",
+      "scored": 3,
+      "conceded": 0,
+      "result": "W",
+      "kickoffAt": "2026-08-02T15:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "teamId": 2,
+   "before": 1788188400000,
+   "value": {
+    "teamId": 2,
+    "matchesPlayed": 4,
+    "wins": 0,
+    "draws": 1,
+    "losses": 3,
+    "goalsFor": 1,
+    "goalsAgainst": 6,
+    "goalsForPerGame": 0.25,
+    "goalsAgainstPerGame": 1.5,
+    "recentPointsPerGame": 0.25,
+    "adjusted": {
+     "goalsForPerGame": 0.6785714285714286,
+     "goalsAgainstPerGame": 1.3928571428571428,
+     "recentPointsPerGame": 0.7589285714285714
+    },
+    "form": [
+     "L",
+     "L",
+     "D",
+     "L"
+    ],
+    "recentMatches": [
+     {
+      "matchId": 8,
+      "opponent": "Team 3",
+      "venue": "H",
+      "scored": 0,
+      "conceded": 1,
+      "result": "L",
+      "kickoffAt": "2026-08-23T15:00:00.000Z"
+     },
+     {
+      "matchId": 6,
+      "opponent": "Team 3",
+      "venue": "A",
+      "scored": 0,
+      "conceded": 2,
+      "result": "L",
+      "kickoffAt": "2026-08-16T15:00:00.000Z"
+     },
+     {
+      "matchId": 4,
+      "opponent": "Team 4",
+      "venue": "H",
+      "scored": 1,
+      "conceded": 1,
+      "result": "D",
+      "kickoffAt": "2026-08-09T15:00:00.000Z"
+     },
+     {
+      "matchId": 2,
+      "opponent": "Team 4",
+      "venue": "A",
+      "scored": 0,
+      "conceded": 2,
+      "result": "L",
+      "kickoffAt": "2026-08-02T15:00:00.000Z"
+     }
+    ]
+   }
+  },
+  {
+   "teamId": 99,
+   "before": 1788188400000,
+   "value": {
+    "teamId": 99,
+    "matchesPlayed": 0,
+    "wins": 0,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 0,
+    "goalsAgainst": 0,
+    "goalsForPerGame": null,
+    "goalsAgainstPerGame": null,
+    "recentPointsPerGame": null,
+    "adjusted": {
+     "goalsForPerGame": 1.25,
+     "goalsAgainstPerGame": 1.25,
+     "recentPointsPerGame": 1.4375
+    },
+    "form": [],
+    "recentMatches": []
+   }
+  }
+ ],
+ "headToHead": [
+  {
+   "meetings": [
+    {
+     "id": 300,
+     "homeTeamId": 1,
+     "awayTeamId": 2,
+     "homeTeam": "Team 1",
+     "awayTeam": "Team 2",
+     "homeScore": 2,
+     "awayScore": 0,
+     "status": "FT",
+     "kickoffAt": "2026-08-02T15:00:00.000Z"
+    },
+    {
+     "id": 301,
+     "homeTeamId": 2,
+     "awayTeamId": 1,
+     "homeTeam": "Team 2",
+     "awayTeam": "Team 1",
+     "homeScore": 1,
+     "awayScore": 1,
+     "status": "FT",
+     "kickoffAt": "2026-08-06T15:00:00.000Z"
+    },
+    {
+     "id": 302,
+     "homeTeamId": 2,
+     "awayTeamId": 1,
+     "homeTeam": "Team 2",
+     "awayTeam": "Team 1",
+     "homeScore": 3,
+     "awayScore": 1,
+     "status": "FT",
+     "kickoffAt": "2026-08-10T15:00:00.000Z"
+    }
+   ],
+   "value": {
+    "meetings": 3,
+    "homeWins": 1,
+    "awayWins": 1,
+    "draws": 1,
+    "recent": [
+     {
+      "kickoffAt": "2026-08-10T15:00:00.000Z",
+      "homeTeam": "Team 2",
+      "awayTeam": "Team 1",
+      "homeScore": 3,
+      "awayScore": 1
+     },
+     {
+      "kickoffAt": "2026-08-06T15:00:00.000Z",
+      "homeTeam": "Team 2",
+      "awayTeam": "Team 1",
+      "homeScore": 1,
+      "awayScore": 1
+     },
+     {
+      "kickoffAt": "2026-08-02T15:00:00.000Z",
+      "homeTeam": "Team 1",
+      "awayTeam": "Team 2",
+      "homeScore": 2,
+      "awayScore": 0
+     }
+    ]
+   }
+  },
+  {
+   "meetings": null,
+   "value": {
+    "meetings": 0,
+    "homeWins": 0,
+    "awayWins": 0,
+    "draws": 0,
+    "recent": []
+   }
+  }
+ ]
+}
