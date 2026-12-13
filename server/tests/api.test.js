@@ -7,9 +7,11 @@ import { createApp } from '../src/app.js';
 import { pool } from '../src/config/db.js';
 import { config } from '../src/config/env.js';
 import { assertConnectedToTestDatabase } from '../src/config/testDatabaseGuard.js';
+import { acquireTestDatabaseLock } from './support/testDatabaseLock.js';
 
 let server;
 let baseUrl;
+let testDatabaseLock;
 
 async function api(method, path, { body, token } = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -28,6 +30,8 @@ before(async () => {
   config.football.provider = 'fixtures';
   const schema = await readFile(new URL('../../database/schema.sql', import.meta.url), 'utf8');
   await assertConnectedToTestDatabase(pool);
+  // Shared with the Python tests: no other test run may use the database until after() releases it.
+  testDatabaseLock = await acquireTestDatabaseLock(config.databaseUrl);
   await pool.query('DROP TABLE IF EXISTS predictions, matches, users CASCADE');
   await pool.query(schema);
   server = createApp().listen(0);
@@ -35,8 +39,13 @@ before(async () => {
 });
 
 after(async () => {
-  server.close();
-  await pool.end();
+  try {
+    server?.close();
+    await pool.end();
+  } finally {
+    // Released last, once every query of this file has finished (also after a failed setup).
+    await testDatabaseLock?.release();
+  }
 });
 
 const alice = { name: 'Alice Tester', email: 'alice@example.com', password: 'secret123' };

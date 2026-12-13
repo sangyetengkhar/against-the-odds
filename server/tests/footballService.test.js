@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { pool } from '../src/config/db.js';
 import { config } from '../src/config/env.js';
 import { assertConnectedToTestDatabase } from '../src/config/testDatabaseGuard.js';
+import { acquireTestDatabaseLock } from './support/testDatabaseLock.js';
 import * as footballService from '../src/services/footballService.js';
 import * as matchModel from '../src/models/matchModel.js';
 import { normaliseMatch, mapStatus, displayTeamName } from '../src/services/providers/footballDataOrg.js';
@@ -80,11 +81,23 @@ async function resetTables() {
   await pool.query(schemaSql);
 }
 
-before(resetTables);
+let testDatabaseLock;
+
+before(async () => {
+  await assertConnectedToTestDatabase(pool);
+  // Shared with the Python tests: no other test run may use the database until after() releases it.
+  testDatabaseLock = await acquireTestDatabaseLock(config.databaseUrl);
+  await resetTables();
+});
 beforeEach(() => { calls = []; });
 after(async () => {
   globalThis.fetch = realFetch;
-  await pool.end();
+  try {
+    await pool.end();
+  } finally {
+    // Released last, once every query of this file has finished (also after a failed setup).
+    await testDatabaseLock?.release();
+  }
 });
 
 describe('football-data.org adapter: normalisation and status mapping', () => {

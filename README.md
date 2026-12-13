@@ -108,7 +108,7 @@ cd client
 npm run dev        # http://localhost:5173
 ```
 
-Warning: the integration tests drop and recreate their tables. Before running them, set `TEST_DATABASE_URL` in `server/.env` to a separate test database. The tests refuse to run unless it points to a database on your own machine whose name ends in `_test` and which is not the `DATABASE_URL` database.
+Warning: the integration tests drop and recreate their tables. Before running them, set `TEST_DATABASE_URL` in `server/.env` to a separate test database. The tests refuse to run unless it points to a database on your own machine whose name ends in `_test` and which is not the `DATABASE_URL` database. Before changing any tables, each test file also takes the same PostgreSQL advisory lock as the Python database tests and holds it until the file finishes; if another test run holds it, the tests stop without touching the database.
 
 To run the tests, lint checks and production build from the project folder:
 
@@ -144,9 +144,10 @@ Unit tests need no database. Tests that use PostgreSQL are marked `database` and
 
 - `TEST_DATABASE_URL` is required (it never falls back to `DATABASE_URL`) and must be a single `postgresql://` URL that sets the host, port, database and user itself: host `localhost`, `127.0.0.1` or `::1` over TCP (no Unix sockets), port `5433`, database `against_the_odds_test`, role `ato_test`. Ambiguous URLs (a value set twice, several hosts, extra parameters such as `service` or `options`) are refused, as are the libpq variables `PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE`, `PGSYSCONFDIR` and `PGOPTIONS`.
 - All of this is checked before a connection is opened. After connecting, the tests confirm the database, role, loopback address and port, refuse superuser connections, take a PostgreSQL advisory lock and refuse to continue while any other session is connected to the test database.
+- The Express tests take the same advisory lock (key `0x41544F5F54455354`), so whichever suite starts second stops before changing anything. PostgreSQL releases the lock when its connection closes, so a crashed or interrupted run never leaves it held.
 - Error messages never include the connection string, and `--showlocals` is refused when `APP_ENV=test`.
 
-Never run the Express and Python test suites at the same time. To run every Python test, including the database tests:
+Even so, run the Express and Python test suites one after the other, not at the same time: the second one will refuse to start. To run every Python test, including the database tests:
 
 ```bash
 APP_ENV=test uv run pytest      # TEST_DATABASE_URL from the environment or backend/.env
@@ -162,7 +163,7 @@ Development uses Node.js 26. The deployed backend on Render still runs Node.js 2
 
 The backend runs on Render's free plan, which sleeps after about 15 minutes without traffic, so the first request after that can take around 50 seconds.
 
-All 90 automated tests pass, both lint checks are clean and the production build succeeds. The tests cover the prediction model, authentication, prediction CRUD and ownership checks, the kickoff lock, the football data caching and error handling, and the test database safeguards. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile.
+All 97 automated tests pass, both lint checks are clean and the production build succeeds. The tests cover the prediction model, authentication, prediction CRUD and ownership checks, the kickoff lock, the football data caching and error handling, and the test database safeguards. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile.
 
 ## Project Reflection
 
