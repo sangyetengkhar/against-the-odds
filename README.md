@@ -75,7 +75,7 @@ Passwords are hashed with bcrypt, and logged-in requests send a JWT in the `Auth
 
 ## Getting Started
 
-Prerequisites: Node.js 20 or newer, PostgreSQL 14 or newer, and a free API token from <https://www.football-data.org/client/register>.
+Prerequisites: Node.js 26 (the version in `.nvmrc`; with nvm, run `nvm use`), PostgreSQL 14 or newer, and a free API token from <https://www.football-data.org/client/register>.
 
 ```bash
 git clone https://github.com/sangyetenphel/against-the-odds.git
@@ -122,6 +122,8 @@ cd client && npm run lint && npm run build && cd ..
 - Vercel hosts the React frontend (root directory `client`).
 - Render hosts the Express backend, configured by `render.yaml`. Its build step also creates the database tables.
 - Neon hosts the PostgreSQL database.
+
+Development uses Node.js 26. The deployed backend on Render still runs Node.js 22, set by `NODE_VERSION` in `render.yaml`, and will be moved to Node.js 26 with the next production release.
 
 The backend runs on Render's free plan, which sleeps after about 15 minutes without traffic, so the first request after that can take around 50 seconds.
 
