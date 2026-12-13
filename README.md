@@ -119,7 +119,7 @@ cd client && npm run lint && npm run build && cd ..
 
 ### Python backend (in development)
 
-A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it only has a basic health endpoint and does not connect to the database or the football data API.
+A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has a basic health endpoint and the safeguards for its database tests; the application itself does not connect to the database or the football data API.
 
 Prerequisites: [uv](https://docs.astral.sh/uv/) (for example `brew install uv`). uv installs and uses its own Python 3.14 and keeps the project's packages in `backend/.venv`.
 
@@ -138,6 +138,18 @@ uv run pytest
 uv run ruff check
 uv run ruff format --check
 uv run mypy
+```
+
+Unit tests need no database. Tests that use PostgreSQL are marked `database` and are skipped unless `APP_ENV=test` is set. Because database tests will drop and recreate tables, they are stricter than the Express tests:
+
+- `TEST_DATABASE_URL` is required (it never falls back to `DATABASE_URL`) and must be a single `postgresql://` URL that sets the host, port, database and user itself: host `localhost`, `127.0.0.1` or `::1` over TCP (no Unix sockets), port `5433`, database `against_the_odds_test`, role `ato_test`. Ambiguous URLs (a value set twice, several hosts, extra parameters such as `service` or `options`) are refused, as are the libpq variables `PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE`, `PGSYSCONFDIR` and `PGOPTIONS`.
+- All of this is checked before a connection is opened. After connecting, the tests confirm the database, role, loopback address and port, refuse superuser connections, take a PostgreSQL advisory lock and refuse to continue while any other session is connected to the test database.
+- Error messages never include the connection string, and `--showlocals` is refused when `APP_ENV=test`.
+
+Never run the Express and Python test suites at the same time. To run every Python test, including the database tests:
+
+```bash
+APP_ENV=test uv run pytest      # TEST_DATABASE_URL from the environment or backend/.env
 ```
 
 ## Deployment and Testing

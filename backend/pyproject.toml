@@ -37,10 +37,13 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 xfail_strict = true
+markers = [
+  "database: needs the local PostgreSQL test database (runs only with APP_ENV=test and TEST_DATABASE_URL)",
+]
 filterwarnings = [
   "error",
-  # Starlette's TestClient now prefers the httpx2 fork. Switching is a pending decision;
-  # until then, only this one deprecation is allowed.
+  # Starlette's TestClient now prefers the httpx2 fork. Decision to revisit before Stage 3
+  # (the football-data.org client); until then, only this one deprecation is allowed.
   "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
 ]
 
@@ -63,7 +66,10 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]  # assert is how pytest checks results
+"tests/**" = [
+  "S101",  # assert is how pytest checks results
+  "S603",  # the guard tests run this project's own Python in a subprocess
+]
 
 [tool.mypy]
 python_version = "3.14"
