@@ -1,5 +1,5 @@
 """Helpers shared by the comparisons with the unchanged Express code (repository and football
-service parity tests).
+service parity tests, and the API contract recording check).
 
 Each comparison runs a Node.js script from tests/ with server/ as the working directory (so
 env.js loads server/.env) and NODE_ENV=test (so it uses TEST_DATABASE_URL). The script takes the
@@ -30,8 +30,8 @@ ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 START_ATTEMPTS = 10
 
 
-def run_express_script(script: Path) -> Any:
-    """Runs a comparison script with Node.js 26 and returns the JSON it printed."""
+def run_node_script(script: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Runs a script with Node.js 26 (skips the test without it) and fails if the script fails."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node.js is not on PATH (run `nvm use` in the repository root first)")
@@ -39,7 +39,7 @@ def run_express_script(script: Path) -> Any:
     if not version.startswith("v26."):
         pytest.skip(f"the Express comparison needs Node.js 26 (found {version}; run `nvm use` first)")
     completed = subprocess.run(
-        [node, str(script)],
+        [node, str(script), *arguments],
         cwd=SERVER_DIR,  # env.js loads server/.env from the working directory
         env={**os.environ, "NODE_ENV": "test"},
         capture_output=True,
@@ -49,7 +49,12 @@ def run_express_script(script: Path) -> Any:
     )
     # Express's errors never contain the connection string; only the end of stderr is shown.
     assert completed.returncode == 0, f"the Express script failed:\n{completed.stderr[-2000:]}"
-    return json.loads(completed.stdout)
+    return completed
+
+
+def run_express_script(script: Path) -> Any:
+    """Runs a comparison script with Node.js 26 and returns the JSON it printed."""
+    return json.loads(run_node_script(script).stdout)
 
 
 def start_after_express_exits(settings: Settings) -> ProtectedTestDatabase:

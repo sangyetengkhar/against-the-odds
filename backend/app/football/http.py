@@ -19,9 +19,10 @@ documented way to cancel a synchronous request from another thread. So:
   "timed out"; a body that is still arriving at the deadline is abandoned and reported as an
   unreadable response, which is also what Express reports when its abort interrupts the body.
 
-This is not exact parity: a deadline check only runs between network reads, so a server that
-is slow in several phases can take longer than 10 seconds. Each phase still ends within 10
-seconds, so a request always ends. No extra threads are started.
+This is not exact parity, and there is no guaranteed total request time. The deadline is
+checked only between network reads, and each read may wait up to 10 seconds, so a server that
+keeps sending a little data (for example its headers a few bytes at a time) can stretch one
+request far beyond 10 seconds. No extra threads are started.
 """
 
 import json

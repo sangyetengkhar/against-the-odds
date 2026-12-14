@@ -1,0 +1,824 @@
+{
+  "description": "Requests sent to both backends by the API contract comparison. Hand-written; see record_express.mjs.",
+  "steps": [
+    {
+      "id": "root",
+      "request": {
+        "method": "GET",
+        "target": "/"
+      }
+    },
+    {
+      "id": "root-head",
+      "request": {
+        "method": "HEAD",
+        "target": "/"
+      }
+    },
+    {
+      "id": "health",
+      "request": {
+        "method": "GET",
+        "target": "/api/health"
+      },
+      "mask": {
+        "body": {
+          "data.timestamp": "iso-date",
+          "data.uptimeSeconds": "integer"
+        },
+        "headers": [
+          "etag",
+          "content-length"
+        ]
+      }
+    },
+    {
+      "id": "health-head",
+      "request": {
+        "method": "HEAD",
+        "target": "/api/health"
+      },
+      "mask": {
+        "headers": [
+          "etag",
+          "content-length"
+        ]
+      }
+    },
+    {
+      "id": "health-database-unavailable",
+      "request": {
+        "method": "GET",
+        "target": "/api/health"
+      },
+      "database": "unavailable",
+      "mask": {
+        "body": {
+          "data.timestamp": "iso-date",
+          "data.uptimeSeconds": "integer"
+        },
+        "headers": [
+          "etag",
+          "content-length"
+        ]
+      }
+    },
+    {
+      "id": "provider",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider"
+      }
+    },
+    {
+      "id": "provider-case-and-slash",
+      "request": {
+        "method": "GET",
+        "target": "/API/Provider/"
+      }
+    },
+    {
+      "id": "provider-head",
+      "request": {
+        "method": "HEAD",
+        "target": "/api/PROVIDER/"
+      }
+    },
+    {
+      "id": "api-root",
+      "request": {
+        "method": "GET",
+        "target": "/api"
+      }
+    },
+    {
+      "id": "provider-two-slashes",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider//"
+      }
+    },
+    {
+      "id": "provider-leading-slashes",
+      "request": {
+        "method": "GET",
+        "target": "//api/provider"
+      }
+    },
+    {
+      "id": "provider-extension",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider.json"
+      }
+    },
+    {
+      "id": "provider-percent-encoded",
+      "request": {
+        "method": "GET",
+        "target": "/api/%70rovider"
+      }
+    },
+    {
+      "id": "unknown",
+      "request": {
+        "method": "GET",
+        "target": "/api/nope"
+      }
+    },
+    {
+      "id": "unknown-query",
+      "request": {
+        "method": "GET",
+        "target": "/api/nope?team=a%20b&token=synthetic-query-value"
+      }
+    },
+    {
+      "id": "unknown-head",
+      "request": {
+        "method": "HEAD",
+        "target": "/api/nope"
+      }
+    },
+    {
+      "id": "malformed-percent",
+      "request": {
+        "method": "GET",
+        "target": "/api/he%ZZalth"
+      }
+    },
+    {
+      "id": "truncated-percent",
+      "request": {
+        "method": "GET",
+        "target": "/api/nope/%E0%A4%A"
+      }
+    },
+    {
+      "id": "health-post",
+      "request": {
+        "method": "POST",
+        "target": "/api/health"
+      }
+    },
+    {
+      "id": "provider-put",
+      "request": {
+        "method": "PUT",
+        "target": "/api/provider"
+      }
+    },
+    {
+      "id": "provider-delete",
+      "request": {
+        "method": "DELETE",
+        "target": "/api/provider"
+      }
+    },
+    {
+      "id": "provider-patch",
+      "request": {
+        "method": "PATCH",
+        "target": "/api/provider"
+      }
+    },
+    {
+      "id": "conditional-match",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "if-none-match",
+            "{{etag:provider}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "conditional-head",
+      "request": {
+        "method": "HEAD",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "if-none-match",
+            "{{etag:provider}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "conditional-strong-form",
+      "request": {
+        "method": "GET",
+        "target": "/",
+        "headers": [
+          [
+            "if-none-match",
+            "{{strong-etag:root}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "conditional-star",
+      "request": {
+        "method": "GET",
+        "target": "/",
+        "headers": [
+          [
+            "if-none-match",
+            "*"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "conditional-mismatch",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "if-none-match",
+            "W/\"0-other\""
+          ]
+        ]
+      }
+    },
+    {
+      "id": "conditional-no-cache",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "if-none-match",
+            "{{etag:provider}}"
+          ],
+          [
+            "cache-control",
+            "no-cache"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "conditional-modified-since",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "if-none-match",
+            "{{etag:provider}}"
+          ],
+          [
+            "if-modified-since",
+            "Thu, 10 Dec 2026 19:14:22 GMT"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "conditional-error",
+      "request": {
+        "method": "GET",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "if-none-match",
+            "*"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "conditional-post",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "if-none-match",
+            "*"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cors-allowed",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "origin",
+            "http://localhost:5173"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cors-second-allowed",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "origin",
+            "https://app.example.test"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cors-disallowed",
+      "request": {
+        "method": "GET",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "origin",
+            "https://not-allowed.example.test"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cors-allowed-error",
+      "request": {
+        "method": "GET",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "origin",
+            "http://localhost:5173"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "preflight-allowed",
+      "request": {
+        "method": "OPTIONS",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "origin",
+            "http://localhost:5173"
+          ],
+          [
+            "access-control-request-method",
+            "POST"
+          ],
+          [
+            "access-control-request-headers",
+            "content-type,authorization"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "preflight-unknown-path",
+      "request": {
+        "method": "OPTIONS",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "origin",
+            "https://app.example.test"
+          ],
+          [
+            "access-control-request-method",
+            "PUT"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "preflight-without-origin",
+      "request": {
+        "method": "OPTIONS",
+        "target": "/api/provider"
+      }
+    },
+    {
+      "id": "preflight-disallowed-known-path",
+      "request": {
+        "method": "OPTIONS",
+        "target": "/api/provider",
+        "headers": [
+          [
+            "origin",
+            "https://not-allowed.example.test"
+          ],
+          [
+            "access-control-request-method",
+            "GET"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "preflight-disallowed-unknown-path",
+      "request": {
+        "method": "OPTIONS",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "origin",
+            "https://not-allowed.example.test"
+          ],
+          [
+            "access-control-request-method",
+            "GET"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "malformed-json-login",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{oops"
+        }
+      }
+    },
+    {
+      "id": "malformed-json-unknown",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"password\":\"synthetic-password-value\", oops"
+        }
+      }
+    },
+    {
+      "id": "json-text-value",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "\"text\""
+        }
+      }
+    },
+    {
+      "id": "json-number-value",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "42"
+        }
+      }
+    },
+    {
+      "id": "json-nan",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"a\":NaN}"
+        }
+      }
+    },
+    {
+      "id": "json-trailing-text",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"a\":1}x"
+        }
+      }
+    },
+    {
+      "id": "json-valid",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"a\":1}"
+        }
+      }
+    },
+    {
+      "id": "json-array",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "[1,2]"
+        }
+      }
+    },
+    {
+      "id": "json-empty",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": ""
+        }
+      }
+    },
+    {
+      "id": "json-whitespace-only",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": " \r\n"
+        }
+      }
+    },
+    {
+      "id": "json-byte-order-mark",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "base64": "77u/eyJhIjoxfQ=="
+        }
+      }
+    },
+    {
+      "id": "json-not-parsed-for-text",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": {
+          "text": "{oops"
+        }
+      }
+    },
+    {
+      "id": "json-media-type-case",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "Application/JSON; Charset=UTF-8"
+          ]
+        ],
+        "body": {
+          "text": "{oops"
+        }
+      }
+    },
+    {
+      "id": "body-at-limit",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "jsonOfSize": 20480
+        }
+      }
+    },
+    {
+      "id": "body-over-limit",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "jsonOfSize": 20481
+        }
+      }
+    },
+    {
+      "id": "body-at-limit-chunked",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "jsonOfSize": 20480,
+          "chunked": true
+        }
+      }
+    },
+    {
+      "id": "body-over-limit-chunked",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "jsonOfSize": 20481,
+          "chunked": true
+        }
+      }
+    },
+    {
+      "id": "body-over-limit-not-json",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": {
+          "jsonOfSize": 20481
+        }
+      }
+    },
+    {
+      "id": "charset-latin1",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json; charset=latin1"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      }
+    },
+    {
+      "id": "charset-utf16",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json; charset=utf-16"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      }
+    },
+    {
+      "id": "encoding-gzip",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "content-encoding",
+            "gzip"
+          ]
+        ],
+        "body": {
+          "base64": "H4sIAAAAAAAC/6tWSlSyMqwFAK+sG1YHAAAA"
+        }
+      }
+    },
+    {
+      "id": "encoding-identity",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "content-encoding",
+            "identity"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      }
+    },
+    {
+      "id": "encoding-unknown",
+      "request": {
+        "method": "POST",
+        "target": "/api/nope",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "content-encoding",
+            "compress"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      }
+    }
+  ]
+}

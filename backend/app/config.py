@@ -18,6 +18,8 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, PositiveInt, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.js_compat import trim
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 AppEnv = Literal["development", "test", "production"]
@@ -38,6 +40,10 @@ class Settings(BaseSettings):
         extra="ignore",
         # An empty variable means "use the default", as `process.env.X || default` does in Express.
         env_ignore_empty=True,
+        # Validation errors never repeat the rejected value: a mistyped variable could hold a
+        # secret (a connection string or token pasted into the wrong name), and these errors are
+        # printed in tracebacks when the application fails to start.
+        hide_input_in_errors=True,
     )
 
     # APP_ENV: development (default), test or production.
@@ -70,6 +76,9 @@ class Settings(BaseSettings):
     # matches. Python never syncs unless this is explicitly enabled.
     football_sync_enabled: bool = False
 
+    # CLIENT_ORIGIN: the browser origins allowed by CORS, comma-separated (as in Express).
+    client_origin: str = "http://localhost:5173"
+
     @field_validator("football_provider", mode="before")
     @classmethod
     def _normalise_provider(cls, value: object) -> object:
@@ -99,6 +108,16 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    @property
+    def client_origins(self) -> tuple[str, ...]:
+        """CLIENT_ORIGIN split as Express does: split(','), trim each part, drop empty ones."""
+        return tuple(origin for part in self.client_origin.split(",") if (origin := trim(part)))
+
+    @property
+    def docs_enabled(self) -> bool:
+        """The interactive API documentation exists only in development (Express has none)."""
+        return self.app_env == "development"
 
 
 @lru_cache

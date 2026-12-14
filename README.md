@@ -119,7 +119,7 @@ cd client && npm run lint && npm run build && cd ..
 
 ### Python backend (in development)
 
-A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has a basic health endpoint, its database connection layer and repositories, the football data service, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not read or write application data through the API yet, and it never calls the football data API: while Express is the live backend, only Express synchronises matches (`FOOTBALL_SYNC_ENABLED` is `false` by default).
+A FastAPI backend is being built in `backend/` alongside the Express backend in `server/`. It is not deployed, and the live app still uses Express. So far it has its HTTP foundation with three endpoints (`GET /`, `GET /api/health` and `GET /api/provider`), its database connection layer and repositories, the football data service, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not read or write application data through the API yet, and it never calls the football data API: while Express is the live backend, only Express synchronises matches (`FOOTBALL_SYNC_ENABLED` is `false` by default).
 
 The Python prediction engine (`backend/app/prediction/`) is a port of the same weighted statistical model with a Poisson goal model; it is not machine learning. It uses only Python's standard library and must give exactly the same results as the JavaScript engine. To check that, a Node.js script runs the unchanged JavaScript code on deterministic fictional and synthetic matches (including a complete fictional season) and saves the results in `backend/tests/golden/`; the Python tests compare their own results with these files. Integers, text and every rounded value must match exactly; only unrounded intermediate values may differ, by at most one part in 10¹³.
 
@@ -130,7 +130,8 @@ uv python install 3.14
 cd backend
 uv sync --locked                                       # install the exact versions in uv.lock
 cp .env.example .env && chmod 600 .env                 # then fill in the two database URLs
-uv run uvicorn app.main:app --reload --port 8000       # http://localhost:8000/api/health
+uv run uvicorn app.main:app --reload --port 8000 --no-server-header --no-proxy-headers --no-access-log
+                                                       # http://localhost:8000/api/health
 ```
 
 `backend/.env` needs `DATABASE_URL` and `TEST_DATABASE_URL`, the same URLs as in `server/.env` (see `backend/.env.example`; the file is ignored by Git). The application connects with SQLAlchemy Core (synchronous, no ORM) and psycopg 3. Its connection settings are deliberately strict, so that a missing or ambiguous value can never send it to another database:
@@ -145,12 +146,21 @@ The repositories (`app/auth/repository.py`, `app/matches/repository.py`, `app/pr
 The football data service (`app/football/`) is the Python version of the Express football service and its football-data.org provider, with the same behaviour:
 
 - `football_data_org.py` requests the whole season in one call (and head-to-head history per pairing) and converts each match to the app's format: statuses, scores after extra time or a penalty shoot-out, team names without a trailing "FC", and matches whose teams are not decided yet are skipped. A response for another competition or season is refused. The token is sent only in the `X-Auth-Token` header and never appears in errors or logs. Requests are throttled to the plan's limit per minute, with two kept free for the season sync; the provider's own quota headers and HTTP 429 replies are respected.
-- `http.py` holds the HTTP client (HTTPX2). One client is shared by all requests; it keeps no cookies, ignores proxy settings from the environment and does not follow redirects. Each phase of a request (connecting, sending, waiting for data) is limited to 10 seconds, and a response must finish arriving within 10 seconds of the request starting. These limits are checked between network reads, so a server that is slow in several phases at once can stretch one request somewhat beyond 10 seconds; Express aborts the whole request at exactly 10 seconds.
+- `http.py` holds the HTTP client (HTTPX2). One client is shared by all requests; it keeps no cookies, ignores proxy settings from the environment and does not follow redirects. Each phase of a request (connecting, sending, each wait for data) is limited to 10 seconds, and a response that is still arriving 10 seconds after the request started is abandoned. That deadline is checked only between network reads, so there is no guaranteed total time: a server that keeps sending a little data at a time can stretch one request far beyond 10 seconds. Express aborts the whole request at exactly 10 seconds. Callers waiting for another request's sync give up after 60 seconds.
 - `service.py` keeps the season in PostgreSQL as its cache: the provider is called again only when the stored copy is more than 60 minutes old. If the provider fails, the last stored copy of the same provider, competition and season is served, marked stale with a warning; with nothing stored, the request fails (503, or 429 for a rate limit). After a failure the provider is not called again for 5 minutes, or for its retry time if that is shorter. Head-to-head history is cached in memory for 12 hours; if it cannot be fetched, the service uses an older cached copy, then the two teams' meetings earlier in the same season, and otherwise reports it as unavailable. Fictional data is never substituted for real data.
 - Several requests at once (FastAPI runs synchronous code in a thread pool) share one provider call for the season and one per head-to-head pairing. Shared state is protected by a lock that is never held during network or database work, every waiting request gets the result or the failure, and a request never holds a database connection while it waits for the provider.
 - With `FOOTBALL_SYNC_ENABLED=false` (the default), the service never calls a provider and never writes matches, including the fictional fixtures: a fresh cache is served normally, a stale one with a warning, an empty one is reported as unavailable, and head-to-head uses its fallbacks.
 
-Interactive API documentation is available at <http://localhost:8000/docs> outside production. To run the tests and checks from `backend/`:
+The HTTP layer (`app/api/`) keeps the Express API contract that the frontend relies on:
+
+- `GET /` describes the API, `GET /api/health` reports the database (`ok`, or `unavailable` with HTTP 503) and the football provider's status, and `GET /api/provider` names the active provider and its attribution. None of them calls the football provider.
+- Successful responses are `{ "data": ... }`, errors `{ "error": { "message": ... } }`, as compact UTF-8 JSON with the same field names, numbers and timestamps (UTC with milliseconds) as Express. Responses carry the same weak ETags, so a matching `If-None-Match` gets `304 Not Modified` for successful `GET` and `HEAD` requests only.
+- Paths match without regard to letter case and with an optional trailing slash, `HEAD` is answered wherever `GET` is, and an unknown path or method gets `404` "Route not found" (without the query string). There are no redirects.
+- JSON bodies are limited to 20 KB (20,480 bytes, also when no length is announced: `413`), must be UTF-8 and uncompressed (otherwise `415`), and malformed JSON is `400`, checked before routing as in Express.
+- The same security headers as Express (Helmet) are sent on every response, CORS allows only the configured `CLIENT_ORIGIN` list, and unexpected errors return a generic `500` message. Logs name only the request method, path and error type or PostgreSQL error code: never request bodies, tokens, passwords or database error text.
+- The application owns one database engine, one HTTP client and one football service, created when it starts and closed when it stops (also when startup fails part-way). Starting it opens no database connection and makes no provider request.
+
+Interactive API documentation is available at <http://localhost:8000/docs> in development only (`APP_ENV=development`), with its own content security policy. To run the tests and checks from `backend/`:
 
 ```bash
 uv run pytest
@@ -183,6 +193,12 @@ APP_ENV=test uv run pytest      # TEST_DATABASE_URL from the environment or back
 The repository tests write only synthetic records, and only to the test database. One of them also compares the Python repositories with the unchanged Express models: Node.js 26 (`nvm use` in the repository root) runs the steps in `backend/tests/repository_parity/scenario.json` through the Express models, then Python runs the same steps; each starts from freshly recreated tables and takes the shared lock, one after the other. Without Node.js 26 on the `PATH`, that test is skipped. The unit tests also check that each Python query is exactly the SQL of the Express model it replaces.
 
 The football tests never contact football-data.org: every reply comes from a mocked transport (HTTPX2's `MockTransport`) with fictional clubs, and a synthetic token. The unit tests cover conversion, HTTP errors, timeouts, rate limits, caching, cooldowns and head-to-head with an injected clock, and use real threads to check that simultaneous requests share one provider call, that failures reach every waiting request, and that the rate limit holds. The database tests enable synchronisation only for the services they create, and check the cache, all-or-nothing writes, that nothing is written while synchronisation is disabled, and that other providers' rows are left untouched. A further comparison runs the steps in `backend/tests/football_parity/scenario.json` through the unchanged Express football service (with a mocked `fetch`) and through the Python service, each on freshly recreated tables, and requires identical results.
+
+The API tests send requests to the application in-process, with fake resources and synthetic secrets. The API contract tests compare it with the Express API: `backend/tests/api_contract/scenario.json` lists the requests, `expected_express.json` holds the responses recorded from the unchanged Express API, and `differences.json` lists the intentional differences with their reasons (for example the query string left out of the not-found message, and compressed bodies refused). The comparison itself needs only the test database, so it keeps working after Express is retired. While Express exists, a further test checks that the recording is current (with Node.js 26); to record it again after an approved change, run from the repository root (never while other database tests run):
+
+```bash
+node backend/tests/api_contract/record_express.mjs
+```
 
 ## Deployment and Testing
 

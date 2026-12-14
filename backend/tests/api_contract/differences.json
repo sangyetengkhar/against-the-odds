@@ -1,0 +1,48 @@
+{
+  "description": "Intentional differences between the Python API and the Express recording in expected_express.json. Hand-written and reviewed: each entry names a scenario step, the reason, and what Python returns instead. A body given here also sets content-length and etag, computed from it with Express's algorithm. A header set to null is absent in Python. Every entry must change the Express record.",
+  "differences": [
+    {
+      "step": "unknown-query",
+      "reason": "Security: the not-found message leaves out the query string, which can hold values (tokens, emails) a client did not mean to have repeated back or logged. Express repeats req.originalUrl.",
+      "python": {
+        "body": "{\"error\":{\"message\":\"Route not found: GET /api/nope\"}}"
+      }
+    },
+    {
+      "step": "preflight-disallowed-known-path",
+      "reason": "Express's router answers OPTIONS on a known path from a disallowed origin with its automatic 200 'GET, HEAD' and an Allow header; FastAPI has no automatic OPTIONS. Python treats it like any other unknown route. No CORS headers are sent in either backend.",
+      "python": {
+        "status": 404,
+        "headers": {
+          "allow": null,
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\"error\":{\"message\":\"Route not found: OPTIONS /api/provider\"}}"
+      }
+    },
+    {
+      "step": "provider-percent-encoded",
+      "reason": "Express matches routes against the raw path, so a percent-encoded letter in a fixed part of the path is not a route. FastAPI matches the decoded path. Clients never encode fixed path segments; reproducing the raw-path matching would need a second router.",
+      "python": {
+        "status": 200,
+        "body": "{\"data\":{\"id\":\"football-data\",\"name\":\"football-data.org\",\"url\":\"https://www.football-data.org\",\"attribution\":\"Football data provided by the Football-Data.org API\",\"competition\":\"PL\",\"leagueId\":2021,\"season\":2026,\"configured\":true}}"
+      }
+    },
+    {
+      "step": "charset-utf16",
+      "reason": "Approved: JSON bodies are UTF-8 only (RFC 8259). Express's body parser also decodes UTF-16 and other utf-* charsets.",
+      "python": {
+        "status": 415,
+        "body": "{\"error\":{\"message\":\"unsupported charset \\\"UTF-16\\\"\"}}"
+      }
+    },
+    {
+      "step": "encoding-gzip",
+      "reason": "Approved: compressed request bodies are refused with 415, which avoids decompression bombs. Express inflates gzip, deflate and br bodies.",
+      "python": {
+        "status": 415,
+        "body": "{\"error\":{\"message\":\"unsupported content encoding \\\"gzip\\\"\"}}"
+      }
+    }
+  ]
+}

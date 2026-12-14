@@ -3,53 +3,80 @@
 The live API is still the Express server in ../server. This application is being built
 alongside it and reaches parity stage by stage; it is not deployed anywhere yet.
 
-Importing this module or calling create_app() opens no database connection. The engine is
-created when the application starts (its lifespan) and disposed when it stops; even then the
-pool connects only on first use.
+Importing this module or calling create_app() opens no database connection and sends no
+request: the resources are created when the application starts (app.api.lifespan), and even
+then the database pool and the HTTP client connect only on first use.
+
+Request path, outermost first (Starlette's own ServerErrorMiddleware wraps them all, and its
+ExceptionMiddleware, with the handlers from app.api.errors, sits between them and the routes):
+
+1. ResponseHeadersMiddleware: Helmet's security headers and CORS (preflight answered here)
+2. ErrorGuardMiddleware: unexpected exceptions -> generic 500, one safe log line
+3. JsonBodyMiddleware: express.json() before routing (400, 413, 415)
+4. ExpressRoutingMiddleware: case-insensitive paths, optional trailing slash, HEAD as GET
+
+Serve it with Uvicorn's server header, proxy headers and access log turned off (see the
+README): the Server header identifies the software (Express sends none), X-Forwarded-For must
+not be trusted until Stage 4B configures the proxy rule, and the access log would write every
+request target with its query string (Express has no access log).
 """
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import time
 
+import httpx2
 from fastapi import FastAPI
 
+from app.api.body import JsonBodyMiddleware
+from app.api.docs import OPENAPI_URL, add_documentation_routes
+from app.api.errors import install_error_handlers
+from app.api.lifespan import Clock, application_lifespan
+from app.api.middleware import ErrorGuardMiddleware, ResponseHeadersMiddleware
+from app.api.responses import JsonResponse
+from app.api.routes import system
+from app.api.routing import ExpressRoutingMiddleware, route_paths
 from app.config import Settings, get_settings
-from app.db.engine import Database, open_application_database
+from app.db.engine import Database
+from app.football.rate_limiter import wall_clock_ms
 
 
-def create_app(settings: Settings | None = None, *, database: Database | None = None) -> FastAPI:
-    """`database` is supplied by the protected test lifecycle; otherwise the app opens its own."""
+def create_app(
+    settings: Settings | None = None,
+    *,
+    database: Database | None = None,
+    http_client: httpx2.Client | None = None,
+    clock: Clock = wall_clock_ms,
+    monotonic: Clock = time.monotonic,
+) -> FastAPI:
+    """`database` and `http_client` are supplied by tests (the protected test database, a mock
+    transport); the application does not close what it is given. Otherwise it opens its own.
+    `clock` is Date.now() in milliseconds; `monotonic` measures the uptime.
+    """
     settings = settings or get_settings()
-
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        owned = database is None
-        app.state.database = open_application_database(settings) if database is None else database
-        try:
-            yield
-        finally:
-            # A database supplied from outside belongs to its owner, which disposes of it.
-            if owned:
-                app.state.database.dispose()
-
-    # Interactive docs help during local development. Production exposes no extra routes,
-    # matching the Express API, which has none.
-    docs_enabled = not settings.is_production
     app = FastAPI(
         title="Against the Odds API",
-        docs_url="/docs" if docs_enabled else None,
-        redoc_url="/redoc" if docs_enabled else None,
-        openapi_url="/openapi.json" if docs_enabled else None,
-        lifespan=lifespan,
+        # Only development serves the interactive docs and the schema; Express has neither.
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=OPENAPI_URL if settings.docs_enabled else None,
+        # Express never redirects: /api/provider/ is served by the /api/provider route.
+        redirect_slashes=False,
+        default_response_class=JsonResponse,
+        lifespan=application_lifespan(
+            settings, database=database, http_client=http_client, clock=clock, monotonic=monotonic
+        ),
     )
+    install_error_handlers(app)
+    routers = (system.router,)
+    for router in routers:
+        app.include_router(router)
+    if settings.docs_enabled:
+        add_documentation_routes(app)
 
-    @app.get("/api/health")
-    def health() -> dict[str, dict[str, str]]:
-        # Reports only that this process is running. Database and football-provider checks
-        # are added with the stages that introduce those endpoints (the Express health check
-        # queries the database), so nothing here claims that either of them works.
-        return {"data": {"status": "ok"}}
-
+    # Each call wraps the middleware added before it: the last one added is the outermost.
+    app.add_middleware(ExpressRoutingMiddleware, paths=route_paths(routers))
+    app.add_middleware(JsonBodyMiddleware)
+    app.add_middleware(ErrorGuardMiddleware)
+    app.add_middleware(ResponseHeadersMiddleware, allowed_origins=settings.client_origins)
     return app
 
 

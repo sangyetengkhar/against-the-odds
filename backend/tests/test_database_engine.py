@@ -339,12 +339,12 @@ def test_the_application_creates_its_engine_at_startup_and_disposes_it_at_shutdo
     for variable in (*UNSAFE_LIBPQ_VARIABLES, *SESSION_FORMAT_VARIABLES):
         monkeypatch.delenv(variable, raising=False)
     app = create_app(make_settings())
-    assert not hasattr(app.state, "database")  # nothing exists before startup
+    assert not hasattr(app.state, "resources")  # nothing exists before startup
 
     with TestClient(app) as client:
-        database = app.state.database
+        database = app.state.resources.database
         assert isinstance(database, Database)
-        assert client.get("/api/health").status_code == 200
+        assert client.get("/").status_code == 200  # /api/health would connect (blocked in unit tests)
         assert database.engine.pool.checkedout() == 0  # type: ignore[attr-defined]
     assert disposed == [database]
 
@@ -355,7 +355,7 @@ def test_a_supplied_database_is_used_and_left_to_its_owner(monkeypatch: pytest.M
     monkeypatch.setattr(Database, "dispose", lambda self: disposed.append(self))
     app = create_app(make_settings("test"), database=database)
     with TestClient(app):
-        assert app.state.database is database
+        assert app.state.resources.database is database
     assert disposed == []
 
 
