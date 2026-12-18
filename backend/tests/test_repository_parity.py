@@ -3,17 +3,13 @@
 repository_parity/scenario.json lists synthetic steps (users, matches of three providers,
 predictions of two users, constraint violations, SQL-like text).
 repository_parity/expected_express.json holds what the Express models returned, recorded by
-express_repositories.mjs on a freshly reset against_the_odds_test (under the Express
-safeguards and the shared lock). The Python test runs the same steps on a freshly reset
-database through its own protected lifecycle and compares the results with the recording as
-JSON, key order included: datetimes are written as Express's res.json writes Date objects
-(toISOString). Times set by NOW() (createdAt, updatedAt and the last sync time) differ between
-runs, so only their format is compared. The comparison needs no Node, so it keeps protecting
-the behaviour after Express is retired; while Express exists, a second test checks with
-Node.js 26 that the recording is current. To record it again after an approved change, from
-server/ with Node 26 and never while other database tests run:
-
-    NODE_ENV=test node ../backend/tests/repository_parity/express_repositories.mjs
+express_repositories.mjs before Express was retired, on a freshly reset against_the_odds_test
+(under the Express safeguards and the shared lock). The Python test runs the same steps on a
+freshly reset database through its own protected lifecycle and compares the results with the
+recording as JSON, key order included: datetimes are written as Express's res.json writes Date
+objects (toISOString). Times set by NOW() (createdAt, updatedAt and the last sync time) differ
+between runs, so only their format is compared. tests/EXPRESS_RECORDINGS.md explains how the
+recording was made and how to make it again.
 """
 
 import json
@@ -22,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from express_parity import ISO_DATE, as_express_json, run_node_script, start_after_express_exits
+from express_parity import ISO_DATE, as_express_json, start_protected_lifecycle
 from sqlalchemy.exc import DBAPIError
 
 from app.auth import repository as users
@@ -86,7 +82,7 @@ def python_operations(database: Database) -> dict[str, Operation]:
 
 
 def run_python(settings: Settings, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    lifecycle = start_after_express_exits(settings)
+    lifecycle = start_protected_lifecycle(settings)
     try:
         lifecycle.reset_schema()
         operations = python_operations(lifecycle.database)
@@ -139,9 +135,3 @@ def test_the_python_repositories_return_what_the_express_models_returned(databas
     assert operations == set(python_operations(Database.__new__(Database)))
     errors = {step["error"] for step in express if isinstance(step, dict) and "error" in step}
     assert errors == {"23502", "23503", "23505", "23514"}
-
-
-def test_the_express_recording_is_current(database_settings: Settings) -> None:
-    run_node_script(PARITY_DIR / "express_repositories.mjs", "--check")
-    # The script has released the shared lock and closed its sessions (every guard check runs).
-    start_after_express_exits(database_settings).stop()

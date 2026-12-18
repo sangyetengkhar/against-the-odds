@@ -1,7 +1,7 @@
 """Python results must equal the golden outputs exported from the JavaScript code.
 
-Regenerate or check the golden files with Node.js from the repository root:
-    node backend/tests/golden/generate_golden.mjs [--check]
+The golden files were exported from the Express modules (v1.0.0) by generate_golden.mjs before
+Express was retired; tests/EXPRESS_RECORDINGS.md explains how to export them again.
 """
 
 import math

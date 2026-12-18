@@ -1,9 +1,10 @@
 """Password and token compatibility with Express (bcryptjs, jsonwebtoken and ms).
 
 The recorded vectors (tests/auth_compat/vectors.json, exported from Express's own libraries)
-need no Node.js, so these checks keep working after Express is retired. Two further tests run
-the live libraries with Node 26 while server/ exists: the vectors are current, and Express
-accepts what Python makes.
+need no Node.js. Before Express was retired, two further tests ran the live libraries: the
+vectors were current, and Express accepted Python's hashes and tokens. They can no longer run;
+Python's hashes and tokens are still required to be byte-identical to the recorded ones
+(see tests/EXPRESS_RECORDINGS.md).
 """
 
 import json
@@ -12,9 +13,8 @@ from typing import Any
 
 import bcrypt
 import pytest
-from express_parity import SERVER_DIR, run_node_script
 
-from app.auth.passwords import hash_password, password_bytes, password_matches
+from app.auth.passwords import password_bytes, password_matches
 from app.auth.tokens import InvalidTokenError, TokenService, duration_ms
 
 COMPAT_DIR = Path(__file__).resolve().parent / "auth_compat"
@@ -64,41 +64,3 @@ def test_tokens_express_accepts_but_python_refuses(entry: dict[str, Any]) -> Non
     assert entry["express"]["accepted"] is True
     with pytest.raises(InvalidTokenError):
         service().verify(entry["token"])
-
-
-def test_the_vectors_are_current() -> None:
-    if not (SERVER_DIR / "node_modules" / "jsonwebtoken").is_dir():
-        pytest.skip("server/node_modules is not installed")
-    completed = run_node_script(COMPAT_DIR / "generate_vectors.mjs", "--check")
-    assert "vectors.json is current" in completed.stdout
-
-
-def test_express_accepts_python_hashes_and_tokens(tmp_path: Path) -> None:
-    if not (SERVER_DIR / "node_modules" / "jsonwebtoken").is_dir():
-        pytest.skip("server/node_modules is not installed")
-    passwords = [entry["password"] for entry in VECTORS["passwords"][::2]]
-    hashes = [hash_password(password, rounds=4) for password in passwords]
-    wrong = hash_password("not-the-password1", rounds=4)
-    tokens = [service(expires_in).sign(user_id) for expires_in, user_id in (("7d", 1), ("1h", 2147483647))]
-    expired = service("1h", now_ms=ISSUED_AT_MS - 3_600_000).sign(3)  # expires exactly at the check time
-    payload = {
-        "secret": SECRET,
-        "nowSeconds": ISSUED_AT_MS // 1000,
-        "passwords": [
-            *({"password": password, "hash": hashed} for password, hashed in zip(passwords, hashes, strict=True)),
-            {"password": "secret123", "hash": wrong},
-        ],
-        "tokens": [*tokens, expired],
-    }
-    (tmp_path / "input.json").write_text(json.dumps(payload), encoding="utf-8")  # lone surrogates as \\u escapes
-
-    result = json.loads(run_node_script(COMPAT_DIR / "check_python_values.mjs", str(tmp_path / "input.json")).stdout)
-
-    assert result["passwords"] == [True] * len(passwords) + [False]
-    assert result["tokens"] == [
-        {"accepted": True, "sub": "1"},
-        {"accepted": True, "sub": "2147483647"},
-        {"accepted": False, "error": "TokenExpiredError"},
-    ]
-    with pytest.raises(InvalidTokenError):
-        service("1h").verify(expired)  # the same boundary in Python

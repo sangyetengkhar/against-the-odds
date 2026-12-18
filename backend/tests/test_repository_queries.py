@@ -1,11 +1,16 @@
 """Unit tests for the repositories: no database or network (the conftest refuses both).
 
-The SQL check reads the unchanged Express models and confirms that each Python query is the
+The SQL check reads the Express models of v1.0.0 and confirms that each Python query is the
 same SQL with only the placeholders renamed: whitespace is ignored, `$1` and `:name` both
 count as one parameter, and `${CONSTANT}` is expanded from the JavaScript file itself.
+
+Express was retired from develop in Stage 7, so tests/express_v1/ keeps byte-exact copies of
+the four source files this needs, and their SHA-256 hashes are pinned below. To confirm a hash
+against the release: `git show v1.0.0:server/src/models/userModel.js | shasum -a 256`.
 """
 
 import ast
+import hashlib
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -22,7 +27,14 @@ from app.matches import repository as matches
 from app.predictions import repository as predictions
 from app.test_database_guard import UnsafeTestDatabaseError
 
-SERVER_SRC = Path(__file__).resolve().parents[2] / "server" / "src"
+EXPRESS_V1 = Path(__file__).resolve().parent / "express_v1"
+# server/src/<path> at v1.0.0 -> SHA-256 of the copy in tests/express_v1/.
+EXPRESS_V1_FILES = {
+    "models/userModel.js": "5589e29ef5c63f0e0a13b7c62ac3d094ac3fa022f8f84d6d951c3c83a6b556e2",
+    "models/matchModel.js": "d1a6c09dcdea527d09c8ac373a45dd9367747e9e29869647ed9422a33f84157f",
+    "models/predictionModel.js": "0f6fe3e1ad587d0c7101a5720e6a11abac1ef582fa51c385f4ee80df389b0197",
+    "controllers/healthController.js": "046ea0ad047b659b4e46ee5000177e2b378e083e2408e6c12ea7a902f8aba11d",
+}
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 
 QUERIES: dict[str, tuple[str, list[TextClause]]] = {
@@ -56,8 +68,20 @@ def normalise(sql: str) -> str:
     return re.sub(r"\s+", "", with_markers)
 
 
+def express_source(relative_path: str) -> str:
+    """The v1.0.0 source of server/src/<relative_path>."""
+    return (EXPRESS_V1 / Path(relative_path).name).read_text(encoding="utf-8")
+
+
+def test_the_express_sources_are_the_v1_files() -> None:
+    assert sorted(path.name for path in EXPRESS_V1.iterdir()) == sorted(Path(name).name for name in EXPRESS_V1_FILES)
+    for relative_path, digest in EXPRESS_V1_FILES.items():
+        data = (EXPRESS_V1 / Path(relative_path).name).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == digest, relative_path
+
+
 def expanded_javascript(relative_path: str) -> str:
-    source = (SERVER_SRC / relative_path).read_text()
+    source = express_source(relative_path)
     constants = dict(re.findall(r"const ([A-Z_]+) = (?:`([^`]*)`|'[^']*');", source))
     quoted = dict(re.findall(r"const ([A-Z_]+) = '([^']*)';", source))
     values = {name: value or quoted.get(name, "") for name, value in constants.items()}
@@ -92,15 +116,13 @@ def test_the_query_inventory_has_the_sixteen_express_operations() -> None:
 
 
 def test_the_shared_column_lists_match_express() -> None:
-    assert normalise(users.PUBLIC_COLUMNS) in normalise((SERVER_SRC / "models/userModel.js").read_text())
-    assert normalise(matches.MATCH_COLUMNS) in normalise((SERVER_SRC / "models/matchModel.js").read_text())
-    assert normalise(predictions.PREDICTION_WITH_MATCH) in normalise(
-        (SERVER_SRC / "models/predictionModel.js").read_text()
-    )
+    assert normalise(users.PUBLIC_COLUMNS) in normalise(express_source("models/userModel.js"))
+    assert normalise(matches.MATCH_COLUMNS) in normalise(express_source("models/matchModel.js"))
+    assert normalise(predictions.PREDICTION_WITH_MATCH) in normalise(express_source("models/predictionModel.js"))
 
 
 def test_the_upsert_sends_the_fields_in_the_express_order() -> None:
-    source = (SERVER_SRC / "models/matchModel.js").read_text()
+    source = express_source("models/matchModel.js")
     javascript_fields = re.findall(r"\bm\.(\w+)", source)
     assert tuple(javascript_fields) == matches.UPSERT_FIELDS
     placeholders = re.findall(r":(\w+)", matches.UPSERT_MATCH.text)

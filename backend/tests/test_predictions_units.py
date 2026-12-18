@@ -1,5 +1,6 @@
 """Prediction input and JavaScript's Number(), checked against vectors exported from Express's
-own validators (tests/predictions_compat/vectors.json, written by generate_vectors.mjs), plus
+own validators (tests/predictions_compat/vectors.json, written by generate_vectors.mjs before
+Express was retired; see tests/EXPRESS_RECORDINGS.md), plus
 the lock rule and LOCK_STARTED_MATCHES. No database."""
 
 import json
@@ -10,7 +11,6 @@ from typing import Any
 
 import pytest
 from api_support import START_MS, api_settings
-from express_parity import SERVER_DIR, run_node_script
 
 from app.errors import AppError
 from app.js_compat import json_number
@@ -82,13 +82,6 @@ def test_validated_values_are_python_integers() -> None:
     )
     assert data == PredictionInput(10, "HOME", 2, 0)
     assert all(type(value) is int for value in (data.match_id, data.predicted_home_score, data.predicted_away_score))
-
-
-def test_the_vectors_are_current() -> None:
-    if not (SERVER_DIR / "node_modules").is_dir():
-        pytest.skip("server/node_modules is not installed")
-    completed = run_node_script(COMPAT_DIR / "generate_vectors.mjs", "--check")
-    assert "vectors.json is current" in completed.stdout
 
 
 # ---- The lock: LOCK_STARTED_MATCHES and the kick-off boundary ----

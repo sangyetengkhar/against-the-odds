@@ -3,19 +3,16 @@
 football_parity/scenario.json lists synthetic steps: provider replies (fictional clubs, HTTP
 errors, malformed data, rate limits, a broken batch), service calls, and changes to the cache
 age. football_parity/expected_express.json holds what the Express service returned, recorded
-by express_football.mjs (fetch replaced, the shared lock, a freshly reset
-against_the_odds_test). The Python test runs the same steps on a freshly reset database
+by express_football.mjs before Express was retired (fetch replaced, the shared lock, a freshly
+reset against_the_odds_test). The Python test runs the same steps on a freshly reset database
 through its own protected lifecycle, with httpx2.MockTransport and synthetic settings
 (synchronization enabled for this test only), and compares the results with the recording.
 
 Results are compared as JSON, key order included. Times set by NOW() or by the clock (the last
 sync time, createdAt, updatedAt) differ between runs, so only their format is compared.
 "Configure" starts a new Python service, as Express's _resetStateForTests clears its state.
-The comparison needs no Node, so it outlives Express; while Express exists, a second test
-checks with Node.js 26 that the recording is current. To record it again after an approved
-change, from server/ with Node 26 and never while other database tests run:
-
-    NODE_ENV=test node ../backend/tests/football_parity/express_football.mjs
+The comparison needs no Node: tests/EXPRESS_RECORDINGS.md explains how the recording was made and how to make
+it again.
 """
 
 import json
@@ -24,7 +21,7 @@ from typing import Any
 
 import httpx2
 import pytest
-from express_parity import ISO_DATE, as_express_json, run_node_script, start_after_express_exits
+from express_parity import ISO_DATE, as_express_json, start_protected_lifecycle
 from football_support import BASE_URL, TOKEN, football_settings
 from sqlalchemy import text
 
@@ -139,7 +136,7 @@ def outcome(work: Any) -> dict[str, Any]:
 
 
 def run_python(settings: Settings, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    lifecycle = start_after_express_exits(settings)
+    lifecycle = start_protected_lifecycle(settings)
     try:
         lifecycle.reset_schema()
         run = PythonRun(lifecycle.database)
@@ -209,9 +206,3 @@ def test_the_python_football_service_returns_what_the_express_service_returned(
     ):
         assert expected_text in text_of_results, expected_text
     assert TOKEN not in text_of_results
-
-
-def test_the_express_recording_is_current(database_settings: Settings) -> None:
-    run_node_script(PARITY_DIR / "express_football.mjs", "--check")
-    # The script has released the shared lock and closed its sessions (every guard check runs).
-    start_after_express_exits(database_settings).stop()

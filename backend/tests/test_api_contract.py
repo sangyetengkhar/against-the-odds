@@ -2,17 +2,17 @@
 
 tests/api_contract/ holds:
 - scenario.json: the requests (hand-written);
-- expected_express.json: Express's responses, recorded by record_express.mjs (never edited by
-  hand; test_api_contract_recording.py checks it is current while Express exists);
+- expected_express.json: Express's responses, recorded by record_express.mjs before Express was
+  retired (never edited by hand; see tests/EXPRESS_RECORDINGS.md);
 - differences.json: the reviewed, intentional differences, each with its reason.
 
 This test does not need Node.js or Express: it sends every scenario request to the Python
 application and compares status, headers and body (key order included) with the recording after
 applying differences.json. Like the recorder, it starts from freshly reset tables of the
 protected test database (its own lifecycle, marker standalone_database) loaded with seed.sql,
-and runs with the clock at START_MS, the instant the recorder gives Express. Responses are normalised exactly
-as record_express.mjs normalises Express's (see its header comment); the masks are named per
-step in scenario.json and check the format of what they hide.
+and runs with the clock at START_MS, the instant the recorder gave Express. Responses are normalised exactly
+as the recorder normalised Express's (described in tests/EXPRESS_RECORDINGS.md); the masks are
+named per step in scenario.json and check the format of what they hide.
 """
 
 import base64
@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 from api_support import START_MS, RawResponse, RecordingTransport, api_settings, load_contract_seed, raw_request
-from express_parity import start_after_express_exits
+from express_parity import start_protected_lifecycle
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
@@ -198,8 +198,7 @@ def test_every_difference_is_documented_and_changes_the_express_record() -> None
 
 
 def test_python_responses_match_the_express_contract(database_settings: Settings) -> None:
-    # The recorder may have run just before (its PostgreSQL session can linger for a moment).
-    lifecycle = start_after_express_exits(database_settings)
+    lifecycle = start_protected_lifecycle(database_settings)
     try:
         lifecycle.reset_schema()
         load_contract_seed(lifecycle.database)

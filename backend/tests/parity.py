@@ -1,7 +1,7 @@
 """Comparing Python results with golden outputs exported from the JavaScript code.
 
-The golden files in tests/golden/ are written by generate_golden.mjs from the unchanged
-Express modules; they are never produced from the Python code.
+The golden files in tests/golden/ were written by generate_golden.mjs from the unchanged
+Express modules (see tests/EXPRESS_RECORDINGS.md); they are never produced from the Python code.
 
 Comparison rules:
 - Key names and key order, strings (including explanation text), booleans, null and every

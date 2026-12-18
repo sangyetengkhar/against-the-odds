@@ -1,7 +1,7 @@
 [project]
 name = "against-the-odds-backend"
 version = "0.1.0"
-description = "FastAPI backend for Against the Odds (in development; the Express API in server/ is still the live backend)"
+description = "FastAPI backend for Against the Odds (version 2, in development; the live version 1 runs Express from v1.0.0)"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.20.1",

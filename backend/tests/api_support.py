@@ -36,7 +36,7 @@ ALLOWED_ORIGIN = "http://localhost:5173"
 OTHER_ALLOWED_ORIGIN = "https://app.example.test"
 DISALLOWED_ORIGIN = "https://not-allowed.example.test"
 START_MS = 1_796_000_000_123  # 2026-11-30T00:53:20.123Z
-# Shared with the Express recorder (tests/api_contract/record_express.mjs) and the cross-language
+# The secret the Express recordings were made with (tests/EXPRESS_RECORDINGS.md) and the cross-language
 # JWT tests, so tokens from either backend verify in the other. Never a real secret.
 JWT_SECRET = "synthetic-jwt-secret-for-contract-tests-only"  # noqa: S105 - synthetic
 
