@@ -1,6 +1,6 @@
 -- Synthetic matches for the API contract comparison and the Python match tests. Fictional
 -- clubs, made-up scores. Loaded by record_express.mjs (Express) and by the Python tests into
--- freshly reset tables of against_the_odds_test only, so the ids are 1 to 16 in this order.
+-- freshly reset tables of against_the_odds_test only, so the ids are 1 to 18 in this order.
 --
 -- updated_at is fixed at 2026-11-30T00:30:00Z: both backends run with the clock at
 -- 2026-11-30T00:53:20.123Z, so the stored season is 23 minutes old, fresh for the 60-minute
@@ -59,4 +59,12 @@ VALUES
    '2026-12-05T15:00:00Z', 'NS', NULL, NULL, '2026-11-30T00:30:00Z'),
   ('fixtures', 1, 9999, 2026, 'Development League', NULL, 'Matchday 1', NULL,
    1, 'Fictional One', NULL, 2, 'Fictional Two', NULL,
-   '2026-08-21T19:00:00Z', 'FT', 1, 0, '2026-11-30T00:30:00Z');
+   '2026-08-21T19:00:00Z', 'FT', 1, 0, '2026-11-30T00:30:00Z'),
+  -- The prediction lock's boundary (season 2024, never listed): kick-off exactly at the fixed
+  -- clock (locked: kick-off <= now) and one millisecond later (still open).
+  ('football-data', 680001, 2021, 2024, 'Premier League', NULL, 'Regular Season - 1', NULL,
+   9001, 'Northbridge Rovers', NULL, 9002, 'Eastvale United', NULL,
+   '2026-11-30T00:53:20.123Z', 'NS', NULL, NULL, '2026-11-30T00:30:00Z'),
+  ('football-data', 680002, 2021, 2024, 'Premier League', NULL, 'Regular Season - 1', NULL,
+   9003, 'Southport Athletic', NULL, 9004, 'Westmoor City', NULL,
+   '2026-11-30T00:53:20.124Z', 'NS', NULL, NULL, '2026-11-30T00:30:00Z');

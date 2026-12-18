@@ -12,6 +12,7 @@ A conditional request cannot skip authentication: the 304 decision is made only 
 has run (app.api.responses), and the route runs only after this dependency.
 """
 
+import re
 from typing import Annotated, Final
 
 from fastapi import Depends
@@ -43,6 +44,18 @@ def current_user_id(request: Request, resources: Resources) -> int:
 
 
 CurrentUserId = Annotated[int, Depends(current_user_id)]
+
+# Express mounts the predictions router with router.use(requireAuth), so authentication runs for
+# every path under the mount (/api/predictions, /api/predictions/, /api/predictions/<anything>),
+# any case, before the router looks for a route: a path or method without a route gives 401
+# without a valid token and 404 only with one.
+_PROTECTED_MOUNT: Final = re.compile(r"/api/predictions(?:/.*)?", re.IGNORECASE | re.DOTALL)
+
+
+def require_auth_for_mount(request: Request) -> None:
+    """Runs before a 404 is sent: authenticates requests under a protected mount (AppError 401)."""
+    if _PROTECTED_MOUNT.fullmatch(request.scope["path"]):
+        current_user_id(request, request.app.state.resources)
 
 
 def auth_rate_limit(request: Request, resources: Resources) -> None:

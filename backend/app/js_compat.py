@@ -207,3 +207,40 @@ def as_utf16_units(text: str) -> str:
         else:
             units.append(character)
     return "".join(units)
+
+
+def json_number(value: object) -> float:
+    """Number(value) for a value parsed from JSON (null, booleans, numbers, text, arrays, objects).
+
+    As in JavaScript: null is 0, true is 1, text is read by number_from_string, an object is NaN,
+    and an array is converted through its text (String([5]) is "5", String([]) is "", and any
+    array of two or more items contains a comma, so it is NaN). Integers too large for a double
+    become +/-Infinity, as JSON.parse would read them.
+    """
+    if value is None or isinstance(value, bool):
+        return float(bool(value))
+    if isinstance(value, int | float):
+        try:
+            return float(value)
+        except OverflowError:
+            return math.inf if value > 0 else -math.inf
+    if isinstance(value, str):
+        return number_from_string(value)
+    if isinstance(value, list):
+        if not value:
+            return 0.0
+        if len(value) > 1:
+            return math.nan
+        return _array_item_number(value[0])
+    return math.nan
+
+
+def _array_item_number(item: object) -> float:
+    # Number(String([item])): null becomes "" (0), booleans "true"/"false" (NaN), a number keeps
+    # its value (String of a number reads back exactly; -0 is written "0"), objects NaN.
+    if item is None:
+        return 0.0
+    if isinstance(item, bool | dict):
+        return math.nan
+    number = json_number(item)
+    return 0.0 if number == 0 else number

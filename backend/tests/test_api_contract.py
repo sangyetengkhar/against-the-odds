@@ -47,7 +47,12 @@ def load(name: str) -> Any:
 
 SCENARIO = load("scenario.json")["steps"]
 RECORDING = load("expected_express.json")
-DIFFERENCES = {entry["step"]: entry for entry in load("differences.json")["differences"]}
+# An entry names one step ("step") or several with the same reason and change ("steps").
+DIFFERENCES = {
+    step_id: entry
+    for entry in load("differences.json")["differences"]
+    for step_id in (entry["steps"] if "steps" in entry else [entry["step"]])
+}
 
 
 class SwitchableDatabase(Database):
@@ -128,7 +133,7 @@ def normalise(step: dict[str, Any], response: RawResponse) -> dict[str, Any]:
         return {**record, "body": text}
     value = json.loads(text)
     for path, format_ in mask["body"].items():
-        *parents, last = path.split(".")
+        *parents, last = [int(key) if key.isdigit() else key for key in path.split(".")]
         parent = value
         for key in parents:
             parent = parent[key]

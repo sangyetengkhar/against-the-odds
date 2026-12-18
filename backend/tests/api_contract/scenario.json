@@ -1508,8 +1508,1304 @@
       "database": "unavailable"
     },
     {
+      "id": "predictions-register-second-user",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/register",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"name\":\"Bob Tester\",\"email\":\"bob@example.com\",\"password\":\"secret456\"}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.user.createdAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-without-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions"
+      }
+    },
+    {
+      "id": "predictions-invalid-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer not.a.token"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-create-without-token",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      }
+    },
+    {
+      "id": "predictions-update-without-token-bad-id",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/abc",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      }
+    },
+    {
+      "id": "predictions-delete-without-token",
+      "request": {
+        "method": "DELETE",
+        "target": "/api/predictions/1"
+      }
+    },
+    {
+      "id": "predictions-unknown-method-without-token",
+      "request": {
+        "method": "PATCH",
+        "target": "/api/predictions"
+      }
+    },
+    {
+      "id": "predictions-unknown-path-without-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions/1"
+      }
+    },
+    {
+      "id": "predictions-nested-path-without-token",
+      "request": {
+        "method": "POST",
+        "target": "/API/Predictions/1/extra/"
+      }
+    },
+    {
+      "id": "predictions-unknown-method",
+      "request": {
+        "method": "PATCH",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-unknown-path",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-nested-path",
+      "request": {
+        "method": "POST",
+        "target": "/API/Predictions/1/extra/",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-similar-path-without-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictionsx"
+      }
+    },
+    {
+      "id": "predictions-preflight",
+      "request": {
+        "method": "OPTIONS",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "origin",
+            "http://localhost:5173"
+          ],
+          [
+            "access-control-request-method",
+            "PUT"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-empty",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-create-invalid-outcome",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":10,\"predictedOutcome\":\"WIN\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-score-mismatch",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":10,\"predictedOutcome\":\"HOME\",\"predictedHomeScore\":0,\"predictedAwayScore\":2}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-one-score",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":10,\"predictedOutcome\":\"HOME\",\"predictedHomeScore\":2}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-score-out-of-range",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":10,\"predictedOutcome\":\"HOME\",\"predictedHomeScore\":21,\"predictedAwayScore\":0}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-score-fraction",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":10,\"predictedOutcome\":\"HOME\",\"predictedHomeScore\":1.5,\"predictedAwayScore\":0}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-every-field-invalid",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":0,\"predictedOutcome\":1,\"predictedHomeScore\":\"x\",\"predictedAwayScore\":1}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-match-id-text",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":\"abc\",\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-match-id-too-large",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":2147483648,\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-match-id-object",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":{},\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-array-body",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "[]"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-no-body",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-create-malformed-json",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-boolean-score-alone",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":18,\"predictedOutcome\":\"DRAW\",\"predictedHomeScore\":false,\"predictedAwayScore\":null}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-match-not-found",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":999999,\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-finished",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":1,\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-live",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":9,\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-cancelled",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":8,\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-kicked-off-now",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":17,\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":10,\"predictedOutcome\":\"HOME\",\"predictedHomeScore\":2,\"predictedAwayScore\":1}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-create-duplicate",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":10,\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-create-converted-values",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":\"1.1e1\",\"predictedOutcome\":\"away\",\"predictedHomeScore\":\" 0 \",\"predictedAwayScore\":[2]}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-create-boolean-score",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":[18],\"predictedOutcome\":\"Draw\",\"predictedHomeScore\":false,\"predictedAwayScore\":0}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-create-empty-scores",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":12,\"predictedOutcome\":\"DRAW\",\"predictedHomeScore\":\"\",\"predictedAwayScore\":null}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-list",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      },
+      "mask": {
+        "body": {
+          "data.0.createdAt": "iso-date",
+          "data.0.updatedAt": "iso-date",
+          "data.1.createdAt": "iso-date",
+          "data.1.updatedAt": "iso-date",
+          "data.2.createdAt": "iso-date",
+          "data.2.updatedAt": "iso-date",
+          "data.3.createdAt": "iso-date",
+          "data.3.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-head",
+      "request": {
+        "method": "HEAD",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      },
+      "mask": {
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-conditional",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "if-none-match",
+            "{{etag:predictions-list}}"
+          ]
+        ]
+      },
+      "mask": {
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-conditional-without-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "if-none-match",
+            "{{etag:predictions-list}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-by-match",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=10",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      },
+      "mask": {
+        "body": {
+          "data.0.createdAt": "iso-date",
+          "data.0.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-by-match-exponent",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=1e1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      },
+      "mask": {
+        "body": {
+          "data.0.createdAt": "iso-date",
+          "data.0.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-by-match-none",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=13",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-by-match-text",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=abc",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-by-match-empty",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-by-match-zero",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=0",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-by-match-repeated",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=10&matchId=10",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-by-match-too-large",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=2147483648",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-other-user-create",
+      "request": {
+        "method": "POST",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:predictions-register-second-user}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":15,\"predictedOutcome\":\"AWAY\"}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-other-user-list",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:predictions-register-second-user}}"
+          ]
+        ]
+      },
+      "mask": {
+        "body": {
+          "data.0.createdAt": "iso-date",
+          "data.0.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-other-user-list-by-match",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions?matchId=10",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:predictions-register-second-user}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-other-user-update",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:predictions-register-second-user}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"AWAY\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-other-user-delete",
+      "request": {
+        "method": "DELETE",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:predictions-register-second-user}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-update",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"DRAW\"}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-update-with-scores",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"AWAY\",\"predictedHomeScore\":1,\"predictedAwayScore\":3}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-update-ignores-match-id",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"matchId\":11,\"predictedOutcome\":\"HOME\"}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-update-invalid",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"HOME\",\"predictedHomeScore\":1,\"predictedAwayScore\":1}"
+        }
+      }
+    },
+    {
+      "id": "predictions-update-bad-id",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/abc",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-update-bad-id-and-body",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/0",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"WIN\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-update-missing",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/999999",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"DRAW\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-update-missing-invalid-body",
+      "request": {
+        "method": "PUT",
+        "target": "/api/predictions/999999",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"WIN\"}"
+        }
+      }
+    },
+    {
+      "id": "predictions-update-path-case-and-slash",
+      "request": {
+        "method": "PUT",
+        "target": "/API/PREDICTIONS/3/",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"predictedOutcome\":\"HOME\"}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.createdAt": "iso-date",
+          "data.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-delete-bad-id",
+      "request": {
+        "method": "DELETE",
+        "target": "/api/predictions/1.5",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-delete-missing",
+      "request": {
+        "method": "DELETE",
+        "target": "/api/predictions/999999",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-delete",
+      "request": {
+        "method": "DELETE",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-delete-again",
+      "request": {
+        "method": "DELETE",
+        "target": "/api/predictions/1",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-delete-hex-id",
+      "request": {
+        "method": "DELETE",
+        "target": "/api/predictions/0x2",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-list-after-deletes",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      },
+      "mask": {
+        "body": {
+          "data.0.createdAt": "iso-date",
+          "data.0.updatedAt": "iso-date",
+          "data.1.createdAt": "iso-date",
+          "data.1.updatedAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "predictions-database-unavailable",
+      "database": "unavailable",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "predictions-database-unavailable-without-token",
+      "database": "unavailable",
+      "request": {
+        "method": "GET",
+        "target": "/api/predictions"
+      }
+    },
+    {
       "id": "auth-attempts-up-to-the-limit",
-      "repeat": 9,
+      "repeat": 8,
       "request": {
         "method": "POST",
         "target": "/api/auth/login",

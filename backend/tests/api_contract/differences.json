@@ -127,6 +127,93 @@
           "retry-after": "900"
         }
       }
+    },
+    {
+      "step": "predictions-register-second-user",
+      "reason": "Security (approved for 4B): a response that carries a login token is marked Cache-Control: no-store, so no cache keeps a copy. Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "no-store"
+        }
+      }
+    },
+    {
+      "steps": [
+        "predictions-unknown-method",
+        "predictions-unknown-path",
+        "predictions-nested-path",
+        "predictions-list-empty",
+        "predictions-create-invalid-outcome",
+        "predictions-create-score-mismatch",
+        "predictions-create-one-score",
+        "predictions-create-score-out-of-range",
+        "predictions-create-score-fraction",
+        "predictions-create-every-field-invalid",
+        "predictions-create-match-id-text",
+        "predictions-create-match-id-too-large",
+        "predictions-create-match-id-object",
+        "predictions-create-array-body",
+        "predictions-create-no-body",
+        "predictions-create-boolean-score-alone",
+        "predictions-create-match-not-found",
+        "predictions-create-finished",
+        "predictions-create-live",
+        "predictions-create-cancelled",
+        "predictions-create-kicked-off-now",
+        "predictions-create",
+        "predictions-create-duplicate",
+        "predictions-create-converted-values",
+        "predictions-create-boolean-score",
+        "predictions-create-empty-scores",
+        "predictions-list",
+        "predictions-list-head",
+        "predictions-list-conditional",
+        "predictions-list-by-match",
+        "predictions-list-by-match-exponent",
+        "predictions-list-by-match-none",
+        "predictions-list-by-match-text",
+        "predictions-list-by-match-empty",
+        "predictions-list-by-match-zero",
+        "predictions-list-by-match-repeated",
+        "predictions-other-user-create",
+        "predictions-other-user-list",
+        "predictions-other-user-list-by-match",
+        "predictions-other-user-update",
+        "predictions-other-user-delete",
+        "predictions-update",
+        "predictions-update-with-scores",
+        "predictions-update-ignores-match-id",
+        "predictions-update-invalid",
+        "predictions-update-bad-id",
+        "predictions-update-bad-id-and-body",
+        "predictions-update-missing",
+        "predictions-update-missing-invalid-body",
+        "predictions-update-path-case-and-slash",
+        "predictions-delete-bad-id",
+        "predictions-delete-missing",
+        "predictions-delete",
+        "predictions-delete-again",
+        "predictions-delete-hex-id",
+        "predictions-list-after-deletes",
+        "predictions-database-unavailable"
+      ],
+      "reason": "Security (approved for 4B): every response to an authenticated request (any status, 304 included, and the 404 for a path under /api/predictions without a route) is marked Cache-Control: private, no-cache, so shared caches never store one user's predictions and browsers revalidate them with the ETag, after authentication. Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "predictions-list-by-match-too-large",
+      "reason": "Validation (approved for 4D): a matchId beyond PostgreSQL's integer range is refused with the 400 for an invalid matchId. Express checks only for a positive whole number, so PostgreSQL rejects the query (22003) and Express answers 500.",
+      "python": {
+        "status": 400,
+        "body": "{\"error\":{\"message\":\"matchId must be a positive whole number\"}}",
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
     }
   ]
 }

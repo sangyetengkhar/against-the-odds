@@ -24,6 +24,7 @@ Uvicorn would then log the full traceback.
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Final, cast
 
 from fastapi import FastAPI
@@ -106,13 +107,25 @@ async def _app_error(request: Request, exception: Exception) -> Response:
     return error_response(error.status_code, error.message, error.details)
 
 
-async def _http_error(request: Request, exception: Exception) -> Response:
-    error = cast(HTTPException, exception)
-    # Starlette raises 404 for an unknown path and 405 for a known path with another method;
-    # Express answers both with its not-found handler.
-    if error.status_code in (404, 405):
-        return route_not_found(request.scope)
-    return error_response(error.status_code, error.detail)
+# Runs before the not-found answer; an AppError it raises is answered instead (see main.py).
+NotFoundCheck = Callable[[Request], None]
+
+
+def _http_error_handler(before_not_found: NotFoundCheck | None) -> Callable[[Request, Exception], Awaitable[Response]]:
+    async def handle(request: Request, exception: Exception) -> Response:
+        error = cast(HTTPException, exception)
+        # Starlette raises 404 for an unknown path and 405 for a known path with another method;
+        # Express answers both with its not-found handler.
+        if error.status_code in (404, 405):
+            if before_not_found is not None:
+                try:
+                    before_not_found(request)
+                except AppError as refused:
+                    return error_response(refused.status_code, refused.message, refused.details)
+            return route_not_found(request.scope)
+        return error_response(error.status_code, error.detail)
+
+    return handle
 
 
 async def _validation_error(_request: Request, _error: Exception) -> Response:
@@ -130,8 +143,8 @@ async def _database_error(request: Request, exception: Exception) -> Response:
     return error_response(500, GENERIC_ERROR_MESSAGE)
 
 
-def install_error_handlers(app: FastAPI) -> None:
+def install_error_handlers(app: FastAPI, *, before_not_found: NotFoundCheck | None = None) -> None:
     app.add_exception_handler(AppError, _app_error)
-    app.add_exception_handler(HTTPException, _http_error)
+    app.add_exception_handler(HTTPException, _http_error_handler(before_not_found))
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(DBAPIError, _database_error)

@@ -26,13 +26,14 @@ import time
 import httpx2
 from fastapi import FastAPI
 
+from app.api.auth import require_auth_for_mount
 from app.api.body import JsonBodyMiddleware
 from app.api.docs import OPENAPI_URL, add_documentation_routes
 from app.api.errors import install_error_handlers
 from app.api.lifespan import Clock, application_lifespan
 from app.api.middleware import ErrorGuardMiddleware, ResponseHeadersMiddleware
 from app.api.responses import JsonResponse
-from app.api.routes import auth, matches, system
+from app.api.routes import auth, matches, predictions, system
 from app.api.routing import ExpressRoutingMiddleware, route_paths
 from app.config import Settings, get_settings
 from app.db.engine import Database
@@ -65,8 +66,8 @@ def create_app(
             settings, database=database, http_client=http_client, clock=clock, monotonic=monotonic
         ),
     )
-    install_error_handlers(app)
-    routers = (system.router, auth.router, matches.router)
+    install_error_handlers(app, before_not_found=require_auth_for_mount)
+    routers = (system.router, auth.router, matches.router, predictions.router)
     for router in routers:
         app.include_router(router)
     if settings.docs_enabled:

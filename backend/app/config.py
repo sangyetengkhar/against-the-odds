@@ -101,6 +101,11 @@ class Settings(BaseSettings):
     # known (see the release checklist); Uvicorn's own proxy-header handling stays off.
     trusted_proxy_hops: Annotated[int, Field(ge=0, le=10)] = 0
 
+    # LOCK_STARTED_MATCHES: refuse new or changed predictions once a match has kicked off.
+    # Read as env.js reads it: unset or empty means true; otherwise only 1, true and yes
+    # (any case) are true, and every other value (0, false, on...) is false.
+    lock_started_matches: bool = True
+
     @field_validator("football_provider", mode="before")
     @classmethod
     def _normalise_provider(cls, value: object) -> object:
@@ -113,6 +118,15 @@ class Settings(BaseSettings):
                 "API-Football adapter was omitted). Use football-data or fixtures."
             )
         return provider
+
+    @field_validator("lock_started_matches", mode="before")
+    @classmethod
+    def _express_boolean(cls, value: object) -> object:
+        if value is None or value == "":
+            return True
+        if isinstance(value, bool):
+            return value
+        return str(value).lower() in ("1", "true", "yes")
 
     @field_validator("jwt_expires_in")
     @classmethod
