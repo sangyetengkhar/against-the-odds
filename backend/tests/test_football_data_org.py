@@ -363,7 +363,6 @@ def test_http_errors_become_503s_with_the_express_messages(
         (b"", 200),
         (b'{"matches": NaN}', 200),
         (b"[1, 2", 200),
-        (b"[" * 100_000 + b"]" * 100_000, 200),  # deeper than Python's parser allows
     ],
 )
 def test_an_unreadable_body_is_a_503(provider_for: Any, raw: bytes, status: int) -> None:
@@ -374,6 +373,22 @@ def test_an_unreadable_body_is_a_503(provider_for: Any, raw: bytes, status: int)
         f"football-data.org returned an unreadable response (HTTP {status})",
     )
     assert error.__context__ is None  # the parser's error (which quotes the body) is not kept
+
+
+def test_very_deep_nesting_is_refused_safely_on_every_platform(provider_for: Any) -> None:
+    """100,000 nested lists. Whether Python's JSON parser reaches its recursion limit depends on
+    the C stack: on macOS it does (RecursionError, so the reply is unreadable); on Linux, as on
+    Render, it parses the list, as V8's iterative JSON.parse does in Express, and the list is then
+    refused for naming no competition. Either way: a 503 with a safe message, nothing chained."""
+    raw = b"[" * 100_000 + b"]" * 100_000
+    provider, _mock = provider_for(lambda _r: Reply(raw=raw))
+    error = failure(lambda: provider.fetch_season(2026))
+    assert error.status_code == 503
+    assert error.message in {
+        "football-data.org returned an unreadable response (HTTP 200)",
+        "football-data.org returned competition unknown for code PL; expected 2021. Check FOOTBALL_COMPETITION_ID",
+    }
+    assert error.__context__ is None
 
 
 def test_json_is_read_as_fetch_reads_it(provider_for: Any) -> None:

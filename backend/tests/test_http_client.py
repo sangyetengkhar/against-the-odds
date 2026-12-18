@@ -4,14 +4,19 @@ Every response is synthetic: requests go to httpx2.MockTransport, and opening a 
 fails the test. Nothing here contacts football-data.org or any other server.
 """
 
+import os
+import platform
 import socket
 import ssl
 import warnings
+from pathlib import Path
 
 import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+
+from app.football.http import create_http_client
 
 BASE_URL = "https://football-data.invalid/v4"
 
@@ -97,11 +102,36 @@ def test_a_non_json_body_raises_a_value_error_when_parsed() -> None:
         response.json()
 
 
+def assert_verifies_with_the_operating_system_store(context: ssl.SSLContext) -> None:
+    """HTTPX2 (httpcore2._ssl.default_ssl_context) verifies certificates and host names on every
+    platform, but not the same way: on macOS and Windows through truststore (the system's own
+    verifier); on Linux, as on Render, with a standard ssl context loaded with the system's CA
+    bundle (OpenSSL's compiled-in paths, else the usual bundle files). Without a bundle, Linux
+    loads nothing and every connection fails verification: it never falls back to no checks."""
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+    if platform.system() in ("Darwin", "Windows"):
+        assert type(context).__module__.startswith("truststore")
+    else:
+        assert type(context) is ssl.SSLContext
+        assert context.verify_flags & ssl.VERIFY_X509_STRICT
+        capath = ssl.get_default_verify_paths().openssl_capath
+        assert context.cert_store_stats()["x509_ca"] > 0 or os.path.isdir(capath), "no CA certificates found"
+
+
 def test_the_default_client_verifies_certificates_against_the_system_trust_store() -> None:
     # Building a client opens no connection. Production must confirm on Render that the
     # operating system's certificates are found (recorded as a release requirement).
     with httpx2.Client() as client:
         context = client._transport._pool._ssl_context  # type: ignore[attr-defined]
-    assert type(context).__module__.startswith("truststore")
-    assert context.verify_mode == ssl.CERT_REQUIRED
-    assert context.check_hostname is True
+    assert_verifies_with_the_operating_system_store(context)
+
+
+def test_the_provider_client_ignores_certificate_variables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # trust_env=False: SSL_CERT_FILE and SSL_CERT_DIR (which would replace the system store) are
+    # ignored. Were they read, the missing file would make building the context fail.
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "missing.pem"))
+    monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path / "missing"))
+    with create_http_client() as client:
+        context = client._transport._pool._ssl_context  # type: ignore[attr-defined]
+    assert_verifies_with_the_operating_system_store(context)
