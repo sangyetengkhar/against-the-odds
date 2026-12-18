@@ -56,9 +56,12 @@ jobs:
         # port, which a forwarded service-container port would not satisfy (and the guard is
         # not relaxed for CI). The time zone is the local server's, because the recorded
         # Express results contain PostgreSQL's timestamp text in the session time zone.
+        # TCP connections need a SCRAM password, as locally: the image would otherwise trust
+        # every loopback connection (a test checks that a wrong password is refused).
         run: |
           docker run --detach --name ci-postgres --network host \
             --env POSTGRES_PASSWORD=ci-superuser-synthetic-password \
+            --env POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 \
             postgres:18 -c port=5433 -c listen_addresses=127.0.0.1 -c timezone=America/New_York
           for attempt in $(seq 1 30); do
             pg_isready --host 127.0.0.1 --port 5433 --username postgres && break
