@@ -27,18 +27,6 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: ci-superuser-synthetic-password
-        # The test database guard accepts only port 5433 on a loopback address.
-        ports: ["5433:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     env:
       APP_ENV: test
       # The same target the guard requires locally: loopback, port 5433, database
@@ -62,16 +50,29 @@ jobs:
           uv sync --locked
           uv lock --check
 
+      - name: Start PostgreSQL 18 on 127.0.0.1:5433
+        # Host networking, so the server itself listens on loopback port 5433 as the local one
+        # does: after connecting, the test database guard checks the server's own address and
+        # port, which a forwarded service-container port would not satisfy (and the guard is
+        # not relaxed for CI). The time zone is the local server's, because the recorded
+        # Express results contain PostgreSQL's timestamp text in the session time zone.
+        run: |
+          docker run --detach --name ci-postgres --network host \
+            --env POSTGRES_PASSWORD=ci-superuser-synthetic-password \
+            postgres:18 -c port=5433 -c listen_addresses=127.0.0.1 -c timezone=America/New_York
+          for attempt in $(seq 1 30); do
+            pg_isready --host 127.0.0.1 --port 5433 --username postgres && break
+            sleep 2
+          done
+          pg_isready --host 127.0.0.1 --port 5433 --username postgres
+
       - name: Create the test role and database
         # The same shape as the local test database: an ordinary role (no superuser, no
-        # createdb or createrole, no memberships) that owns only its own database. The time
-        # zone matches the local server, because the recorded Express results contain
-        # PostgreSQL's timestamp text in the session time zone.
+        # createdb or createrole, no memberships) that owns only its own database.
         run: |
           psql "$ADMIN_URL" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE ato_test LOGIN PASSWORD 'ci-test-synthetic-password';
           CREATE DATABASE against_the_odds_test OWNER ato_test;
-          ALTER DATABASE against_the_odds_test SET timezone TO 'America/New_York';
           SQL
 
       - name: Lint, format and type check

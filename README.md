@@ -108,7 +108,7 @@ cd backend && uv lock --check && uv run pytest && uv run ruff check && uv run ru
 cd client && npm run lint && npm run build
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every push to `develop` and on pull requests into `main` and `develop`: the locked Python install, Ruff, mypy, the unit tests, every database test (API contract, parity, migrations) on a throwaway PostgreSQL 18 container set up like the local test database, the migration snapshots, and the frontend's install, lint and build. It uses no secrets and deploys nothing.
+GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every push to `develop` and on pull requests into `main` and `develop`: the locked Python install, Ruff, mypy, the unit tests, every database test (API contract, parity, migrations) on a throwaway PostgreSQL 18 server set up like the local test database (loopback port 5433, an ordinary role, the same time zone), so the database safeguards run unchanged, the migration snapshots, and the frontend's install, lint and build. It uses no secrets and deploys nothing.
 
 Version 1 (the Express backend in `server/`) is kept at the [v1.0.0 release](https://github.com/sangyetenphel/against-the-odds/tree/v1.0.0), with its own setup instructions.
 
