@@ -59,6 +59,16 @@ def test_the_run_built_the_application_tables_with_the_migrations(database: Data
         assert tuple(counts) == (0, 0)
 
 
+def test_the_session_time_zone_is_the_one_the_recordings_were_made_in(database: Database) -> None:
+    """The recorded Express results contain PostgreSQL's own timestamp text (a prediction's nested
+    match kick-off), which is written in the session time zone. They were recorded with the
+    local server's zone, America/New_York, so every test database must use it (CI sets it as the
+    database default). The application never sets the session time zone itself."""
+    with database.connect() as connection:
+        zone = connection.execute(text("SHOW timezone")).scalar_one()
+    assert zone == "America/New_York", f"the test database's time zone is {zone}, not America/New_York"
+
+
 def test_connections_reach_the_test_database_as_the_test_role_with_explicit_settings(database: Database) -> None:
     with database.connect() as connection:
         row = connection.execute(
