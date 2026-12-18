@@ -14,7 +14,9 @@ from database_lifecycle import ProtectedTestDatabase, lock_modes
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
+from app.db import migrations
 from app.db.engine import APPLICATION_NAME, Database
+from app.db.migrations import SchemaState
 from app.test_database_guard import TEST_DATABASE, TEST_ROLE
 
 pytestmark = pytest.mark.database
@@ -39,12 +41,14 @@ def empty_users(database: Database) -> None:
         connection.execute(text("DELETE FROM users"))
 
 
-def test_the_run_reset_the_application_tables_with_schema_sql(database: Database) -> None:
+def test_the_run_built_the_application_tables_with_the_migrations(database: Database) -> None:
     with database.connect() as connection:
         tables = connection.execute(
             text("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename")
         ).scalars()
-        assert list(tables) == ["matches", "predictions", "users"]
+        assert list(tables) == ["alembic_version", "matches", "predictions", "users"]
+        report = migrations.inspect_schema(connection)
+        assert (report.state, report.revision) == (SchemaState.MANAGED, migrations.head_revision())
         indexes = set(
             connection.execute(text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")).scalars()
         )

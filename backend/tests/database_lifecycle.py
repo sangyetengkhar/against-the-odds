@@ -10,7 +10,11 @@ Order of operations:
 3. Engine: only now is the SQLAlchemy engine created. Every new pool connection verifies its
    identity and privileges and takes its own shared lock (refusing if it cannot); every
    checkout confirms that the dedicated session and the connection still hold the lock.
-4. Reset (destructive): runs only on a connection that passes every check again.
+4. Reset (destructive): runs only on a connection that passes every check again. It drops the
+   application tables and Alembic's version table, then builds the schema with the migrations
+   (app.db.migrations.upgrade), as a new database is built. reset_with_schema_sql() builds it
+   with database/schema.sql instead, as V1 and the Express tests do: the migration tests use it
+   to create the databases that adoption must accept.
 5. Stop: dispose of the engine first, then close the dedicated session (releasing its lock).
 
 Why every connection holds the lock itself: a check before each test or checkout cannot
@@ -32,6 +36,7 @@ import psycopg
 from sqlalchemy import Connection
 
 from app.config import Settings
+from app.db import migrations
 from app.db.engine import Database, create_database_engine
 from app.db.safety import DatabaseSession, Resolver, resolve_host, verify_role_privileges
 from app.test_database_guard import (
@@ -59,8 +64,8 @@ LOCK_MODES_QUERY: LiteralString = (
 )
 SHARED_ONLY: Final = "ShareLock"
 
-# The same statements as the Express test setup: drop the application tables, then apply schema.sql.
-DROP_TABLES_SQL: Final = "DROP TABLE IF EXISTS predictions, matches, users CASCADE"
+# The Express test setup's DROP, plus Alembic's version table.
+DROP_TABLES_SQL: Final = "DROP TABLE IF EXISTS predictions, matches, users, alembic_version CASCADE"
 
 
 class LostTestDatabaseLockError(UnsafeTestDatabaseError):
@@ -200,10 +205,21 @@ class ProtectedTestDatabase:
     # ---- destructive setup ----
 
     def reset_schema(self) -> None:
-        """Drops and recreates the application tables with database/schema.sql, in one transaction."""
+        """Drops the application tables and builds them with the migrations, in one transaction."""
         with self.database.transaction() as connection:
             self.verify_before_destructive_setup(connection)
             self._run_reset(connection)
+
+    def reset_with_schema_sql(self) -> None:
+        """Drops the application tables and recreates them with database/schema.sql (as V1 does)."""
+        with self.database.transaction() as connection:
+            self.verify_before_destructive_setup(connection)
+            self.drop_application_tables(connection)
+            apply_schema_sql(connection)
+
+    def drop_application_tables(self, connection: Connection) -> None:
+        """The destructive step, on a connection that has just passed verify_before_destructive_setup."""
+        connection.exec_driver_sql(DROP_TABLES_SQL)
 
     def verify_before_destructive_setup(self, connection: Connection) -> None:
         session: Any = connection.connection.dbapi_connection
@@ -217,8 +233,12 @@ class ProtectedTestDatabase:
             raise UnsafeTestDatabaseError(f"{REFUSAL}: connected to a database other than {TEST_DATABASE}.")
 
     def _run_reset(self, connection: Connection) -> None:
-        # no_parameters: psycopg then uses PostgreSQL's simple query protocol, which runs the
-        # several statements of schema.sql in one call.
-        raw = connection.execution_options(no_parameters=True)
-        raw.exec_driver_sql(DROP_TABLES_SQL)
-        raw.exec_driver_sql(SCHEMA_SQL.read_text(encoding="utf-8"))
+        self.drop_application_tables(connection)
+        migrations.upgrade(connection)
+
+
+def apply_schema_sql(connection: Connection, path: Path = SCHEMA_SQL) -> None:
+    """Runs a schema file as V1's `npm run db:init` does, on a connection the caller has checked."""
+    # no_parameters: psycopg then uses PostgreSQL's simple query protocol, which runs the
+    # several statements of the file in one call.
+    connection.execution_options(no_parameters=True).exec_driver_sql(path.read_text(encoding="utf-8"))
