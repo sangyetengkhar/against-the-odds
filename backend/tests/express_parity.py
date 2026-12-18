@@ -52,11 +52,6 @@ def run_node_script(script: Path, *arguments: str) -> subprocess.CompletedProces
     return completed
 
 
-def run_express_script(script: Path) -> Any:
-    """Runs a comparison script with Node.js 26 and returns the JSON it printed."""
-    return json.loads(run_node_script(script).stdout)
-
-
 def start_after_express_exits(settings: Settings) -> ProtectedTestDatabase:
     # The Node.js process has closed its connections, but PostgreSQL can list a closing session
     # for a few milliseconds longer, and the guard refuses while any other session is listed.

@@ -1,16 +1,19 @@
 """Compares the Python repositories with the unchanged Express models on the same steps.
 
 repository_parity/scenario.json lists synthetic steps (users, matches of three providers,
-predictions of two users, constraint violations, SQL-like text). Each backend runs them on a
-freshly reset against_the_odds_test, one after the other and never at the same time:
+predictions of two users, constraint violations, SQL-like text).
+repository_parity/expected_express.json holds what the Express models returned, recorded by
+express_repositories.mjs on a freshly reset against_the_odds_test (under the Express
+safeguards and the shared lock). The Python test runs the same steps on a freshly reset
+database through its own protected lifecycle and compares the results with the recording as
+JSON, key order included: datetimes are written as Express's res.json writes Date objects
+(toISOString). Times set by NOW() (createdAt, updatedAt and the last sync time) differ between
+runs, so only their format is compared. The comparison needs no Node, so it keeps protecting
+the behaviour after Express is retired; while Express exists, a second test checks with
+Node.js 26 that the recording is current. To record it again after an approved change, from
+server/ with Node 26 and never while other database tests run:
 
-1. Node.js runs express_repositories.mjs, which takes the shared lock like the Express
-   tests, resets the tables, runs the steps and releases the lock when it exits.
-2. Python then starts its own protected lifecycle, resets the tables and runs the same steps.
-
-The results are compared as JSON, key order included: datetimes are written as Express's
-res.json writes Date objects (toISOString). Times set by NOW() (createdAt, updatedAt and the
-last sync time) differ between the runs, so only their format is compared.
+    NODE_ENV=test node ../backend/tests/repository_parity/express_repositories.mjs
 """
 
 import json
@@ -19,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from express_parity import ISO_DATE, as_express_json, run_express_script, start_after_express_exits
+from express_parity import ISO_DATE, as_express_json, run_node_script, start_after_express_exits
 from sqlalchemy.exc import DBAPIError
 
 from app.auth import repository as users
@@ -98,11 +101,6 @@ def run_python(settings: Settings, steps: list[dict[str, Any]]) -> list[dict[str
         lifecycle.stop()
 
 
-def run_express() -> list[dict[str, Any]]:
-    results: list[dict[str, Any]] = run_express_script(PARITY_DIR / "express_repositories.mjs")
-    return results
-
-
 def mask_now(value: object, *, key: str | None = None) -> object:
     if isinstance(value, dict):
         return {name: mask_now(item, key=name) for name, item in value.items()}
@@ -125,10 +123,10 @@ def normalise(results: list[dict[str, Any]]) -> list[object]:
     return normalised
 
 
-def test_the_python_repositories_return_what_the_express_models_return(database_settings: Settings) -> None:
+def test_the_python_repositories_return_what_the_express_models_returned(database_settings: Settings) -> None:
     steps = json.loads((PARITY_DIR / "scenario.json").read_text())["steps"]
 
-    express = normalise(run_express())  # finishes, closing its connections, before Python starts
+    express = json.loads((PARITY_DIR / "expected_express.json").read_text())["steps"]
     python = normalise(run_python(database_settings, steps))
 
     assert len(express) == len(python) == len(steps)
@@ -141,3 +139,9 @@ def test_the_python_repositories_return_what_the_express_models_return(database_
     assert operations == set(python_operations(Database.__new__(Database)))
     errors = {step["error"] for step in express if isinstance(step, dict) and "error" in step}
     assert errors == {"23502", "23503", "23505", "23514"}
+
+
+def test_the_express_recording_is_current(database_settings: Settings) -> None:
+    run_node_script(PARITY_DIR / "express_repositories.mjs", "--check")
+    # The script has released the shared lock and closed its sessions (every guard check runs).
+    start_after_express_exits(database_settings).stop()

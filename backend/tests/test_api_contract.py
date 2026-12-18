@@ -24,10 +24,12 @@ from typing import Any
 import pytest
 from api_support import START_MS, RawResponse, RecordingTransport, api_settings, load_contract_seed, raw_request
 from express_parity import start_after_express_exits
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 from app.api.responses import weak_etag
+from app.api.routes import auth, matches, predictions, system
 from app.config import Settings
 from app.db.engine import Database
 from app.main import create_app
@@ -46,6 +48,7 @@ def load(name: str) -> Any:
 
 
 SCENARIO = load("scenario.json")["steps"]
+API_ROUTERS = (system.router, auth.router, matches.router, predictions.router)
 RECORDING = load("expected_express.json")
 # An entry names one step ("step") or several with the same reason and change ("steps").
 DIFFERENCES = {
@@ -165,6 +168,25 @@ def expected_for_python(record: dict[str, Any]) -> dict[str, Any]:
 def test_the_recording_covers_the_scenario() -> None:
     assert [record["id"] for record in RECORDING["steps"]] == [step["id"] for step in SCENARIO]
     assert RECORDING["recordedWith"]["node"] == "26"
+
+
+def test_every_route_is_compared_on_a_successful_request() -> None:
+    """Each route of the Python API appears in the scenario with a request Express answered
+    with 2xx, so no endpoint is ported without its success case being compared."""
+    succeeded = [
+        (step["request"]["method"], step["request"]["target"].split("?")[0])
+        for step, record in zip(SCENARIO, RECORDING["steps"], strict=True)
+        if 200 <= record["status"] < 300
+    ]
+    routes = [route for router in API_ROUTERS for route in router.routes if isinstance(route, APIRoute)]
+    assert len(routes) == 14  # the 14 routes of the Express API (server/src/app.js and routes/)
+    for route in routes:
+        static_parts = re.split(r"\{[^}]+\}", route.path)
+        pattern = re.compile("[^/]+".join(re.escape(part) for part in static_parts) + "/?", re.IGNORECASE)
+        methods = set(route.methods or ())
+        methods |= {"HEAD"} if "GET" in methods else set()  # Express answers HEAD with the GET route
+        covered = [method for method, path in succeeded if method in methods and pattern.fullmatch(path)]
+        assert covered, f"no successful contract step reaches {sorted(methods)} {route.path}"
 
 
 def test_every_difference_is_documented_and_changes_the_express_record() -> None:

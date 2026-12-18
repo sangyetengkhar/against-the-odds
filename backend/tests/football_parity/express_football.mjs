@@ -1,13 +1,21 @@
-// Runs scenario.json through the unchanged Express football service and prints the results as JSON.
+// Runs scenario.json through the unchanged Express football service and records the results in
+// expected_express.json, which test_football_parity.py compares with the Python service
+// (without Node, so the comparison outlives Express). Clock times differ between runs, so only
+// their format is kept.
 //
-// Started by backend/tests/test_football_parity.py, with server/ as the working directory so
-// that env.js loads server/.env, and NODE_ENV=test so that it uses TEST_DATABASE_URL. It follows
+//   node backend/tests/football_parity/express_football.mjs           (re)records
+//   node backend/tests/football_parity/express_football.mjs --check   fails if it differs
+//
+// Run with NODE_ENV=test and server/ as the working directory (as the Python check does), so
+// that env.js loads server/.env and uses TEST_DATABASE_URL; never while other database tests
+// run. It follows
 // the same safeguards as the Express database tests: the env.js guard, the current_database()
 // check and the shared test database lock, taken before any DROP and released only after the
 // pool has closed. fetch is replaced before any request: replies come from the scenario, and
 // nothing reaches the network. The configuration is changed in memory only, with a synthetic
-// token, as the Express tests do. Nothing else is printed to stdout.
+// token, as the Express tests do.
 import { readFile } from 'node:fs/promises';
+import { maskTimes, writeOrCheck } from '../express_recording.mjs';
 import { pool } from '../../../server/src/config/db.js';
 import { config } from '../../../server/src/config/env.js';
 import { assertConnectedToTestDatabase } from '../../../server/src/config/testDatabaseGuard.js';
@@ -126,8 +134,11 @@ try {
   lock = await acquireTestDatabaseLock(config.databaseUrl);
   await pool.query('DROP TABLE IF EXISTS predictions, matches, users CASCADE');
   await pool.query(schema);
-  const results = await run(scenario.steps);
-  process.stdout.write(JSON.stringify(results));
+  const results = JSON.parse(JSON.stringify(await run(scenario.steps))); // Dates as res.json writes them
+  await writeOrCheck(new URL('./expected_express.json', import.meta.url), {
+    description: 'Recorded by express_football.mjs from the unchanged Express football service. Never edit by hand.',
+    steps: maskTimes(results, new Set(['lastSyncedAt', 'createdAt', 'updatedAt']), '<set by the clock>'),
+  });
 } finally {
   try {
     await pool.end();
