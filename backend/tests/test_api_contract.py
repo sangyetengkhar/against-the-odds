@@ -7,8 +7,10 @@ tests/api_contract/ holds:
 - differences.json: the reviewed, intentional differences, each with its reason.
 
 This test does not need Node.js or Express: it sends every scenario request to the Python
-application, on the protected test database, and compares status, headers and body (key order
-included) with the recording after applying differences.json. Responses are normalised exactly
+application and compares status, headers and body (key order included) with the recording after
+applying differences.json. Like the recorder, it starts from freshly reset tables of the
+protected test database (its own lifecycle, marker standalone_database) loaded with seed.sql,
+and runs with the clock at START_MS, the instant the recorder gives Express. Responses are normalised exactly
 as record_express.mjs normalises Express's (see its header comment); the masks are named per
 step in scenario.json and check the format of what they hide.
 """
@@ -20,24 +22,23 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from api_support import START_MS, RawResponse, RecordingTransport, api_settings, raw_request
+from api_support import START_MS, RawResponse, RecordingTransport, api_settings, load_contract_seed, raw_request
+from express_parity import start_after_express_exits
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 from app.api.responses import weak_etag
+from app.config import Settings
 from app.db.engine import Database
 from app.main import create_app
 
-pytestmark = pytest.mark.database
+pytestmark = [pytest.mark.database, pytest.mark.standalone_database]
 
 CONTRACT_DIR = Path(__file__).parent / "api_contract"
 DROPPED_HEADERS = frozenset({"date", "connection", "keep-alive"})
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 CHUNK_SIZE = 4096
 SUBSTITUTION = re.compile(r"\{\{(etag|strong-etag|token):([^}]+)\}\}")
-JWT = re.compile(r"^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]{43}$")
-RATE_LIMIT = re.compile(r"^limit=(\d+), remaining=(\d+), reset=(\d+)$")
-WINDOW_SECONDS = 900
 
 
 def load(name: str) -> Any:
@@ -108,47 +109,10 @@ def send(client: TestClient, request: dict[str, Any], remembered: dict[str, str]
     return raw_request(client, request["method"], request["target"], headers, body=body)
 
 
-def is_login_token(value: object) -> bool:
-    match = JWT.match(value) if isinstance(value, str) else None
-    if match is None:
-        return False
-
-    def decode(part: str) -> Any:
-        return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
-
-    header, payload = decode(match.group(1)), decode(match.group(2))
-    return (
-        json.dumps(header, separators=(",", ":")) == '{"alg":"HS256","typ":"JWT"}'
-        and list(payload) == ["sub", "iat", "exp"]
-        and re.fullmatch(r"[1-9][0-9]*", str(payload["sub"])) is not None
-        and isinstance(payload["sub"], str)
-        and payload["exp"] - payload["iat"] == 7 * 24 * 60 * 60
-    )
-
-
-def is_valid(value: object, format_: str) -> bool:
-    if format_ == "iso-date":
-        return isinstance(value, str) and ISO_DATE.match(value) is not None
-    if format_ == "integer":
-        return type(value) is int
-    assert format_ == "jwt", format_
-    return is_login_token(value)
-
-
 def mask_value(value: object, format_: str, where: str) -> str:
-    assert is_valid(value, format_), f"{where} is not a {format_}: the mask would hide a real difference"
+    valid = isinstance(value, str) and ISO_DATE.match(value) if format_ == "iso-date" else type(value) is int
+    assert valid, f"{where} is not a {format_}: the mask would hide a real difference"
     return f"<{format_}>"
-
-
-def mask_header_value(value: str | None, format_: str, where: str) -> str:
-    """Masks only the seconds of a rate limit header, after checking the rest of its format."""
-    if format_ == "ratelimit":
-        match = RATE_LIMIT.match(value or "")
-        if match and int(match.group(3)) <= WINDOW_SECONDS:
-            return f"limit={match.group(1)}, remaining={match.group(2)}, reset=<seconds>"
-    elif format_ == "seconds" and re.fullmatch(r"[0-9]+", value or "") and int(value or "0") <= WINDOW_SECONDS:
-        return "<seconds>"
-    raise AssertionError(f"{where} is not a {format_} header: the mask would hide a real difference")
 
 
 def normalise(step: dict[str, Any], response: RawResponse) -> dict[str, Any]:
@@ -158,8 +122,6 @@ def normalise(step: dict[str, Any], response: RawResponse) -> dict[str, Any]:
     headers = {name: "<masked>" if name in masked_headers else response.header(name) for name in names}
     for name in masked_headers:
         assert name in headers, f"{step['id']}: masked header {name} is missing"
-    for name, format_ in mask.get("headerFormats", {}).items():
-        headers[name] = mask_header_value(response.header(name), format_, f"{step['id']} {name}")
     record: dict[str, Any] = {"id": step["id"], "status": response.status, "headers": headers}
     text = response.body.decode()
     if "body" not in mask:
@@ -208,11 +170,22 @@ def test_every_difference_is_documented_and_changes_the_express_record() -> None
         assert expected_for_python(records[step_id]) != records[step_id], f"{step_id}: the entry changes nothing"
 
 
-def test_python_responses_match_the_express_contract(database: Database) -> None:
+def test_python_responses_match_the_express_contract(database_settings: Settings) -> None:
+    # The recorder may have run just before (its PostgreSQL session can linger for a moment).
+    lifecycle = start_after_express_exits(database_settings)
+    try:
+        lifecycle.reset_schema()
+        load_contract_seed(lifecycle.database)
+        mismatches, provider_requests = run_scenario(lifecycle.database)
+    finally:
+        lifecycle.stop()
+    assert provider_requests == [], "the API contacted the football provider"
+    assert not mismatches, "\n".join(mismatches)
+
+
+def run_scenario(database: Database) -> tuple[list[str], list[Any]]:
     switchable = SwitchableDatabase(database)
     transport = RecordingTransport()
-    # A fixed clock: the rate limit's Retry-After is then always 900 here (Express's seconds,
-    # which depend on its real clock, are masked in the recording).
     app = create_app(api_settings(), database=switchable, http_client=transport.client(), clock=lambda: START_MS)
     remembered: dict[str, str] = {}
     mismatches: list[str] = []
@@ -228,5 +201,4 @@ def test_python_responses_match_the_express_contract(database: Database) -> None
                     f"{step['id']}:\n  python:   {json.dumps(actual)}\n  expected: {json.dumps(expected)}"
                 )
 
-    assert transport.requests == [], "the API contacted the football provider"
-    assert not mismatches, "\n".join(mismatches)
+    return mismatches, transport.requests

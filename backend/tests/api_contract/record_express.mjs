@@ -16,8 +16,16 @@
 // "contract-recording" only while app.js and its routes are imported, and restored before
 // anything else runs, so the recording shows the production limit (20 per 15 minutes).
 //
-// Nothing reaches the network or the football API: fetch is replaced first and any call fails
-// the recording. The configuration is changed in memory only, with synthetic values (football
+// The clock is fixed at 2026-11-30T00:53:20.123Z (Date.now() and new Date() without arguments),
+// the instant backend/tests/test_api_contract.py gives the Python application, so login tokens,
+// rate limit windows and cache ages are the same in both. seed.sql (loaded after the schema)
+// stores a season last synchronised 23 minutes earlier, fresh for the 60-minute cache, so no
+// season synchronisation is attempted.
+//
+// Nothing reaches the network or the football API: fetch is replaced first. Head-to-head
+// lookups (GET /matches/<id>/head2head) fail as an unreachable provider would, so Express
+// answers with its same-season fallback, which is what Python returns while its football sync
+// is disabled; any other call fails the recording. The configuration is changed in memory only, with synthetic values (football
 // token, JWT secret, browser origins), matching backend/tests/api_support.py. The real secrets
 // that env.js reads from server/.env are never used or printed.
 //
@@ -27,9 +35,9 @@
 // - the date, connection and keep-alive headers are dropped (they describe the connection);
 // - header names are lowercase and sorted (header order is not part of the contract);
 // - a step's `mask` replaces only the values it names, after checking their format: the health
-//   check's timestamp and uptime, creation times, login tokens (format "jwt": HS256, claims
-//   sub, iat and exp in that order, seven days apart), the seconds in the rate limit headers,
-//   and the ETags that depend on them.
+//   check's timestamp and uptime, account creation times (PostgreSQL's NOW()), and the ETag and
+//   Content-Length that depend on them. Login tokens and rate limit seconds are compared as
+//   they are (both backends run at the same fixed instant).
 //
 // Steps may use `{{token:<step>}}` (the data.token of an earlier step's response) and
 // `{{etag:<step>}}`, each backend using its own earlier responses, and `repeat: n` to send the
@@ -41,6 +49,17 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 process.env.NODE_ENV = 'test';
+const FIXED_NOW = 1796000000123; // 2026-11-30T00:53:20.123Z, as START_MS in backend/tests/api_support.py
+const RealDate = Date;
+globalThis.Date = class FixedDate extends RealDate {
+  constructor(...args) {
+    super(...(args.length ? args : [FIXED_NOW]));
+  }
+
+  static now() {
+    return FIXED_NOW;
+  }
+};
 chdir(fileURLToPath(new URL('../../../server/', import.meta.url)));
 
 const { config } = await import('../../../server/src/config/env.js');
@@ -60,14 +79,13 @@ try {
 const EXPECTED = new URL('./expected_express.json', import.meta.url);
 const DROPPED_HEADERS = new Set(['date', 'connection', 'keep-alive']);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const JWT = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]{43}$/;
-const RATE_LIMIT = /^limit=(\d+), remaining=(\d+), reset=(\d+)$/;
-const WINDOW_SECONDS = 900;
 const CHUNK_SIZE = 4096;
 
 let providerRequests = 0;
-globalThis.fetch = async () => {
-  providerRequests += 1;
+let headToHeadRequests = 0;
+globalThis.fetch = async (url) => {
+  if (/\/matches\/\d+\/head2head\?/.test(String(url))) headToHeadRequests += 1;
+  else providerRequests += 1;
   throw new TypeError('fetch failed');
 };
 
@@ -161,40 +179,10 @@ function send(port, bytes) {
   });
 }
 
-function isLoginToken(value) {
-  const match = typeof value === 'string' && JWT.exec(value);
-  if (!match) return false;
-  const decode = (part) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
-  const header = decode(match[1]);
-  const payload = decode(match[2]);
-  return (
-    JSON.stringify(header) === '{"alg":"HS256","typ":"JWT"}' &&
-    JSON.stringify(Object.keys(payload)) === '["sub","iat","exp"]' &&
-    /^[1-9]\d*$/.test(payload.sub) &&
-    payload.exp - payload.iat === 7 * 24 * 60 * 60
-  );
-}
-
-const BODY_FORMATS = {
-  'iso-date': (value) => typeof value === 'string' && ISO_DATE.test(value),
-  integer: (value) => Number.isInteger(value),
-  jwt: isLoginToken,
-};
-
 function maskValue(value, format, where) {
-  if (!BODY_FORMATS[format](value)) throw new Error(`${where} is not a ${format}: the mask would hide a real difference`);
+  const valid = format === 'iso-date' ? typeof value === 'string' && ISO_DATE.test(value) : Number.isInteger(value);
+  if (!valid) throw new Error(`${where} is not a ${format}: the mask would hide a real difference`);
   return `<${format}>`;
-}
-
-// Header values that contain seconds counted from the clock: only the seconds are masked.
-function maskHeaderValue(value, format, where) {
-  if (format === 'ratelimit') {
-    const match = RATE_LIMIT.exec(value ?? '');
-    if (match && Number(match[3]) <= WINDOW_SECONDS) return `limit=${match[1]}, remaining=${match[2]}, reset=<seconds>`;
-  } else if (format === 'seconds' && /^\d+$/.test(value ?? '') && Number(value) <= WINDOW_SECONDS) {
-    return '<seconds>';
-  }
-  throw new Error(`${where} is not a ${format} header: the mask would hide a real difference`);
 }
 
 function normalise(step, response) {
@@ -203,9 +191,6 @@ function normalise(step, response) {
   for (const name of Object.keys(response.headers).sort()) {
     if (DROPPED_HEADERS.has(name)) continue;
     headers[name] = (mask.headers ?? []).includes(name) ? '<masked>' : response.headers[name];
-  }
-  for (const [name, format] of Object.entries(mask.headerFormats ?? {})) {
-    headers[name] = maskHeaderValue(response.headers[name], format, `${step.id} ${name}`);
   }
   for (const name of mask.headers ?? []) {
     if (!(name in headers)) throw new Error(`${step.id}: masked header ${name} is missing`);
@@ -261,6 +246,7 @@ async function packageVersion(name) {
 if (!config.isTest || process.env.NODE_ENV !== 'test') throw new Error('Run with NODE_ENV=test');
 const scenario = JSON.parse(await readFile(new URL('./scenario.json', import.meta.url), 'utf8'));
 const schema = await readFile(new URL('../../../database/schema.sql', import.meta.url), 'utf8');
+const seed = await readFile(new URL('./seed.sql', import.meta.url), 'utf8');
 configure();
 
 let lock;
@@ -271,6 +257,7 @@ try {
   lock = await acquireTestDatabaseLock(config.databaseUrl);
   await pool.query('DROP TABLE IF EXISTS predictions, matches, users CASCADE');
   await pool.query(schema);
+  await pool.query(seed);
   server = createApp().listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   results = await record(scenario.steps, server.address().port);

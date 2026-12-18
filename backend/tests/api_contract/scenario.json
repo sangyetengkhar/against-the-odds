@@ -834,11 +834,6 @@
         "body": {
           "text": "{\"name\":\"A\",\"email\":\"bad\",\"password\":\"short\"}"
         }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
-        }
       }
     },
     {
@@ -854,11 +849,6 @@
         ],
         "body": {
           "text": "[]"
-        }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
         }
       }
     },
@@ -876,11 +866,6 @@
         "body": {
           "text": "name=Alice"
         }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
-        }
       }
     },
     {
@@ -896,11 +881,6 @@
         ],
         "body": {
           "text": "{\"name\":\"  Al  \",\"email\":\"al@example.com\",\"password\":\"abcdefgh\"}"
-        }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
         }
       }
     },
@@ -921,15 +901,11 @@
       },
       "mask": {
         "body": {
-          "data.user.createdAt": "iso-date",
-          "data.token": "jwt"
+          "data.user.createdAt": "iso-date"
         },
         "headers": [
           "etag"
-        ],
-        "headerFormats": {
-          "ratelimit": "ratelimit"
-        }
+        ]
       }
     },
     {
@@ -945,11 +921,6 @@
         ],
         "body": {
           "text": "{\"name\":\"Alice Again\",\"email\":\"ALICE@EXAMPLE.COM\",\"password\":\"secret456\"}"
-        }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
         }
       }
     },
@@ -967,11 +938,6 @@
         "body": {
           "text": "{\"email\":\"alice@example.com\",\"password\":\"wrongpass1\"}"
         }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
-        }
       }
     },
     {
@@ -988,11 +954,6 @@
         "body": {
           "text": "{\"email\":\"nobody@example.com\",\"password\":\"whatever1\"}"
         }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
-        }
       }
     },
     {
@@ -1008,11 +969,6 @@
         ],
         "body": {
           "text": "{}"
-        }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
         }
       }
     },
@@ -1033,15 +989,11 @@
       },
       "mask": {
         "body": {
-          "data.user.createdAt": "iso-date",
-          "data.token": "jwt"
+          "data.user.createdAt": "iso-date"
         },
         "headers": [
           "etag"
-        ],
-        "headerFormats": {
-          "ratelimit": "ratelimit"
-        }
+        ]
       }
     },
     {
@@ -1061,11 +1013,6 @@
         ],
         "body": {
           "text": "{\"email\":\"alice@example.com\",\"password\":\"wrongpass1\"}"
-        }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
         }
       }
     },
@@ -1238,6 +1185,329 @@
       }
     },
     {
+      "id": "matches-list",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches"
+      }
+    },
+    {
+      "id": "matches-list-trailing-slash-and-case",
+      "request": {
+        "method": "GET",
+        "target": "/API/Matches/"
+      }
+    },
+    {
+      "id": "matches-upcoming",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?status=upcoming"
+      }
+    },
+    {
+      "id": "matches-finished-newest-first",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?status=FINISHED"
+      }
+    },
+    {
+      "id": "matches-live",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?status=live"
+      }
+    },
+    {
+      "id": "matches-status-unknown",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?status=later"
+      }
+    },
+    {
+      "id": "matches-status-empty",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?status="
+      }
+    },
+    {
+      "id": "matches-status-repeated",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?status=upcoming&status=finished"
+      }
+    },
+    {
+      "id": "matches-team",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?team=%20NORTHBRIDGE%20"
+      }
+    },
+    {
+      "id": "matches-team-plus-as-space",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?team=rovers+eastvale"
+      }
+    },
+    {
+      "id": "matches-team-accented",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?team=%C3%A9toile"
+      }
+    },
+    {
+      "id": "matches-team-invalid-utf8",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?team=%E9toile"
+      }
+    },
+    {
+      "id": "matches-round",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?round=Regular+Season+-+2"
+      }
+    },
+    {
+      "id": "matches-round-not-trimmed-inside",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?round=Regular%20Season%20-%20%201"
+      }
+    },
+    {
+      "id": "matches-filters-combined",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?status=finished&team=ashford&round=Regular%20Season%20-%201"
+      }
+    },
+    {
+      "id": "matches-no-match",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches?team=nobody"
+      }
+    },
+    {
+      "id": "matches-head",
+      "request": {
+        "method": "HEAD",
+        "target": "/api/matches?status=upcoming"
+      }
+    },
+    {
+      "id": "matches-conditional",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches",
+        "headers": [
+          [
+            "if-none-match",
+            "{{etag:matches-list}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "match-by-id",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/10"
+      }
+    },
+    {
+      "id": "match-by-id-exponent",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/1e1"
+      }
+    },
+    {
+      "id": "match-by-id-hex",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/0xA"
+      }
+    },
+    {
+      "id": "match-by-id-decimal-zero",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/10.0"
+      }
+    },
+    {
+      "id": "match-by-id-encoded-space",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/%2010%20"
+      }
+    },
+    {
+      "id": "match-by-id-other-provider",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/15"
+      }
+    },
+    {
+      "id": "match-by-id-other-season",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/14"
+      }
+    },
+    {
+      "id": "match-not-found",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/999999"
+      }
+    },
+    {
+      "id": "match-id-letters",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/abc"
+      }
+    },
+    {
+      "id": "match-id-zero",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/0"
+      }
+    },
+    {
+      "id": "match-id-negative",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/-1"
+      }
+    },
+    {
+      "id": "match-id-fraction",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/1.5"
+      }
+    },
+    {
+      "id": "match-id-too-large",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/2147483648"
+      }
+    },
+    {
+      "id": "match-id-largest",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/2147483647"
+      }
+    },
+    {
+      "id": "match-id-infinity",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/Infinity"
+      }
+    },
+    {
+      "id": "match-analysis-upcoming",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/10/analysis"
+      }
+    },
+    {
+      "id": "match-analysis-trailing-slash",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/10/analysis/"
+      }
+    },
+    {
+      "id": "match-analysis-finished",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/7/analysis"
+      }
+    },
+    {
+      "id": "match-analysis-new-team",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/13/analysis"
+      }
+    },
+    {
+      "id": "match-analysis-postponed",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/12/analysis"
+      }
+    },
+    {
+      "id": "match-analysis-other-provider",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/15/analysis"
+      }
+    },
+    {
+      "id": "match-analysis-other-season",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/14/analysis"
+      }
+    },
+    {
+      "id": "match-analysis-not-found",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/999/analysis"
+      }
+    },
+    {
+      "id": "match-analysis-bad-id",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/x/analysis"
+      }
+    },
+    {
+      "id": "match-analysis-post",
+      "request": {
+        "method": "POST",
+        "target": "/api/matches/10/analysis"
+      }
+    },
+    {
+      "id": "matches-database-unavailable",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches"
+      },
+      "database": "unavailable"
+    },
+    {
+      "id": "match-bad-id-database-unavailable",
+      "request": {
+        "method": "GET",
+        "target": "/api/matches/abc"
+      },
+      "database": "unavailable"
+    },
+    {
       "id": "auth-attempts-up-to-the-limit",
       "repeat": 9,
       "request": {
@@ -1251,11 +1521,6 @@
         ],
         "body": {
           "text": "{}"
-        }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
         }
       }
     },
@@ -1273,12 +1538,6 @@
         "body": {
           "text": "{\"email\":\"alice@example.com\",\"password\":\"secret123\"}"
         }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit",
-          "retry-after": "seconds"
-        }
       }
     },
     {
@@ -1294,12 +1553,6 @@
         ],
         "body": {
           "text": "{\"name\":\"Bob\",\"email\":\"bob@example.com\",\"password\":\"secret456\"}"
-        }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit",
-          "retry-after": "seconds"
         }
       }
     },
@@ -1320,11 +1573,6 @@
         ],
         "body": {
           "text": "{}"
-        }
-      },
-      "mask": {
-        "headerFormats": {
-          "ratelimit": "ratelimit"
         }
       }
     },

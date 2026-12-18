@@ -123,7 +123,7 @@
         "status": 429,
         "body": "{\"error\":{\"message\":\"Too many attempts. Please wait a few minutes and try again\"}}",
         "headers": {
-          "ratelimit": "limit=20, remaining=0, reset=<seconds>",
+          "ratelimit": "limit=20, remaining=0, reset=900",
           "retry-after": "900"
         }
       }

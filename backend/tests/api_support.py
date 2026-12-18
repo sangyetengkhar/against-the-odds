@@ -14,6 +14,7 @@ import urllib.parse
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import anyio
@@ -28,6 +29,8 @@ from app.config import Settings
 from app.db.engine import Database
 from app.football.http import create_http_client
 from app.main import create_app
+
+CONTRACT_SEED = Path(__file__).parent / "api_contract" / "seed.sql"
 
 ALLOWED_ORIGIN = "http://localhost:5173"
 OTHER_ALLOWED_ORIGIN = "https://app.example.test"
@@ -55,6 +58,12 @@ def api_settings(**overrides: Any) -> Settings:
         **overrides,
     }
     return Settings(_env_file=None, **values)
+
+
+def load_contract_seed(database: Database) -> None:
+    """Inserts the synthetic matches of api_contract/seed.sql (a database test's own tables only)."""
+    with database.transaction() as connection:
+        connection.execution_options(no_parameters=True).exec_driver_sql(CONTRACT_SEED.read_text(encoding="utf-8"))
 
 
 class _FakeConnection:

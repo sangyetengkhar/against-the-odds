@@ -4,10 +4,14 @@ Shared by the middleware and, from Stage 4B, by the routes. Nothing here validat
 a particular endpoint: that stays in each feature's own validation module.
 """
 
+import urllib.parse
 from typing import Final
 
 from starlette.requests import Request
 from starlette.types import Scope
+
+from app.errors import AppError
+from app.js_compat import is_integer, number_from_string
 
 # Node.js (http.IncomingMessage) keeps only the first of these headers when a request repeats
 # them; other repeated headers are joined with ", " (cookies with "; ").
@@ -88,6 +92,48 @@ def client_address(scope: Scope, trusted_proxy_hops: int) -> str:
     forwarded = node_header(scope, "x-forwarded-for")
     chain = [peer, *(entry.strip(" ") for entry in reversed(forwarded.split(",")))] if forwarded else [peer]
     return chain[min(trusted_proxy_hops, len(chain) - 1)]
+
+
+# node:querystring's default limit (Express 5's "simple" query parser): later pairs are ignored.
+_MAX_QUERY_KEYS: Final = 1000
+MAX_ROUTE_ID: Final = 2_147_483_647  # PostgreSQL integer
+INVALID_ROUTE_ID_MESSAGE: Final = "The id in the URL must be a positive whole number"
+
+
+def _query_unescape(text: str) -> str:
+    # querystring.unescape: "+" is a space; valid %XX escapes are decoded as UTF-8 bytes (invalid
+    # sequences become U+FFFD); anything else is kept as written.
+    return urllib.parse.unquote(text.replace("+", " "), errors="replace")
+
+
+def query_value(scope: Scope, name: str) -> str | None:
+    """String(req.query[name]) as Express 5 reads it, or None when the parameter is absent.
+
+    Express 5 parses the query string with node:querystring: pairs split on "&" and on the first
+    "=", "+" and %XX decoded, at most 1000 pairs, no bracket syntax. A repeated parameter is an
+    array, which String() joins with commas ("a,b").
+    """
+    raw = scope.get("query_string", b"").decode("latin-1")
+    values: list[str] = []
+    for count, pair in enumerate(part for part in raw.split("&") if part):
+        if count >= _MAX_QUERY_KEYS:
+            break
+        key, _equals, value = pair.partition("=")
+        if _query_unescape(key) == name:
+            values.append(_query_unescape(value))
+    return ",".join(values) if values else None
+
+
+def route_id(text: str) -> int:
+    """validateIdParam: Number(text) must be a whole number from 1 to 2147483647, else 400.
+
+    Number() semantics are kept ("1e3", " 7 " and "0x1f" are ids, as in Express); the value is
+    checked before it is converted, so no out-of-range number ever reaches the database.
+    """
+    number = number_from_string(text)
+    if not is_integer(number) or not 1 <= number <= MAX_ROUTE_ID:
+        raise AppError(400, INVALID_ROUTE_ID_MESSAGE)
+    return int(number)
 
 
 def json_body(request: Request) -> object | None:

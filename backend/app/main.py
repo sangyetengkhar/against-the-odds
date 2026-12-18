@@ -32,7 +32,7 @@ from app.api.errors import install_error_handlers
 from app.api.lifespan import Clock, application_lifespan
 from app.api.middleware import ErrorGuardMiddleware, ResponseHeadersMiddleware
 from app.api.responses import JsonResponse
-from app.api.routes import auth, system
+from app.api.routes import auth, matches, system
 from app.api.routing import ExpressRoutingMiddleware, route_paths
 from app.config import Settings, get_settings
 from app.db.engine import Database
@@ -66,7 +66,7 @@ def create_app(
         ),
     )
     install_error_handlers(app)
-    routers = (system.router, auth.router)
+    routers = (system.router, auth.router, matches.router)
     for router in routers:
         app.include_router(router)
     if settings.docs_enabled:
