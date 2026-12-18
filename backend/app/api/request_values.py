@@ -36,6 +36,9 @@ _FIRST_VALUE_ONLY: Final = frozenset(
 
 # Where JsonBodyMiddleware leaves the parsed body, in the request's state (scope["state"]).
 JSON_BODY_KEY: Final = "json_body"
+# Headers that dependencies ask to add to the response, whatever response it turns out to be
+# (an error included): ResponseHeadersMiddleware adds them.
+RESPONSE_HEADERS_KEY: Final = "response_headers"
 
 
 def node_header(scope: Scope, name: str) -> str | None:
@@ -59,6 +62,32 @@ def bearer_token(authorization: str | None) -> str | None:
     parts = (authorization or "").split(" ")
     token = parts[1] if len(parts) > 1 else ""
     return token if parts[0] == "Bearer" and token else None
+
+
+def add_response_headers(request: Request, headers: list[tuple[str, str]]) -> None:
+    """Adds headers to this request's response, also when the route ends in an error.
+
+    A header the response already has is not replaced.
+    """
+    request.scope.setdefault("state", {}).setdefault(RESPONSE_HEADERS_KEY, []).extend(headers)
+
+
+def client_address(scope: Scope, trusted_proxy_hops: int) -> str:
+    """The client's IP address, as Express's req.ip with app.set('trust proxy', hops).
+
+    With 0 hops (the default) it is the connection's own peer address and X-Forwarded-For is
+    ignored, so a client cannot choose the address it is counted under. With n hops, the
+    connection and the last n-1 entries of X-Forwarded-For are trusted proxies: the address is
+    the entry before them (proxy-addr), or the leftmost one if the header is shorter. The
+    standard Forwarded header is never read (Express does not read it either).
+    """
+    client = scope.get("client")
+    peer = str(client[0]) if client else ""
+    if trusted_proxy_hops <= 0:
+        return peer
+    forwarded = node_header(scope, "x-forwarded-for")
+    chain = [peer, *(entry.strip(" ") for entry in reversed(forwarded.split(",")))] if forwarded else [peer]
+    return chain[min(trusted_proxy_hops, len(chain) - 1)]
 
 
 def json_body(request: Request) -> object | None:

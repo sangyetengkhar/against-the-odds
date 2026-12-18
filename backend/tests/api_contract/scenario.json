@@ -819,6 +819,535 @@
           "text": "{}"
         }
       }
+    },
+    {
+      "id": "auth-register-invalid",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/register",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"name\":\"A\",\"email\":\"bad\",\"password\":\"short\"}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-register-not-object",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/register",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "[]"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-register-not-json",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/register",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": {
+          "text": "name=Alice"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-register-password-rules",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/register",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"name\":\"  Al  \",\"email\":\"al@example.com\",\"password\":\"abcdefgh\"}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-register",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/register",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"name\":\"Alice Tester\",\"email\":\"  Alice@Example.com \",\"password\":\"secret123\"}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.user.createdAt": "iso-date",
+          "data.token": "jwt"
+        },
+        "headers": [
+          "etag"
+        ],
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-register-duplicate",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/register",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"name\":\"Alice Again\",\"email\":\"ALICE@EXAMPLE.COM\",\"password\":\"secret456\"}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-login-wrong-password",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"email\":\"alice@example.com\",\"password\":\"wrongpass1\"}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-login-unknown-email",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"email\":\"nobody@example.com\",\"password\":\"whatever1\"}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-login-missing-fields",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-login",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"email\":\" ALICE@example.com\",\"password\":\"secret123\"}"
+        }
+      },
+      "mask": {
+        "body": {
+          "data.user.createdAt": "iso-date",
+          "data.token": "jwt"
+        },
+        "headers": [
+          "etag"
+        ],
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-login-cors",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "origin",
+            "http://localhost:5173"
+          ]
+        ],
+        "body": {
+          "text": "{\"email\":\"alice@example.com\",\"password\":\"wrongpass1\"}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-me",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      },
+      "mask": {
+        "body": {
+          "data.user.createdAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "auth-me-registration-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-register}}"
+          ]
+        ]
+      },
+      "mask": {
+        "body": {
+          "data.user.createdAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "auth-me-head",
+      "request": {
+        "method": "HEAD",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      },
+      "mask": {
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "auth-me-conditional",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ],
+          [
+            "if-none-match",
+            "{{etag:auth-me}}"
+          ]
+        ]
+      },
+      "mask": {
+        "headers": [
+          "etag"
+        ]
+      }
+    },
+    {
+      "id": "auth-me-conditional-without-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "if-none-match",
+            "*"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "auth-me-without-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me"
+      }
+    },
+    {
+      "id": "auth-me-basic-scheme",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "authorization",
+            "Basic dXNlcjpwYXNzd29yZA=="
+          ]
+        ]
+      }
+    },
+    {
+      "id": "auth-me-lowercase-scheme",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "authorization",
+            "bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "auth-me-invalid-token",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "authorization",
+            "Bearer not.a.token"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "auth-logout",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/logout",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "auth-logout-without-token",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/logout"
+      }
+    },
+    {
+      "id": "auth-login-get",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/login"
+      }
+    },
+    {
+      "id": "auth-attempts-up-to-the-limit",
+      "repeat": 9,
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-login-limited",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"email\":\"alice@example.com\",\"password\":\"secret123\"}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit",
+          "retry-after": "seconds"
+        }
+      }
+    },
+    {
+      "id": "auth-register-limited",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/register",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ]
+        ],
+        "body": {
+          "text": "{\"name\":\"Bob\",\"email\":\"bob@example.com\",\"password\":\"secret456\"}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit",
+          "retry-after": "seconds"
+        }
+      }
+    },
+    {
+      "id": "auth-limited-spoofed-forwarded-for",
+      "request": {
+        "method": "POST",
+        "target": "/api/auth/login",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "x-forwarded-for",
+            "203.0.113.50"
+          ]
+        ],
+        "body": {
+          "text": "{}"
+        }
+      },
+      "mask": {
+        "headerFormats": {
+          "ratelimit": "ratelimit"
+        }
+      }
+    },
+    {
+      "id": "auth-me-while-limited",
+      "request": {
+        "method": "GET",
+        "target": "/api/auth/me",
+        "headers": [
+          [
+            "authorization",
+            "Bearer {{token:auth-login}}"
+          ]
+        ]
+      },
+      "mask": {
+        "body": {
+          "data.user.createdAt": "iso-date"
+        },
+        "headers": [
+          "etag"
+        ]
+      }
     }
   ]
 }

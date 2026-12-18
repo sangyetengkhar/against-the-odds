@@ -19,7 +19,7 @@ from typing import Final
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.errors import log_request_failure
-from app.api.request_values import node_header
+from app.api.request_values import RESPONSE_HEADERS_KEY, node_header
 from app.api.responses import GENERIC_ERROR_MESSAGE, error_response
 from app.test_database_guard import UnsafeTestDatabaseError
 
@@ -81,6 +81,8 @@ class ResponseHeadersMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        # One state dict for the whole request: inner layers that copy the scope share it.
+        state = scope.setdefault("state", {})
         origin = node_header(scope, "origin")
         allowed = not origin or origin in self.allowed_origins
         cors: list[tuple[bytes, bytes]] = []
@@ -99,6 +101,11 @@ class ResponseHeadersMiddleware:
                 present = {name.lower() for name, _value in headers}
                 # A route may set its own Content-Security-Policy (only the development docs do).
                 headers.extend(header for header in _ENCODED_SECURITY_HEADERS if header[0] not in present)
+                for name, value in state.get(RESPONSE_HEADERS_KEY, ()):
+                    encoded = name.lower().encode("latin-1")
+                    if encoded not in present:
+                        headers.append((encoded, value.encode("latin-1")))
+                        present.add(encoded)
                 for name, value in cors:
                     _with_header(headers, name, value)
                 message = {**message, "headers": headers}

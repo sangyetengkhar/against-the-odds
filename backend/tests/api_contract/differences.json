@@ -43,6 +43,90 @@
         "status": 415,
         "body": "{\"error\":{\"message\":\"unsupported content encoding \\\"gzip\\\"\"}}"
       }
+    },
+    {
+      "step": "auth-register",
+      "reason": "Security (approved for 4B): a response that carries a login token is marked Cache-Control: no-store, so no browser, proxy or CDN keeps a copy of the token. Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "no-store"
+        }
+      }
+    },
+    {
+      "step": "auth-login",
+      "reason": "Security (approved for 4B): a response that carries a login token is marked Cache-Control: no-store, so no browser, proxy or CDN keeps a copy of the token. Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "no-store"
+        }
+      }
+    },
+    {
+      "step": "auth-me",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-me-registration-token",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-me-head",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-me-conditional",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-logout",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-me-while-limited",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-limited-spoofed-forwarded-for",
+      "reason": "Security (approved for 4B): the rate limit counts the connection's own address unless TRUSTED_PROXY_HOPS is set, so a client cannot pick a new address with X-Forwarded-For. Express trusts one proxy hop everywhere (trust proxy 1): without a proxy in front, a client that sends its own X-Forwarded-For gets a fresh counter, as here.",
+      "python": {
+        "status": 429,
+        "body": "{\"error\":{\"message\":\"Too many attempts. Please wait a few minutes and try again\"}}",
+        "headers": {
+          "ratelimit": "limit=20, remaining=0, reset=<seconds>",
+          "retry-after": "900"
+        }
+      }
     }
   ]
 }

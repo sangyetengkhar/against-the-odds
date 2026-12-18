@@ -18,9 +18,15 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, PositiveInt, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.auth.tokens import token_lifetime_seconds
 from app.js_compat import trim
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+class ConfigurationError(RuntimeError):
+    """A setting the application cannot start with. The message never contains its value."""
+
 
 AppEnv = Literal["development", "test", "production"]
 
@@ -79,6 +85,22 @@ class Settings(BaseSettings):
     # CLIENT_ORIGIN: the browser origins allowed by CORS, comma-separated (as in Express).
     client_origin: str = "http://localhost:5173"
 
+    # JWT_SECRET signs the login tokens (HS256). Required when the application starts (any
+    # environment; tests pass synthetic secrets) and at least 32 bytes long. Never the
+    # production secret outside production.
+    jwt_secret: SecretStr | None = None
+    # JWT_EXPIRES_IN: how long a token is valid, in the format of Express's `ms` package
+    # ("7d", "12h", "90m"; a bare number means milliseconds). Checked here, so an invalid value
+    # stops the application at startup instead of failing every login.
+    jwt_expires_in: str = "7d"
+
+    # TRUSTED_PROXY_HOPS: how many reverse proxies in front of the application may be trusted to
+    # report the client's address in X-Forwarded-For (Express: app.set('trust proxy', n)). The
+    # default 0 ignores the header and uses the connection's own address, so a client can never
+    # choose the address the login rate limit counts. Set it only where the proxy chain is
+    # known (see the release checklist); Uvicorn's own proxy-header handling stays off.
+    trusted_proxy_hops: Annotated[int, Field(ge=0, le=10)] = 0
+
     @field_validator("football_provider", mode="before")
     @classmethod
     def _normalise_provider(cls, value: object) -> object:
@@ -91,6 +113,12 @@ class Settings(BaseSettings):
                 "API-Football adapter was omitted). Use football-data or fixtures."
             )
         return provider
+
+    @field_validator("jwt_expires_in")
+    @classmethod
+    def _check_expires_in(cls, value: str) -> str:
+        token_lifetime_seconds(value)  # raises ValueError (without the value) when invalid
+        return value
 
     @field_validator("football_competition", mode="before")
     @classmethod

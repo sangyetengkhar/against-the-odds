@@ -55,6 +55,7 @@ def make_settings(
         app_env=app_env,
         database_url=None if database_url is None else SecretStr(database_url),
         test_database_url=None if test_url is None else SecretStr(test_url),
+        jwt_secret=SecretStr("synthetic-jwt-secret-for-engine-tests-only"),
     )
 
 

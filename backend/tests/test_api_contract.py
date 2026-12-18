@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from api_support import RawResponse, RecordingTransport, api_settings, raw_request
+from api_support import START_MS, RawResponse, RecordingTransport, api_settings, raw_request
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
@@ -34,7 +34,10 @@ CONTRACT_DIR = Path(__file__).parent / "api_contract"
 DROPPED_HEADERS = frozenset({"date", "connection", "keep-alive"})
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 CHUNK_SIZE = 4096
-SUBSTITUTION = re.compile(r"\{\{(etag|strong-etag):([^}]+)\}\}")
+SUBSTITUTION = re.compile(r"\{\{(etag|strong-etag|token):([^}]+)\}\}")
+JWT = re.compile(r"^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]{43}$")
+RATE_LIMIT = re.compile(r"^limit=(\d+), remaining=(\d+), reset=(\d+)$")
+WINDOW_SECONDS = 900
 
 
 def load(name: str) -> Any:
@@ -71,16 +74,33 @@ def body_bytes(body: dict[str, Any] | None) -> bytes | None:
     return (prefix + "x" * (size - len(prefix) - len(suffix)) + suffix).encode()
 
 
-def substitute(value: str, etags: dict[str, str]) -> str:
+def substitute(value: str, remembered: dict[str, str]) -> str:
+    """{{etag:<step>}}, {{strong-etag:<step>}} and {{token:<step>}} from this backend's responses."""
+
     def replace(match: re.Match[str]) -> str:
-        etag = etags[match.group(2)]
-        return etag if match.group(1) == "etag" else etag.removeprefix("W/")
+        kind, step = match.groups()
+        saved = remembered[f"{'token' if kind == 'token' else 'etag'}:{step}"]
+        return saved.removeprefix("W/") if kind == "strong-etag" else saved
 
     return SUBSTITUTION.sub(replace, value)
 
 
-def send(client: TestClient, request: dict[str, Any], etags: dict[str, str]) -> RawResponse:
-    headers = [("host", "127.0.0.1"), *((name, substitute(value, etags)) for name, value in request.get("headers", []))]
+def remember(step_id: str, response: RawResponse, remembered: dict[str, str]) -> None:
+    if (etag := response.header("etag")) is not None:
+        remembered[f"etag:{step_id}"] = etag
+    try:
+        token = json.loads(response.body).get("data", {}).get("token")
+    except ValueError, AttributeError:
+        token = None
+    if isinstance(token, str):
+        remembered[f"token:{step_id}"] = token
+
+
+def send(client: TestClient, request: dict[str, Any], remembered: dict[str, str]) -> RawResponse:
+    headers = [
+        ("host", "127.0.0.1"),
+        *((name, substitute(value, remembered)) for name, value in request.get("headers", [])),
+    ]
     body = body_bytes(request.get("body"))
     if body is not None and request["body"].get("chunked"):
         chunks = [body[start : start + CHUNK_SIZE] for start in range(0, len(body), CHUNK_SIZE)]
@@ -88,10 +108,47 @@ def send(client: TestClient, request: dict[str, Any], etags: dict[str, str]) -> 
     return raw_request(client, request["method"], request["target"], headers, body=body)
 
 
+def is_login_token(value: object) -> bool:
+    match = JWT.match(value) if isinstance(value, str) else None
+    if match is None:
+        return False
+
+    def decode(part: str) -> Any:
+        return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+
+    header, payload = decode(match.group(1)), decode(match.group(2))
+    return (
+        json.dumps(header, separators=(",", ":")) == '{"alg":"HS256","typ":"JWT"}'
+        and list(payload) == ["sub", "iat", "exp"]
+        and re.fullmatch(r"[1-9][0-9]*", str(payload["sub"])) is not None
+        and isinstance(payload["sub"], str)
+        and payload["exp"] - payload["iat"] == 7 * 24 * 60 * 60
+    )
+
+
+def is_valid(value: object, format_: str) -> bool:
+    if format_ == "iso-date":
+        return isinstance(value, str) and ISO_DATE.match(value) is not None
+    if format_ == "integer":
+        return type(value) is int
+    assert format_ == "jwt", format_
+    return is_login_token(value)
+
+
 def mask_value(value: object, format_: str, where: str) -> str:
-    valid = isinstance(value, str) and ISO_DATE.match(value) if format_ == "iso-date" else type(value) is int
-    assert valid, f"{where} is not a {format_}: the mask would hide a real difference"
+    assert is_valid(value, format_), f"{where} is not a {format_}: the mask would hide a real difference"
     return f"<{format_}>"
+
+
+def mask_header_value(value: str | None, format_: str, where: str) -> str:
+    """Masks only the seconds of a rate limit header, after checking the rest of its format."""
+    if format_ == "ratelimit":
+        match = RATE_LIMIT.match(value or "")
+        if match and int(match.group(3)) <= WINDOW_SECONDS:
+            return f"limit={match.group(1)}, remaining={match.group(2)}, reset=<seconds>"
+    elif format_ == "seconds" and re.fullmatch(r"[0-9]+", value or "") and int(value or "0") <= WINDOW_SECONDS:
+        return "<seconds>"
+    raise AssertionError(f"{where} is not a {format_} header: the mask would hide a real difference")
 
 
 def normalise(step: dict[str, Any], response: RawResponse) -> dict[str, Any]:
@@ -101,6 +158,8 @@ def normalise(step: dict[str, Any], response: RawResponse) -> dict[str, Any]:
     headers = {name: "<masked>" if name in masked_headers else response.header(name) for name in names}
     for name in masked_headers:
         assert name in headers, f"{step['id']}: masked header {name} is missing"
+    for name, format_ in mask.get("headerFormats", {}).items():
+        headers[name] = mask_header_value(response.header(name), format_, f"{step['id']} {name}")
     record: dict[str, Any] = {"id": step["id"], "status": response.status, "headers": headers}
     text = response.body.decode()
     if "body" not in mask:
@@ -152,15 +211,17 @@ def test_every_difference_is_documented_and_changes_the_express_record() -> None
 def test_python_responses_match_the_express_contract(database: Database) -> None:
     switchable = SwitchableDatabase(database)
     transport = RecordingTransport()
-    app = create_app(api_settings(), database=switchable, http_client=transport.client())
-    etags: dict[str, str] = {}
+    # A fixed clock: the rate limit's Retry-After is then always 900 here (Express's seconds,
+    # which depend on its real clock, are masked in the recording).
+    app = create_app(api_settings(), database=switchable, http_client=transport.client(), clock=lambda: START_MS)
+    remembered: dict[str, str] = {}
     mismatches: list[str] = []
     with TestClient(app) as client:
         for step, record in zip(SCENARIO, RECORDING["steps"], strict=True):
             switchable.available = step.get("database") != "unavailable"
-            response = send(client, step["request"], etags)
-            if (etag := response.header("etag")) is not None:
-                etags[step["id"]] = etag
+            for _attempt in range(step.get("repeat", 1)):
+                response = send(client, step["request"], remembered)
+            remember(step["id"], response, remembered)
             actual, expected = normalise(step, response), expected_for_python(record)
             if json.dumps(actual) != json.dumps(expected):  # key order included
                 mismatches.append(

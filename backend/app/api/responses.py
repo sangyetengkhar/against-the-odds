@@ -126,10 +126,12 @@ class JsonResponse(Response):
         await send({"type": "http.response.body", "body": b""})
 
 
-def data_response(data: Any, *, meta: Any = None, status_code: int = 200) -> JsonResponse:
+def data_response(
+    data: Any, *, meta: Any = None, status_code: int = 200, headers: Mapping[str, str] | None = None
+) -> JsonResponse:
     """The success envelope: { data } or { data, meta }."""
     body: dict[str, Any] = {"data": data} if meta is None else {"data": data, "meta": meta}
-    return JsonResponse(body, status_code=status_code)
+    return JsonResponse(body, status_code=status_code, headers=headers)
 
 
 def error_response(status_code: int, message: str, details: Any = None) -> JsonResponse:

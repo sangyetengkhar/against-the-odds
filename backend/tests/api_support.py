@@ -1,7 +1,7 @@
 """Test doubles and helpers for the HTTP API tests (no database, no network).
 
-- `api_settings()`: synthetic settings (APP_ENV=test, a fake football-data.org token, two
-  allowed browser origins). Never reads backend/.env.
+- `api_settings()`: synthetic settings (APP_ENV=test, a fake football-data.org token, a
+  synthetic JWT secret, two allowed browser origins). Never reads backend/.env.
 - `FakeDatabase`: stands in for app.db.engine.Database; counts connections and can fail.
 - `RecordingTransport`: an httpx2 mock transport that records every request. The API tests
   expect it to stay empty: nothing in Stage 4A may contact a football provider.
@@ -33,6 +33,9 @@ ALLOWED_ORIGIN = "http://localhost:5173"
 OTHER_ALLOWED_ORIGIN = "https://app.example.test"
 DISALLOWED_ORIGIN = "https://not-allowed.example.test"
 START_MS = 1_796_000_000_123  # 2026-11-30T00:53:20.123Z
+# Shared with the Express recorder (tests/api_contract/record_express.mjs) and the cross-language
+# JWT tests, so tokens from either backend verify in the other. Never a real secret.
+JWT_SECRET = "synthetic-jwt-secret-for-contract-tests-only"  # noqa: S105 - synthetic
 
 # Synthetic sensitive values: tests check that none of them appears in a response or a log.
 SENTINEL_PASSWORD = "Sentinel-Password-5f1e2d"  # noqa: S105 - synthetic
@@ -48,6 +51,7 @@ def api_settings(**overrides: Any) -> Settings:
         "football_data_org_token": TOKEN,
         "football_data_org_base_url": BASE_URL,
         "client_origin": f"{ALLOWED_ORIGIN}, {OTHER_ALLOWED_ORIGIN}",
+        "jwt_secret": JWT_SECRET,
         **overrides,
     }
     return Settings(_env_file=None, **values)
@@ -157,8 +161,12 @@ async def call_asgi(
     headers: Sequence[tuple[str, str]] = (),
     body: bytes | None = None,
     chunks: Sequence[bytes] | None = None,
+    peer: tuple[str, int] = ("127.0.0.1", 50000),
 ) -> RawResponse:
-    """One HTTP request through the ASGI interface, built as Uvicorn builds it."""
+    """One HTTP request through the ASGI interface, built as Uvicorn builds it.
+
+    `peer` is the connection's address (scope["client"]), which the login rate limit counts.
+    """
     raw_path, _, query = target.partition("?")
     header_list = [(name.lower().encode("latin-1"), value.encode("latin-1")) for name, value in headers]
     names = {name for name, _value in header_list}
@@ -183,7 +191,7 @@ async def call_asgi(
         "query_string": query.encode("ascii"),
         "root_path": "",
         "headers": header_list,
-        "client": ("127.0.0.1", 50000),
+        "client": peer,
         "server": ("testserver", 80),
         "state": {},
     }
@@ -219,9 +227,10 @@ def raw_request(
     headers: Sequence[tuple[str, str]] = (),
     body: bytes | None = None,
     chunks: Sequence[bytes] | None = None,
+    peer: tuple[str, int] = ("127.0.0.1", 50000),
 ) -> RawResponse:
     """call_asgi on the event loop of a started TestClient (whose lifespan has run)."""
     portal = client.portal
     assert portal is not None, "use the TestClient as a context manager"
-    response: RawResponse = portal.call(call_asgi, client.app, method, target, headers, body, chunks)
+    response: RawResponse = portal.call(call_asgi, client.app, method, target, headers, body, chunks, peer)
     return response

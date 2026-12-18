@@ -10,6 +10,12 @@
 // lock, taken before any DROP and released only after the pool has closed. Never run it while
 // the Express or Python database tests are running.
 //
+// The login rate limit: authRoutes.js uses a limit of 1000 when NODE_ENV=test and the real 20
+// otherwise, deciding when the module is first imported. env.js, the database pool and the guard
+// are imported with NODE_ENV=test (so only TEST_DATABASE_URL is used); NODE_ENV is then set to
+// "contract-recording" only while app.js and its routes are imported, and restored before
+// anything else runs, so the recording shows the production limit (20 per 15 minutes).
+//
 // Nothing reaches the network or the football API: fetch is replaced first and any call fails
 // the recording. The configuration is changed in memory only, with synthetic values (football
 // token, JWT secret, browser origins), matching backend/tests/api_support.py. The real secrets
@@ -21,7 +27,13 @@
 // - the date, connection and keep-alive headers are dropped (they describe the connection);
 // - header names are lowercase and sorted (header order is not part of the contract);
 // - a step's `mask` replaces only the values it names, after checking their format: the health
-//   check's timestamp and uptime, and the ETag and Content-Length that depend on them.
+//   check's timestamp and uptime, creation times, login tokens (format "jwt": HS256, claims
+//   sub, iat and exp in that order, seven days apart), the seconds in the rate limit headers,
+//   and the ETags that depend on them.
+//
+// Steps may use `{{token:<step>}}` (the data.token of an earlier step's response) and
+// `{{etag:<step>}}`, each backend using its own earlier responses, and `repeat: n` to send the
+// same request n times and record only the last response.
 // Nothing else is masked. Never edit expected_express.json by hand.
 import { chdir } from 'node:process';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -31,16 +43,26 @@ import { fileURLToPath } from 'node:url';
 process.env.NODE_ENV = 'test';
 chdir(fileURLToPath(new URL('../../../server/', import.meta.url)));
 
-const { createApp } = await import('../../../server/src/app.js');
-const { pool } = await import('../../../server/src/config/db.js');
 const { config } = await import('../../../server/src/config/env.js');
+const { pool } = await import('../../../server/src/config/db.js');
 const { assertConnectedToTestDatabase } = await import('../../../server/src/config/testDatabaseGuard.js');
 const { acquireTestDatabaseLock } = await import('../../../server/tests/support/testDatabaseLock.js');
 const footballService = await import('../../../server/src/services/footballService.js');
+if (!config.isTest || !config.databaseUrl) throw new Error('env.js must load the test configuration first');
+process.env.NODE_ENV = 'contract-recording';
+let createApp;
+try {
+  ({ createApp } = await import('../../../server/src/app.js'));
+} finally {
+  process.env.NODE_ENV = 'test';
+}
 
 const EXPECTED = new URL('./expected_express.json', import.meta.url);
 const DROPPED_HEADERS = new Set(['date', 'connection', 'keep-alive']);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const JWT = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]{43}$/;
+const RATE_LIMIT = /^limit=(\d+), remaining=(\d+), reset=(\d+)$/;
+const WINDOW_SECONDS = 900;
 const CHUNK_SIZE = 4096;
 
 let providerRequests = 0;
@@ -73,19 +95,19 @@ function bodyBytes(body) {
   return Buffer.from(prefix + 'x'.repeat(body.jsonOfSize - prefix.length - suffix.length) + suffix, 'utf8');
 }
 
-function substitute(value, etags) {
-  return value.replace(/\{\{(etag|strong-etag):([^}]+)\}\}/g, (_match, kind, id) => {
-    const etag = etags.get(id);
-    if (etag === undefined) throw new Error(`No ETag recorded for step ${id}`);
-    return kind === 'etag' ? etag : etag.replace(/^W\//, '');
+function substitute(value, remembered) {
+  return value.replace(/\{\{(etag|strong-etag|token):([^}]+)\}\}/g, (_match, kind, id) => {
+    const saved = remembered.get(`${kind === 'token' ? 'token' : 'etag'}:${id}`);
+    if (saved === undefined) throw new Error(`No ${kind} recorded for step ${id}`);
+    return kind === 'strong-etag' ? saved.replace(/^W\//, '') : saved;
   });
 }
 
-function requestBytes(request, etags) {
+function requestBytes(request, remembered) {
   const body = bodyBytes(request.body);
   const chunked = request.body?.chunked === true;
   const lines = [`${request.method} ${request.target} HTTP/1.1`, 'host: 127.0.0.1', 'connection: close'];
-  for (const [name, value] of request.headers ?? []) lines.push(`${name}: ${substitute(value, etags)}`);
+  for (const [name, value] of request.headers ?? []) lines.push(`${name}: ${substitute(value, remembered)}`);
   if (body && chunked) lines.push('transfer-encoding: chunked');
   else if (body) lines.push(`content-length: ${body.length}`);
   const parts = [Buffer.from(`${lines.join('\r\n')}\r\n\r\n`, 'latin1')];
@@ -139,10 +161,40 @@ function send(port, bytes) {
   });
 }
 
+function isLoginToken(value) {
+  const match = typeof value === 'string' && JWT.exec(value);
+  if (!match) return false;
+  const decode = (part) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+  const header = decode(match[1]);
+  const payload = decode(match[2]);
+  return (
+    JSON.stringify(header) === '{"alg":"HS256","typ":"JWT"}' &&
+    JSON.stringify(Object.keys(payload)) === '["sub","iat","exp"]' &&
+    /^[1-9]\d*$/.test(payload.sub) &&
+    payload.exp - payload.iat === 7 * 24 * 60 * 60
+  );
+}
+
+const BODY_FORMATS = {
+  'iso-date': (value) => typeof value === 'string' && ISO_DATE.test(value),
+  integer: (value) => Number.isInteger(value),
+  jwt: isLoginToken,
+};
+
 function maskValue(value, format, where) {
-  const valid = format === 'iso-date' ? typeof value === 'string' && ISO_DATE.test(value) : Number.isInteger(value);
-  if (!valid) throw new Error(`${where} is not a ${format}: the mask would hide a real difference`);
+  if (!BODY_FORMATS[format](value)) throw new Error(`${where} is not a ${format}: the mask would hide a real difference`);
   return `<${format}>`;
+}
+
+// Header values that contain seconds counted from the clock: only the seconds are masked.
+function maskHeaderValue(value, format, where) {
+  if (format === 'ratelimit') {
+    const match = RATE_LIMIT.exec(value ?? '');
+    if (match && Number(match[3]) <= WINDOW_SECONDS) return `limit=${match[1]}, remaining=${match[2]}, reset=<seconds>`;
+  } else if (format === 'seconds' && /^\d+$/.test(value ?? '') && Number(value) <= WINDOW_SECONDS) {
+    return '<seconds>';
+  }
+  throw new Error(`${where} is not a ${format} header: the mask would hide a real difference`);
 }
 
 function normalise(step, response) {
@@ -151,6 +203,9 @@ function normalise(step, response) {
   for (const name of Object.keys(response.headers).sort()) {
     if (DROPPED_HEADERS.has(name)) continue;
     headers[name] = (mask.headers ?? []).includes(name) ? '<masked>' : response.headers[name];
+  }
+  for (const [name, format] of Object.entries(mask.headerFormats ?? {})) {
+    headers[name] = maskHeaderValue(response.headers[name], format, `${step.id} ${name}`);
   }
   for (const name of mask.headers ?? []) {
     if (!(name in headers)) throw new Error(`${step.id}: masked header ${name} is missing`);
@@ -168,15 +223,28 @@ function normalise(step, response) {
   return { ...record, json };
 }
 
+function tokenOf(response) {
+  try {
+    return JSON.parse(response.body.toString('utf8'))?.data?.token;
+  } catch {
+    return undefined;
+  }
+}
+
 async function record(steps, port) {
-  const etags = new Map();
+  const remembered = new Map();
   const results = [];
   const originalQuery = pool.query;
   for (const step of steps) {
     if (step.database === 'unavailable') pool.query = async () => Promise.reject(new Error('synthetic outage'));
     try {
-      const response = await send(port, requestBytes(step.request, etags));
-      if (response.headers.etag) etags.set(step.id, response.headers.etag);
+      let response;
+      for (let attempt = 0; attempt < (step.repeat ?? 1); attempt += 1) {
+        response = await send(port, requestBytes(step.request, remembered));
+      }
+      if (response.headers.etag) remembered.set(`etag:${step.id}`, response.headers.etag);
+      const token = tokenOf(response);
+      if (token) remembered.set(`token:${step.id}`, token);
       results.push(normalise(step, response));
     } finally {
       pool.query = originalQuery;
@@ -190,7 +258,7 @@ async function packageVersion(name) {
   return JSON.parse(await readFile(path, 'utf8')).version;
 }
 
-if (!config.isTest) throw new Error('Run with NODE_ENV=test');
+if (!config.isTest || process.env.NODE_ENV !== 'test') throw new Error('Run with NODE_ENV=test');
 const scenario = JSON.parse(await readFile(new URL('./scenario.json', import.meta.url), 'utf8'));
 const schema = await readFile(new URL('../../../database/schema.sql', import.meta.url), 'utf8');
 configure();
@@ -224,6 +292,9 @@ const recording = {
     helmet: await packageVersion('helmet'),
     cors: await packageVersion('cors'),
     'body-parser': await packageVersion('body-parser'),
+    'express-rate-limit': await packageVersion('express-rate-limit'),
+    jsonwebtoken: await packageVersion('jsonwebtoken'),
+    bcryptjs: await packageVersion('bcryptjs'),
   },
   steps: results,
 };

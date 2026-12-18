@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from api_support import (
+    JWT_SECRET,
     SENTINEL_PASSWORD,
     FakeDatabase,
     RecordingTransport,
@@ -154,7 +155,9 @@ def test_the_test_environment_never_opens_its_own_database() -> None:
 
 def test_a_failed_startup_reports_no_connection_details(monkeypatch: pytest.MonkeyPatch) -> None:
     url = f"postgresql://ato_dev:{SENTINEL_PASSWORD}@db.example.test:5433/against_the_odds"
-    settings = Settings(_env_file=None, app_env="development", database_url=SecretStr(url))
+    settings = Settings(
+        _env_file=None, app_env="development", database_url=SecretStr(url), jwt_secret=SecretStr(JWT_SECRET)
+    )
     app = create_app(settings, http_client=RecordingTransport().client())
 
     with pytest.raises(DatabaseConfigurationError) as raised, TestClient(app):

@@ -133,17 +133,39 @@ def test_only_the_login_lookup_selects_the_password_hash() -> None:
     assert "password_hash" not in users.PUBLIC_COLUMNS
 
 
-@pytest.mark.parametrize("package", ["auth", "matches", "predictions", "db"])
-def test_repositories_do_not_depend_on_fastapi_or_http(package: str) -> None:
-    for path in (APP_DIR / package).glob("*.py"):
-        tree = ast.parse(path.read_text())
-        imported = {
-            name.split(".")[0]
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Import | ast.ImportFrom)
-            for name in ([alias.name for alias in node.names] if isinstance(node, ast.Import) else [node.module or ""])
-        }
-        assert imported.isdisjoint({"fastapi", "starlette", "httpx2", "jwt", "bcrypt"}), path
+def _imported_packages(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text())
+    return {
+        name.split(".")[0]
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        for name in ([alias.name for alias in node.names] if isinstance(node, ast.Import) else [node.module or ""])
+    }
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        *(f"{package}/repository.py" for package in ("auth", "matches", "predictions")),
+        *(f"db/{path.name}" for path in sorted((APP_DIR / "db").glob("*.py"))),
+    ],
+)
+def test_repositories_do_not_depend_on_fastapi_or_http(path: str) -> None:
+    assert _imported_packages(APP_DIR / path).isdisjoint({"fastapi", "starlette", "httpx2", "jwt", "bcrypt"}), path
+
+
+def test_the_auth_domain_modules_know_nothing_of_http() -> None:
+    """Tokens, passwords, validation, the rate limiter and the service are plain Python: the
+    HTTP layer (app.api) calls them, never the other way round."""
+    for path in sorted((APP_DIR / "auth").glob("*.py")):
+        imported = _imported_packages(path)
+        assert imported.isdisjoint({"fastapi", "starlette", "httpx2"}), path
+        assert not any(name.startswith("app.api") for name in _module_imports(path)), path
+
+
+def _module_imports(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text())
+    return {node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
 
 
 class RefusingDatabase(Database):

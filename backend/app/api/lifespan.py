@@ -3,9 +3,11 @@
 Created when the application starts (FastAPI's lifespan), in this order, and closed in reverse
 order when it stops:
 
-1. the database (one engine, from app.db.engine; creating it opens no connection),
-2. the HTTP client for the football providers (one httpx2 client; it connects on first use),
-3. the football service (no provider request and no database query at creation).
+1. the token service (checks JWT_SECRET and JWT_EXPIRES_IN first, before anything is opened),
+2. the database (one engine, from app.db.engine; creating it opens no connection),
+3. the HTTP client for the football providers (one httpx2 client; it connects on first use),
+4. the football service (no provider request and no database query at creation),
+5. the authentication service and the login rate limiter (in memory).
 
 Startup therefore opens no database connection and sends no provider request. Resources passed
 in by the caller (the protected test database, a client with a mock transport) belong to the
@@ -31,7 +33,10 @@ from fastapi import Depends, FastAPI
 from starlette.requests import Request
 
 from app.api.errors import describe_error
-from app.config import Settings
+from app.auth.rate_limit import FixedWindowRateLimiter
+from app.auth.service import AuthService
+from app.auth.tokens import TokenService
+from app.config import ConfigurationError, Settings
 from app.db.engine import Database, open_application_database
 from app.football.http import create_http_client
 from app.football.rate_limiter import wall_clock_ms
@@ -50,6 +55,9 @@ class ApiResources:
     clock: Clock  # Date.now(): milliseconds since the epoch
     monotonic: Clock  # seconds, for the uptime
     started_at: float  # monotonic() when the application started
+    tokens: TokenService
+    auth: AuthService
+    auth_limiter: FixedWindowRateLimiter
 
 
 def _close_safely(name: str, close: Callable[[], None]) -> None:
@@ -69,6 +77,7 @@ def open_resources(
     monotonic: Clock,
 ) -> ApiResources:
     """Creates what is missing; each resource created here is registered on `stack` for closing."""
+    tokens = token_service(settings, clock)
     if database is None:
         database = open_application_database(settings)
         stack.callback(_close_safely, "database", database.dispose)
@@ -77,7 +86,18 @@ def open_resources(
         stack.callback(_close_safely, "HTTP client", http_client.close)
     football = FootballService(settings, DatabaseMatchRepository(database), client=http_client, clock=clock)
     stack.callback(_close_safely, "football service", football.close)
-    return ApiResources(settings, database, football, clock, monotonic, monotonic())
+    auth = AuthService(database, tokens)
+    limiter = FixedWindowRateLimiter(clock=clock)
+    return ApiResources(settings, database, football, clock, monotonic, monotonic(), tokens, auth, limiter)
+
+
+def token_service(settings: Settings, clock: Clock) -> TokenService:
+    if settings.jwt_secret is None:
+        raise ConfigurationError("JWT_SECRET must be set (at least 32 bytes) to sign login tokens")
+    try:
+        return TokenService(settings.jwt_secret.get_secret_value(), settings.jwt_expires_in, clock=clock)
+    except ValueError as error:  # its messages never contain the secret
+        raise ConfigurationError(str(error)) from None
 
 
 def application_lifespan(

@@ -181,3 +181,29 @@ def number_from_string(text: str) -> float:
         if pattern.fullmatch(trimmed):
             return float(int(trimmed[2:], base))
     return math.nan
+
+
+def utf16_length(text: str) -> int:
+    """String#length: UTF-16 code units, so a character outside the BMP (an emoji) counts as 2."""
+    return len(text) + sum(1 for character in text if ord(character) > 0xFFFF)
+
+
+def as_utf16_units(text: str) -> str:
+    """The text with each character outside the BMP split into its two surrogates.
+
+    A JavaScript regular expression without the `u` flag matches UTF-16 code units: `.{2}` or
+    `[^@]{2,}` sees an emoji as two characters. Matching a Python pattern against this form
+    gives the same result (surrogates are neither whitespace nor any ASCII character).
+    """
+    if all(ord(character) <= 0xFFFF for character in text):
+        return text
+    units: list[str] = []
+    for character in text:
+        code = ord(character)
+        if code > 0xFFFF:
+            code -= 0x10000
+            units.append(chr(0xD800 + (code >> 10)))
+            units.append(chr(0xDC00 + (code & 0x3FF)))
+        else:
+            units.append(character)
+    return "".join(units)
