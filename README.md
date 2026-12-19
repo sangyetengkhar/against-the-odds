@@ -10,6 +10,8 @@ Against the Odds is a full-stack football analytics web app. It shows real Premi
 
 **Versions.** The live app is version 1 ([v1.0.0](https://github.com/sangyetenphel/against-the-odds/releases/tag/v1.0.0), the `main` branch): a React frontend with a Node.js/Express backend. The `develop` branch is version 2 in progress: the same frontend with a new Python (FastAPI) backend that keeps the version 1 API, data and accounts. Version 2 is not deployed yet; this README describes `develop` unless it says otherwise.
 
+**Documentation.** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Football data providers](docs/football-data-providers.md) · [Release checklist](docs/release-checklist.md) · [Database migrations](backend/migrations/README.md)
+
 ## Features
 
 - Real 2026/27 Premier League fixtures and results from football-data.org, browsable by matchweek with status filters and team search
