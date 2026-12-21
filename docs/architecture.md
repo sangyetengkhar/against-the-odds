@@ -1,7 +1,7 @@
 # Architecture (version 2, `develop`)
 
 This describes the code on `develop`. Version 2 is not deployed: the live app is still version 1
-([v1.0.0](https://github.com/sangyetenphel/against-the-odds/tree/v1.0.0), React with an Express
+([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/tree/v1.0.0), React with an Express
 backend), and nothing here changes it.
 
 The design goal is a single, modular application that one person can run, test and deploy on

@@ -3,7 +3,7 @@
 Against the Odds is growing from a university project into a football analytics and prediction
 platform. This roadmap states goals, not commitments: each phase is planned in detail, and
 approved, before work on it starts. Progress is tracked with
-[GitHub milestones](https://github.com/sangyetenphel/against-the-odds/milestones).
+[GitHub milestones](https://github.com/sangyetengkhar/against-the-odds/milestones).
 
 Guiding rules for every phase:
 

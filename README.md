@@ -6,9 +6,9 @@ Against the Odds is a full-stack football analytics web app. It shows real Premi
 
 - Live app: <https://againsttheodds.vercel.app>
 - Backend API: <https://against-the-odds-api.onrender.com/api/health>
-- Source code: <https://github.com/sangyetenphel/against-the-odds>
+- Source code: <https://github.com/sangyetengkhar/against-the-odds>
 
-**Versions.** The live app is version 1 ([v1.0.0](https://github.com/sangyetenphel/against-the-odds/releases/tag/v1.0.0), the `main` branch): a React frontend with a Node.js/Express backend. The `develop` branch is version 2 in progress: the same frontend with a new Python (FastAPI) backend that keeps the version 1 API, data and accounts. Version 2 is not deployed yet; this README describes `develop` unless it says otherwise.
+**Versions.** The live app is version 1 ([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v1.0.0), the `main` branch): a React frontend with a Node.js/Express backend. The `develop` branch is version 2 in progress: the same frontend with a new Python (FastAPI) backend that keeps the version 1 API, data and accounts. Version 2 is not deployed yet; this README describes `develop` unless it says otherwise.
 
 **Documentation.** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Football data providers](docs/football-data-providers.md) · [Release checklist](docs/release-checklist.md) · [Database migrations](backend/migrations/README.md)
 
@@ -83,7 +83,7 @@ Passwords are hashed with bcrypt, and logged-in requests send a JWT in the `Auth
 Prerequisites: [uv](https://docs.astral.sh/uv/) (for example `brew install uv`; it installs and uses its own Python 3.14 and keeps the project's packages in `backend/.venv`), Node.js 26 for the frontend (the version in `.nvmrc`; with nvm, run `nvm use`), and PostgreSQL 14 or newer.
 
 ```bash
-git clone https://github.com/sangyetenphel/against-the-odds.git
+git clone https://github.com/sangyetengkhar/against-the-odds.git
 cd against-the-odds
 uv python install 3.14
 (cd backend && uv sync --locked)                       # the exact versions in uv.lock
@@ -112,7 +112,7 @@ cd client && npm run lint && npm run build
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every push to `develop` and on pull requests into `main` and `develop`: the locked Python install, Ruff, mypy, the unit tests, every database test (API contract, parity, migrations) on a throwaway PostgreSQL 18 server set up like the local test database (loopback port 5433, an ordinary role, the same time zone), so the database safeguards run unchanged, the migration snapshots, and the frontend's install, lint and build. It uses no secrets and deploys nothing.
 
-Version 1 (the Express backend in `server/`) is kept at the [v1.0.0 release](https://github.com/sangyetenphel/against-the-odds/tree/v1.0.0), with its own setup instructions.
+Version 1 (the Express backend in `server/`) is kept at the [v1.0.0 release](https://github.com/sangyetengkhar/against-the-odds/tree/v1.0.0), with its own setup instructions.
 
 ### Python backend (in development)
 
