@@ -1,7 +1,8 @@
 """Shared pytest configuration and fixtures.
 
 Unit tests need no database: any attempt to open a PostgreSQL connection or a network socket
-outside a test marked `database` fails the test.
+outside a test marked `database` fails the test. Tests marked `local_network` may connect to
+loopback addresses only, for the servers they start themselves.
 
 Tests marked `database` take the `database_settings` fixture: it skips them unless APP_ENV=test
 is set. With APP_ENV=test, TEST_DATABASE_URL is required and every check in
@@ -15,6 +16,7 @@ app.test_database_guard must pass before a connection is opened. They then use e
   holds the lock.
 """
 
+import ipaddress
 import socket
 from collections.abc import Iterator
 
@@ -40,9 +42,25 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     items.sort(key=lambda item: item.get_closest_marker("standalone_database") is None)
 
 
+_ORIGINAL_SOCKET_CONNECT = socket.socket.connect
+_ORIGINAL_CREATE_CONNECTION = socket.create_connection
+
+
+def _is_loopback(address: object) -> bool:
+    host = address[0] if isinstance(address, tuple) and address else None
+    try:
+        return isinstance(host, str) and ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 @pytest.fixture(autouse=True)
 def no_unexpected_connections(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Unit tests may not open database connections or network sockets."""
+    """Unit tests may not open database connections or network sockets.
+
+    Tests marked `local_network` may connect to loopback IP addresses only (servers they start
+    themselves); every other address, and the database, stay refused.
+    """
     if request.node.get_closest_marker("database") is not None:
         return
 
@@ -52,8 +70,23 @@ def no_unexpected_connections(request: pytest.FixtureRequest, monkeypatch: pytes
     # libpq opens its own sockets, so psycopg is blocked separately from Python's socket module.
     monkeypatch.setattr(psycopg, "connect", refuse)
     monkeypatch.setattr(psycopg.Connection, "connect", refuse)
-    monkeypatch.setattr(socket.socket, "connect", refuse)
-    monkeypatch.setattr(socket, "create_connection", refuse)
+    if request.node.get_closest_marker("local_network") is None:
+        monkeypatch.setattr(socket.socket, "connect", refuse)
+        monkeypatch.setattr(socket, "create_connection", refuse)
+        return
+
+    def connect_loopback(sock: socket.socket, address: object) -> None:
+        if not _is_loopback(address):
+            raise AssertionError("a local_network test tried to connect outside this machine")
+        _ORIGINAL_SOCKET_CONNECT(sock, address)  # type: ignore[arg-type]
+
+    def create_loopback(address: tuple[str, int], *args: object, **kwargs: object) -> socket.socket:
+        if not _is_loopback(address):
+            raise AssertionError("a local_network test tried to connect outside this machine")
+        return _ORIGINAL_CREATE_CONNECTION(address, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(socket.socket, "connect", connect_loopback)
+    monkeypatch.setattr(socket, "create_connection", create_loopback)
 
 
 @pytest.fixture(scope="session")

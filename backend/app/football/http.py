@@ -9,20 +9,17 @@ cookies, and it ignores proxy, certificate and .netrc settings from the environm
 Redirects are not followed, so the token header is never sent to another host.
 
 Timeouts: Express aborts the whole request after 10 seconds (AbortSignal.timeout). HTTPX2 has
-no overall deadline, only per-phase limits (connect, write, pool wait, each read), and no
-documented way to cancel a synchronous request from another thread. So:
+no overall deadline, only per-phase limits, so the client's network backend enforces one
+(app.football.deadline): every socket operation of a request, from the DNS lookup to the last
+body read, ends 10 seconds after the request started. Outcomes, as in Express:
 
-- each phase is limited to 10 seconds, so a request that stalls fails within 10 seconds of the
-  stall, as in Express ("timed out");
-- the response is streamed, and a 10-second deadline from the start of the request is checked
-  when the headers arrive and after every body chunk. Headers after the deadline count as
-  "timed out"; a body that is still arriving at the deadline is abandoned and reported as an
-  unreadable response, which is also what Express reports when its abort interrupts the body.
+- headers that have not arrived by the deadline: "timed out";
+- a body still arriving at the deadline is abandoned and reported as an unreadable response,
+  which is also what Express reports when its abort interrupts the body.
 
-This is not exact parity, and there is no guaranteed total request time. The deadline is
-checked only between network reads, and each read may wait up to 10 seconds, so a server that
-keeps sending a little data (for example its headers a few bytes at a time) can stretch one
-request far beyond 10 seconds. No extra threads are started.
+The response is streamed and the deadline is also checked between chunks with the injectable
+clock, so the unit tests (MockTransport, which has no sockets) see the same outcomes. The only
+thread started is a short-lived one per new connection, for the DNS lookup.
 """
 
 import json
@@ -35,6 +32,7 @@ from typing import Any, Final
 import httpx2
 
 from app.errors import AppError
+from app.football.deadline import BoundedTransport, request_deadline
 from app.football.rate_limiter import RateLimiter
 from app.js_compat import as_javascript_number, is_finite_number, number_from_string
 
@@ -42,13 +40,13 @@ REQUEST_TIMEOUT_SECONDS: Final = 10.0
 
 
 def create_http_client(transport: httpx2.BaseTransport | None = None) -> httpx2.Client:
-    """The provider client. Tests pass an httpx2.MockTransport; nothing else may."""
+    """The provider client. Tests pass an httpx2.MockTransport or a BoundedTransport for local servers."""
     return httpx2.Client(
         timeout=httpx2.Timeout(REQUEST_TIMEOUT_SECONDS),
         follow_redirects=False,
         trust_env=False,
         cookies=CookieJar(policy=DefaultCookiePolicy(allowed_domains=[])),  # stores no cookies
-        transport=transport,
+        transport=transport if transport is not None else BoundedTransport(),
     )
 
 
@@ -93,7 +91,7 @@ def throttled_get(
 
     deadline = monotonic() + REQUEST_TIMEOUT_SECONDS
     try:
-        with client.stream("GET", url, headers=dict(headers)) as response:
+        with request_deadline(REQUEST_TIMEOUT_SECONDS), client.stream("GET", url, headers=dict(headers)) as response:
             if monotonic() >= deadline:
                 raise httpx2.ReadTimeout("the overall deadline passed before the headers arrived")
             body = _read_body(response, deadline, monotonic)

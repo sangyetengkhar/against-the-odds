@@ -57,9 +57,9 @@ logger = logging.getLogger(__name__)
 
 FAILURE_BACKOFF_MS: Final = 5 * 60_000  # after a failure, wait up to 5 minutes before retrying
 H2H_TTL_MS: Final = 12 * 60 * 60_000
-# How long callers wait for another request's season sync or head-to-head fetch. The owner's
-# HTTP request has no guaranteed total time (see app.football.http), so this limit is what keeps
-# waiting callers from waiting indefinitely; it is reached only when the provider is very slow.
+# How long callers wait for another request's season sync or head-to-head fetch. The owner's HTTP
+# request ends within 10 seconds (app.football.deadline), but its database work (reading the last
+# sync time, the upsert) has no such bound, so this remains the backstop for waiting callers.
 WAIT_TIMEOUT_SECONDS: Final = 60.0
 SYNC_DISABLED_MESSAGE: Final = "Football data synchronization is disabled on this server"
 
