@@ -662,7 +662,8 @@ Claude can run the read-only checks 6.1-6.3 on request.
 - [x] **7.3 Bring `develop` level with `main`:** fast-forward `develop` to the merge commit.
 - [x] **7.4** Close the draft rollback pull request without merging it, and keep the branch.
 
-Monitoring for the first week (Owner):
+Monitoring for the first week (Owner). The daily routine, and how to tell Render's sleep/wake
+cycles from crashes, are in [post-release.md](post-release.md), section 1:
 
 - No restarts: the free plan shows no memory metrics (5.12), so watch Events for
   out-of-memory restarts, and check that `uptimeSeconds` in `/api/health` keeps rising between
@@ -675,6 +676,9 @@ Monitoring for the first week (Owner):
   football-data.org.
 
 ## 8. Follow-up switches (each a reviewed change to `main`)
+
+The checks that come before each switch are in [post-release.md](post-release.md). 4.5 can no
+longer be measured on version 1, so section 3 there replaces it.
 
 Each switch is a one-line change to `render.yaml`. Make it on a `hotfix/*` branch from `main`,
 merge it by pull request (CI green), then bring the same change to `develop`. With Auto Sync on,
