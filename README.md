@@ -8,9 +8,9 @@ Against the Odds is a full-stack football analytics web app. It shows real Premi
 - Backend API: <https://against-the-odds-api.onrender.com/api/health>
 - Source code: <https://github.com/sangyetengkhar/against-the-odds>
 
-**Versions.** The live app is version 1 ([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v1.0.0), the `main` branch): a React frontend with a Node.js/Express backend. The `develop` branch is version 2 in progress: the same frontend with a new Python (FastAPI) backend that keeps the version 1 API, data and accounts. Version 2 is not deployed yet; this README describes `develop` unless it says otherwise.
+**Versions.** The live app is version 2 ([v2.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v2.0.0), the `main` branch): the React frontend with a Python (FastAPI) backend that keeps the version 1 API, data and accounts. Version 1 ([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v1.0.0)) used a Node.js/Express backend. This README describes the current code; ongoing work happens on `develop`.
 
-**Documentation.** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Football data providers](docs/football-data-providers.md) · [Production environment](docs/production-environment.md) · [Release checklist](docs/release-checklist.md) · [Database migrations](backend/migrations/README.md)
+**Documentation.** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Football data providers](docs/football-data-providers.md) · [Production environment](docs/production-environment.md) · [Release checklist](docs/release-checklist.md) · [After the release](docs/post-release.md) · [Database migrations](backend/migrations/README.md)
 
 ## Features
 
@@ -24,13 +24,13 @@ Against the Odds is a full-stack football analytics web app. It shows real Premi
 ## Technology Stack
 
 - Frontend: React 19, Vite, React Router, Tailwind CSS v4 (JavaScript)
-- Backend (`develop`): Python 3.14, FastAPI, SQLAlchemy Core with psycopg 3 (plain SQL, no ORM), Alembic migrations, PyJWT, bcrypt, HTTPX2
-- Backend (live version 1): Node.js, Express 5, `pg` (plain SQL, no ORM), JWT, bcrypt
+- Backend: Python 3.14, FastAPI, SQLAlchemy Core with psycopg 3 (plain SQL, no ORM), Alembic migrations, PyJWT, bcrypt, HTTPX2
+- Backend of version 1 (v1.0.0): Node.js, Express 5, `pg` (plain SQL, no ORM), JWT, bcrypt
 - Database: PostgreSQL
 - External API: football-data.org (free plan)
-- Hosting (version 1): Vercel (frontend), Render (backend), Neon (database)
+- Hosting: Vercel (frontend), Render (backend, free plan), Neon (database)
 
-The browser never calls football-data.org directly. The backend fetches the whole season in one request, saves it in PostgreSQL for 60 minutes and limits itself to the free plan's 10 requests per minute. If the API is unavailable, it serves the last saved data with a warning.
+The browser never calls football-data.org directly. The backend fetches the whole season in one request, saves it in PostgreSQL for 60 minutes and limits itself to the free plan's 10 requests per minute. If the API is unavailable, it serves the last saved data with a warning. In production, synchronisation is switched off for now (see [Current limitations](#current-limitations)).
 
 ## Prediction Model
 
@@ -58,7 +58,7 @@ The PostgreSQL database has three tables:
 - `matches`: fixtures and results saved from football-data.org, which also act as a cache
 - `predictions`: each user's predicted result and optional score, limited to one prediction per user per match
 
-The schema is created by the Alembic migrations in `backend/migrations/`. Their first revision is exactly the schema of `database/schema.sql`, which the live version 1 uses.
+The schema is created by the Alembic migrations in `backend/migrations/`. Their first revision is exactly the schema of `database/schema.sql`, which version 1 used; the production database was adopted into the migrations, unchanged, at the v2.0.0 release.
 
 | Method | Endpoint | Description | Login required |
 | --- | --- | --- | --- |
@@ -114,9 +114,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every push t
 
 Version 1 (the Express backend in `server/`) is kept at the [v1.0.0 release](https://github.com/sangyetengkhar/against-the-odds/tree/v1.0.0), with its own setup instructions.
 
-### Python backend (in development)
+### Python backend
 
-The Python backend in `backend/` replaces the Express backend of version 1, which was removed from `develop` once every behaviour had been compared with it. It is not deployed: the live app still uses Express. It serves every endpoint of the version 1 API: its HTTP foundation (`GET /`, `GET /api/health` and `GET /api/provider`), accounts (`POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` and `GET /api/auth/me`), matches (`GET /api/matches` with its status, team and round filters, `GET /api/matches/:id` and `GET /api/matches/:id/analysis`) and predictions (`GET`, `POST`, `PUT` and `DELETE` under `/api/predictions`), plus its database connection layer and repositories, the football data service, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not call the football data API unless synchronisation is enabled: while version 1 is live, its Express backend keeps the real matches up to date.
+The Python backend in `backend/` replaces the Express backend of version 1, which was removed once every behaviour had been compared with it. It has been the live backend since v2.0.0 (24 December 2026). It serves every endpoint of the version 1 API: its HTTP foundation (`GET /`, `GET /api/health` and `GET /api/provider`), accounts (`POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` and `GET /api/auth/me`), matches (`GET /api/matches` with its status, team and round filters, `GET /api/matches/:id` and `GET /api/matches/:id/analysis`) and predictions (`GET`, `POST`, `PUT` and `DELETE` under `/api/predictions`), plus its database connection layer and repositories, the football data service, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not call the football data API unless synchronisation is enabled. In production it is disabled for now, so the app serves the last saved matches and marks them as possibly out of date once they are more than an hour old; it will be enabled after the data usage review.
 
 The Python prediction engine (`backend/app/prediction/`) is a port of the same weighted statistical model with a Poisson goal model; it is not machine learning. It uses only Python's standard library and must give exactly the same results as the JavaScript engine. To check that, the unchanged JavaScript code was run on deterministic fictional and synthetic matches (including a complete fictional season) and its results saved in `backend/tests/golden/`; the Python tests compare their own results with these files. Integers, text and every rounded value must match exactly; only unrounded intermediate values may differ, by at most one part in 10¹³.
 
@@ -125,7 +125,7 @@ The Python prediction engine (`backend/app/prediction/`) is a port of the same w
 - Every value must be in the URL: host `localhost`, `127.0.0.1` or `::1` over TCP, port `5433`, database `against_the_odds`, role `ato_dev` and its password. libpq never fills anything in from `PGHOST`, `PGPORT` or other `PG*` variables, and variables that could redirect the connection (`PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE`, `PGSYSCONFDIR`, `PGOPTIONS`) or change how dates and text are formatted (`PGTZ`, `PGDATESTYLE`, `PGCLIENTENCODING`) are refused.
 - Each new connection confirms its database, role, loopback address and port, and that the role is an ordinary one (no superuser or administrative privileges, no membership in another role).
 - The engine is created when the application starts and disposed when it stops. It keeps up to 10 connections (5 plus 5 overflow), waits at most 10 seconds for a free one, and tests each connection before use. Reads roll back anything uncommitted; writes run in transactions that commit together or roll back together.
-- Production connections are not enabled yet.
+- In production (`APP_ENV=production`) different rules apply (`app/db/production.py`): the database must be a remote server reached over fully verified TLS, and each connection confirms its database, its role and that TLS is in use.
 
 The repositories (`app/auth/repository.py`, `app/matches/repository.py`, `app/predictions/repository.py`, and the `SELECT 1` health query in `app/db/health.py`) are Python versions of the Express models. They run the same parameterised SQL through SQLAlchemy Core (no ORM) and return rows with the same camelCase field names. Every query that reads or changes a prediction filters by its owner in the SQL itself, the password hash is returned only by the login lookup, and a batch of matches is saved in one transaction (all or nothing). Database errors are not caught, so their PostgreSQL error codes (for example `23505` for a duplicate) stay available to the API layer.
 
@@ -187,17 +187,25 @@ Predictions work as in Express: every request under `/api/predictions` needs a v
 
 ## Deployment and Testing
 
-The live app is version 1 (v1.0.0, the `main` branch):
+The live app is version 2 (v2.0.0, the `main` branch):
 
 - Vercel hosts the React frontend (root directory `client`).
-- Render hosts the Express backend, configured by `render.yaml`. Its build step also creates the database tables with `database/schema.sql`.
-- Neon hosts the PostgreSQL database.
+- Render hosts the FastAPI backend, configured by `render.yaml`.
+- Neon hosts the PostgreSQL database. Its schema is managed by the Alembic migrations in `backend/migrations/`.
 
 The backend runs on Render's free plan, which sleeps after about 15 minutes without traffic, so the first request after that can take around 50 seconds.
 
-Only `main` is deployed: Vercel skips other branches and Render deploys only `main`. On `develop`, `render.yaml` describes the version 2 Python service; it takes effect only when `develop` is released to `main`, after the production database is backed up and adopted into the migrations. The steps, checks and rollback are in the [release checklist](docs/release-checklist.md), and the settings in [production environment](docs/production-environment.md). The release has been rehearsed locally with synthetic data (`backend/tests/release_rehearsal/`): a backup and restore, the adoption, the API in production mode with the frontend, and a rollback to version 1 on the adopted database.
+### Current limitations
 
-Version 1 passed all 97 of its automated tests, both lint checks and the production build. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile. On `develop`, the Python backend's tests cover the same areas and compare every endpoint with version 1, and the frontend has been checked end to end against it on desktop and mobile.
+- Football data synchronisation is switched off in production until the data provider's usage terms are confirmed for this app. The app shows the last saved fixtures and results, and once they are more than an hour old it marks them as possibly out of date. New results do not appear until synchronisation is switched on.
+- Registration and login attempts share one rate-limit counter (20 per 15 minutes) for all users until the hosting proxy's forwarded client addresses have been verified. Until then, many failed attempts by one person can briefly block others.
+- The free hosting plan has a single small instance: responses slow down when many requests arrive at once, and the first request after an idle period is slow (see above).
+- Team crest images come from the data provider, and their usage terms are under review.
+- The forecast is a hand-weighted statistical model, not machine learning, with the measured accuracy described above.
+
+Only `main` is deployed: Vercel skips other branches and Render deploys only `main`. The version 2 release followed the [release checklist](docs/release-checklist.md) (backups, adoption of the production database into the migrations, cutover, smoke tests and a prepared rollback), and the settings are in [production environment](docs/production-environment.md). Before it reached production, the release was rehearsed locally with synthetic data (`backend/tests/release_rehearsal/`): a backup and restore, the adoption, the API in production mode with the frontend, and a rollback to version 1 on the adopted database.
+
+Version 1 passed all 97 of its automated tests, both lint checks and the production build. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile. The Python backend's 1,428 automated tests cover the same areas and compare every endpoint with version 1. The frontend was checked end to end against it on desktop and mobile, and the deployed version 2 passed the release smoke tests and a manual acceptance test.
 
 ## Project Reflection
 

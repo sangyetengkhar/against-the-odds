@@ -2,19 +2,19 @@
 
 The first release of the Python backend (v2.0.0).
 
-**State (24 December 2026, after the first attempt):**
+**State (24 December 2026, after the second attempt):**
 
-- The first window (section 5) adopted production, switched `DATABASE_URL` to verify-full,
-  rebuilt V1 and merged the release. Render's Python build then failed, and the rollback (9.3)
-  restored V1. Section 5.11 has the record.
-- The build is fixed on `develop`, and the fixed build passed on a temporary free Render service
-  (5.12).
-- **The second attempt follows section 10, then sections 6-9. It needs the owner's explicit
-  approval.**
+- The second window (section 10) released V2: production runs the FastAPI backend from `main` =
+  `1694ce7` (#18) since 11:06 UTC. Section 10.12 has the record.
+- The owner's acceptance test passed (6.4). Tagged and released as `v2.0.0` on `1694ce7`; the
+  rollback draft #19 was closed without merging (branch kept for the monitoring period).
+- Still open: the first week's monitoring (section 7) and the follow-up switches (section 8),
+  each needing its own approval.
+- The first window (section 5) was rolled back; section 5.11 has its record.
 
-Production runs version 1 (Express on Render, React on Vercel, PostgreSQL on Neon) from `main`
-= `8366069` (the rollback merge; V1's code is `v1.0.0`'s). The database is already adopted
-(`managed at 0001_baseline`), and V1 uses it normally. Every step that touches Render, Neon,
+Before the second window, production ran version 1 (Express on Render, React on Vercel,
+PostgreSQL on Neon) from `main` = `8366069` (the rollback merge; V1's code is `v1.0.0`'s), on the
+already adopted database (`managed at 0001_baseline`). Every step that touches Render, Neon,
 Vercel, `main` or a tag is done by the owner, or in a session only with the owner's approval.
 
 Work in order. Each step names who does it, the command or the dashboard page, the expected
@@ -627,42 +627,43 @@ Production was never touched; V1 stayed `ok`/`ok` throughout.
 
 Claude can run the read-only checks 6.1-6.3 on request.
 
-- [ ] **6.1** `curl -s https://against-the-odds-api.onrender.com/api/health`: `status ok`,
+- [x] **6.1** `curl -s https://against-the-odds-api.onrender.com/api/health`: `status ok`,
       `database ok`. This proves verified TLS to Neon with Render's CA bundle. `GET /api/provider`
       names football-data.org.
-- [ ] **6.2** Headers and CORS:
+- [x] **6.2** Headers and CORS:
       - the 12 security headers are present;
       - `server: cloudflare` comes from Render's edge and is expected (V1 shows it too), but there
         is no `server: uvicorn` and no `x-powered-by`;
       - `Origin: https://againsttheodds.vercel.app` gets `Access-Control-Allow-Origin`, and another
         origin gets none;
       - `/docs`, `/redoc` and `/openapi.json` return 404.
-- [ ] **6.3** `GET /api/matches`: 200, the saved season (380 matches), `meta.source` `cache`.
+- [x] **6.3** `GET /api/matches`: 200, the saved season (380 matches), `meta.source` `cache`.
       While V1's last sync is under 60 minutes old the cache is fresh, with no warning. After
       that, `meta.stale` is true with the warning "...Football data synchronization is disabled
       on this server" (D4). Both are correct (5.12).
-- [ ] **6.4 (Owner)** In the browser, at desktop width and at a phone width:
+- [x] **6.4 (Owner)** In the browser, at desktop width and at a phone width:
       - log in with an existing account (password unchanged, session kept);
       - open a match and its analysis;
       - create, edit and delete a prediction;
       - log out.
-- [ ] **6.5 (Owner)** Register a release-test account and use it. Then delete it in the Neon SQL
+- [x] **6.5 (Owner)** Register a release-test account and use it. Then delete it in the Neon SQL
       editor with `DELETE FROM users WHERE email = '<test email>';` (its predictions go with it).
-- [ ] **6.6 (Owner)** Render → Logs: only `[api]` and `[football]` one-line messages and
+- [x] **6.6 (Owner)** Render → Logs: only `[api]` and `[football]` one-line messages and
       Uvicorn's startup lines. No tokens, emails, bodies, SQL or tracebacks.
 
 ## 7. After the smoke tests
 
-- [ ] **7.1 Restore Render's automation (Owner).** Service Auto-Deploy and Blueprint Auto Sync
+- [x] **7.1 Restore Render's automation (Owner).** Service Auto-Deploy and Blueprint Auto Sync
       back to the values written down in 10.4 (Auto-Deploy On Commit, Auto Sync Yes), so the
       follow-up changes in section 8 apply on merge. `main` then matches what is deployed, so
       turning Auto Sync on deploys nothing; confirm in Events.
-- [ ] **7.2 Tag (Owner, or Claude with approval).** An annotated tag `v2.0.0` on the merge
+- [x] **7.2 Tag (Owner, or Claude with approval).** An annotated tag `v2.0.0` on the merge
       commit, and a GitHub release. Push only that tag (`git push origin v2.0.0`).
-- [ ] **7.3 Bring `develop` level with `main`:** fast-forward `develop` to the merge commit.
-- [ ] **7.4** Close the draft rollback pull request without merging it, and keep the branch.
+- [x] **7.3 Bring `develop` level with `main`:** fast-forward `develop` to the merge commit.
+- [x] **7.4** Close the draft rollback pull request without merging it, and keep the branch.
 
-Monitoring for the first week (Owner):
+Monitoring for the first week (Owner). The daily routine, and how to tell Render's sleep/wake
+cycles from crashes, are in [post-release.md](post-release.md), section 1:
 
 - No restarts: the free plan shows no memory metrics (5.12), so watch Events for
   out-of-memory restarts, and check that `uptimeSeconds` in `/api/health` keeps rising between
@@ -675,6 +676,9 @@ Monitoring for the first week (Owner):
   football-data.org.
 
 ## 8. Follow-up switches (each a reviewed change to `main`)
+
+The checks that come before each switch are in [post-release.md](post-release.md). 4.5 can no
+longer be measured on version 1, so section 3 there replaces it.
 
 Each switch is a one-line change to `render.yaml`. Make it on a `hotfix/*` branch from `main`,
 merge it by pull request (CI green), then bring the same change to `develop`. With Auto Sync on,
@@ -768,8 +772,8 @@ did:
 After 10.11, continue with sections 6-9. Stop rules are the same as above: at a stop, do not
 improvise; if production already changed, go to 9.3.
 
-- [ ] **10.1 Approval and time (Owner).** Explicit approval of this attempt. Choose a quiet time.
-- [ ] **10.2 Pre-checks (Claude, read only).**
+- [x] **10.1 Approval and time (Owner).** Explicit approval of this attempt. Choose a quiet time.
+- [x] **10.2 Pre-checks (Claude, read only).**
       - `develop` is the release commit and contains `main` (`8366069`), and its CI is green.
       - No open pull requests except the rollback draft, if it is already open.
       - V1 `/api/health` is `ok`/`ok`, and the frontend loads.
@@ -786,7 +790,7 @@ improvise; if production already changed, go to 9.3.
         - Matches and `matches_id_seq` differ from 5.10, because V1 syncs football data itself
           (5.11).
         - The new values are the baseline for this window.
-- [ ] **10.3 Fresh backups (Owner, or Claude with approval).** The first attempt's backups
+- [x] **10.3 Fresh backups (Owner, or Claude with approval).** The first attempt's backups
       predate V1's football sync and the adoption, so make new ones and keep the old ones.
       - Neon: a branch `pre-v2-2-<YYYYMMDD>` from `production`, with **"Automatically delete
         branch" off**. This is the primary restore point.
@@ -801,10 +805,10 @@ improvise; if production already changed, go to 9.3.
           and sequences must equal production's. The catalog is expected to differ only by the
           two reworded `CHECK` constraints (issue #15).
       - **Stop** if either backup cannot be verified.
-- [ ] **10.4 Freeze Render's automation (Owner).** Write the values down first (expected:
+- [x] **10.4 Freeze Render's automation (Owner).** Write the values down first (expected:
       Auto Sync Yes, Auto-Deploy On Commit). Then set Blueprint Auto Sync **No** and service
       Auto-Deploy **Off**.
-- [ ] **10.5 Remove the variable that broke the build (Owner).**
+- [x] **10.5 Remove the variable that broke the build (Owner).**
       - Service → Environment: delete **only** `UV_PYTHON_PREFERENCE`. A sync never deletes it,
         and with it set the Python build fails exactly as in 5.11.
       - Choose "Save, rebuild, and deploy". V1 rebuilds from `main` (V1 never reads this
@@ -812,21 +816,21 @@ improvise; if production already changed, go to 9.3.
       - Wait until it is live, then check `/api/health` is `ok`/`ok`.
       - Leave every other variable as it is (the table in 5.11). **Stop** if V1 does not come
         back.
-- [ ] **10.6 Adoption and database URL: nothing to do.** Both were done in 5.4 and 5.5, and
+- [x] **10.6 Adoption and database URL: nothing to do.** Both were done in 5.4 and 5.5, and
       10.2 confirmed them.
-- [ ] **10.7 Rollback branch (Claude).**
+- [x] **10.7 Rollback branch (Claude).**
       - Rebuild `hotfix/restore-v1-2` on the final `develop` (9.2).
       - Run the local checks: unit and database tests, Ruff, format, mypy, client lint and build.
       - Check that `server/` equals `v1.0.0`'s.
       - Keep it local until 10.8.
-- [ ] **10.8 Merge (Owner, or Claude with approval).**
+- [x] **10.8 Merge (Owner, or Claude with approval).**
       - Open a pull request from `develop` to `main`. Merge it with a merge commit once "Backend
         (Python)" and "Frontend" are green. A Docker Hub pull failure in CI is an outside fault:
         re-run the job (5.11).
       - Nothing deploys on Render (Auto Sync No, Auto-Deploy Off).
       - Vercel rebuilds the unchanged frontend; check https://againsttheodds.vercel.app.
       - Then push `hotfix/restore-v1-2` and open its pull request into `main` as a **draft**.
-- [ ] **10.9 Switch the service to Python (Owner).** Blueprint → Manual sync. Read the plan
+- [x] **10.9 Switch the service to Python (Owner).** Blueprint → Manual sync. Read the plan
       before approving it. Expected changes:
       - runtime `python`, `rootDir: backend`;
       - the build and start commands and the health check path;
@@ -837,7 +841,7 @@ improvise; if production already changed, go to 9.3.
       **Do not approve** if the plan changes `DATABASE_URL`, `JWT_SECRET`, `CLIENT_ORIGIN` or
       `FOOTBALL_DATA_ORG_TOKEN`, or contains `UV_PYTHON_PREFERENCE`. Approve it otherwise. If
       the sync starts no deploy, use Service → Manual Deploy → "Deploy latest commit".
-- [ ] **10.10 Build log (Owner).** Expected, as on the temporary service (5.12):
+- [x] **10.10 Build log (Owner).** Expected, as on the temporary service (5.12):
       - `Using Python version 3.14.10 via environment variable PYTHON_VERSION`;
       - `Using uv version 0.13.13`;
       - `Using CPython 3.14.10 interpreter at: /opt/render/project/python/...`;
@@ -847,6 +851,67 @@ improvise; if production already changed, go to 9.3.
 
       V1 keeps serving until V2 is live. If the build or the health check fails, go to 9.3
       straight away.
-- [ ] **10.11 Pause auto-deploy again (Owner).** As soon as V2 is live, set Service →
+- [x] **10.11 Pause auto-deploy again (Owner).** As soon as V2 is live, set Service →
       Auto-Deploy back to **Off**: the sync set it to On Commit (5.11). It stays Off until 7.1.
       Then run the smoke tests (section 6).
+
+### 10.12 Record of the second window (24 December 2026)
+
+Times are UTC. All by Claude in the owner's signed-in dashboards, with the owner's approval of
+the whole window. No credential appeared in any output.
+
+- 10.2 at 10:53: `main` = `8366069`, `develop` = `9ad9bb8` (contains `main`, CI green), no open
+  pull requests, V1 `ok`/`ok`, frontend 200, live deploy `8366069`. Production `inspect`:
+  PostgreSQL 18.7, `managed at 0001_baseline`, no differences, `next: nothing to do`.
+  Baseline: users 2 (md5 `4af75d180df2`), matches 380 (`0b3751a407da`), predictions 2
+  (`435b86d9a9bc`); sequences matches 8740, predictions 5, users 3.
+- 10.3: Neon branch `pre-v2-2-20261224` (`br-dark-dream-am3r3uhe`, from LSN 0/29CD2A0, no
+  expiry): `managed at 0001_baseline`, rows (md5) and sequences equal to production. Dump
+  `pre-v2-2-20261224.dump` (23,288 bytes, mode 600, `.sha256` checked) taken with production
+  unchanged during the dump; `TABLE DATA` for all four tables; the filtered restore into a
+  throwaway PostgreSQL 18 gave rows and sequences equal to production (34 `pg_attver` lines
+  removed; the two reworded `CHECK` constraints as expected, issue #15). `pre-v2-20261224` and
+  the first dump are kept.
+- Free plans: Render Hobby, no card, $0 (18.9 of 750 instance hours, 2 of 25 services); Neon
+  free, 4 of 10 branches, about 5.7 of 100 CU-hours, 33 MB egress.
+- 10.4: Auto Sync was Yes and Auto-Deploy On Commit; set to No and Off.
+- 10.5: only `UV_PYTHON_PREFERENCE` deleted (17 variables left), "Save, rebuild, and deploy":
+  V1 `8366069` live again at 10:59 (`dep-dcmflqjl550s738i46g0`), `ok`/`ok`. A synthetic
+  `release-test-...@example.com` account and one prediction were then created on V1 (6.5).
+- 10.7: `hotfix/restore-v1-2` = `b4082e6` on `9ad9bb8`; `server/` equals `v1.0.0`'s; local
+  checks passed (unit 1254 / 174 skipped, all 1428, Ruff, format, mypy, client lint and build).
+- 10.8: #18 merged at `1694ce7` (merge commit) with both required checks green; no Render
+  deploy; Vercel deployed `1694ce7` (frontend 200). Rollback draft #19 opened, checks green.
+- 10.9: the sync plan showed exactly: runtime `python-3`, build and start commands, Auto-Deploy
+  trigger commit, root directory `backend`, new `UV_NO_MANAGED_PYTHON`. No secret variables, no
+  `UV_PYTHON_PREFERENCE`. Approved.
+- 10.10: `dep-dcmfouei0phs738ckl70` built as on the temporary service (Python 3.14.10, uv
+  0.13.13, 27 packages, about 11 s); startup complete at 11:06:15; live at 11:06:18.
+- 10.11: Auto-Deploy set back to Off right away.
+- Section 6 (11:06-11:12):
+  - 6.1-6.3 passed: health `ok`/`ok` (verified TLS to Neon), provider, 12 security headers,
+    `server: cloudflare` only, CORS for the Vercel origin only, preflight 204, docs 404,
+    matches 380 from the cache, ETag 304, details, analysis, bad id 400.
+  - The V1-issued token works on V2 (`/api/auth/me` returns the same account), the V1
+    prediction is listed, login with V1's bcrypt hash works, wrong password 401, edit 200,
+    duplicate 409, delete 204, create 201, logout 204.
+  - Three first-run failures were the smoke script's own mistakes (no stale warning while the
+    cache is under 60 minutes old; the forecast is under `data.analysis`; `/me` returns the
+    account under `data.user`). Re-checked with the right shapes: all pass.
+  - Frontend at desktop and 375 px: home, dashboard and match analysis, no horizontal overflow,
+    no console errors from the app. The logged-in browser journey (6.4) is left to the owner:
+    the browser cannot be given a token or password without exposing it.
+  - Load: 60 public requests, 10 at a time: all 200, median about 1 s, p95 about 2 s (0.1 CPU
+    free instance), no restart.
+  - Logs (6.6): startup lines only, no access log, no errors or tracebacks.
+  - The test account and its prediction were deleted. Real users and predictions are byte
+    for byte the baseline. Matches changed only by V1's own sync at 11:03:07 before the switch
+    (md5 `b25b3a9d279e`, `matches_id_seq` 9120); V2 does not sync (D4).
+- 7.1: Auto-Deploy On Commit and Auto Sync Yes restored; no deploy followed (Events).
+- 7.3: `develop` fast-forwarded to `1694ce7` and pushed.
+- Service variables now: the 17 above plus `UV_NO_MANAGED_PYTHON`. `NODE_ENV` and
+  `NODE_VERSION` are V1 leftovers that V2 ignores.
+- 6.4: the owner's manual acceptance test in the browser passed.
+- 7.2: annotated tag `v2.0.0` on `1694ce7`, pushed alone; GitHub release published (11:18).
+- 7.4: #19 closed without merging; `hotfix/restore-v1-2` kept for the monitoring period. Both
+  verified backups (`pre-v2-*` Neon branches and dumps) are kept.

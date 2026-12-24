@@ -1,8 +1,10 @@
-# Architecture (version 2, `develop`)
+# Architecture (version 2)
 
-This describes the code on `develop`. Version 2 is not deployed: the live app is still version 1
-([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/tree/v1.0.0), React with an Express
-backend), and nothing here changes it.
+This describes version 2, live since
+[v2.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v2.0.0) (24 December
+2026), and the code on `develop`. Version 1
+([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/tree/v1.0.0)) used an Express
+backend.
 
 The design goal is a single, modular application that one person can run, test and deploy on
 free-tier hosting. It is a modular monolith: one frontend, one backend process and one PostgreSQL
