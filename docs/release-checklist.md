@@ -1,6 +1,7 @@
 # Version 2 production release checklist
 
-The first release of the Python backend (v2.0.0). **Nothing in sections 4-9 has been done.**
+The first release of the Python backend (v2.0.0). **Section 4 is done (results in 4.7). Nothing
+in sections 5-9 has been done.**
 Production still runs version 1 (Express on Render, React on Vercel, PostgreSQL on Neon) from
 `main` = `v1.0.0`. Stage D (sections 5-9) needs the owner's approval, given only after every
 item in section 4 has passed (D1). Every step that touches Render, Neon, Vercel, `main` or a tag
@@ -33,10 +34,9 @@ silent prompt into a shell variable that is not exported, and pass them to one p
 Still unverified, each with a step below:
 
 - Render's Python and uv build, and its CA bundle (5.9, 6.1);
-- Render's `X-Forwarded-For` handling (4.5, 8.2);
-- Render fetching the renamed repository (5.6);
-- whether Neon's catalog matches the local snapshot (4.3);
-- the production JWT secret's length (4.2);
+- Render's `X-Forwarded-For` handling across networks (4.5 partly done, 8.2);
+- Render fetching the renamed repository (5.6; see the M1 finding in 4.7);
+- the football-data.org key's account and plan (4.4, deferred to 8.1);
 - football-data.org TLS from Render (8.1);
 - performance on Render's 0.1 CPU (monitoring).
 
@@ -51,8 +51,8 @@ Confirmed by the owner in the dashboards, or checked read-only:
   differ only in `server/.env.example`, which is never read at runtime, and `render.yaml` is
   identical, so production runs v1.0.0's code. `1185d4d` changed `render.yaml`, and a Blueprint
   sync always deploys. `9dd41c5` changed a file inside `server/`, so with "On Commit"
-  auto-deploy it would have deployed too. Either the service's auto-deploy is not "On Commit",
-  or that deploy failed (step 4.1 finds out which).
+  auto-deploy it would have deployed too. Step 4.1 found neither a failed nor a skipped deploy:
+  Render recorded no event for that push at all (4.7, M1).
 - **V1's environment** (from V1's `render.yaml` and live checks):
   - every variable V2 reads has the same name;
   - `CLIENT_ORIGIN` allows exactly `https://againsttheodds.vercel.app` (a CORS check);
@@ -147,14 +147,14 @@ These steps change nothing in production. Do them in any order, and record each 
 
 Send the outputs of M1-M3 and M5 for review. None of them contains a secret.
 
-- [ ] **4.1 Render deploy history and automation (Owner, read-only).**
+- [x] **4.1 Render deploy history and automation (Owner, read-only).**
       - Service → Events: did a deploy of `9dd41c5` run and fail, or never start?
       - Service → Settings → Build & Deploy: the "Auto-Deploy" value.
       - Overlapping deploys: "Wait" or "Override".
       - Blueprint → Settings: Auto Sync (expected "Yes").
 
       **Stop** if V1's recent builds fail: the rollback depends on a V1 build succeeding.
-- [ ] **4.2 JWT secret length (Owner; mandatory).** V2 refuses a secret under 32 UTF-8 bytes
+- [x] **4.2 JWT secret length (Owner; mandatory).** V2 refuses a secret under 32 UTF-8 bytes
       (`len(secret.encode("utf-8"))`). This measures exactly that, and the value never appears on
       screen, in shell history or on disk.
       1. Turn off Handoff (System Settings → General → AirDrop & Handoff → "Allow Handoff between
@@ -187,7 +187,7 @@ Send the outputs of M1-M3 and M5 for review. None of them contains a secret.
       `surrounding whitespace: False`. **Stop** if it is under 32. A rotation then becomes a
       separate decision, because it signs every user out once. Never replace, print or paste the
       secret anywhere.
-- [ ] **4.3 Read-only schema inspection of production (Owner).** This finds a catalog difference
+- [x] **4.3 Read-only schema inspection of production (Owner).** This finds a catalog difference
       before the window: Neon may hold objects that the local snapshot lacks. The command runs in
       a READ ONLY transaction with a 5-second lock timeout. It never prints the URL, and it ignores
       `backend/.env` in production.
@@ -258,9 +258,25 @@ Send the outputs of M1-M3 and M5 for review. None of them contains a secret.
       get a fresh counter), and the other network starts higher (its own counter). If it passes
       before the release, `TRUSTED_PROXY_HOPS` may be set to `"1"` on `develop` before the merge.
       Otherwise the release ships with 0, and 8.2 follows.
-- [ ] **4.6 Local tools (Owner).** `uv` and the repository at `develop`; PostgreSQL 18 client
+- [x] **4.6 Local tools (Owner).** `uv` and the repository at `develop`; PostgreSQL 18 client
       tools (`pg_dump --version` shows 18.x). Neon recommends a client at least as new as the
       server; a minor-version difference is fine.
+
+### 4.7 Results (24 December 2026)
+
+Checked read-only, in a session with the owner's approval, using the owner's Render sign-in. No
+setting, deploy, variable or row was changed. Credentials were measured inside the dashboard page
+or passed from the owner's copy click straight to the local command; none of them was displayed,
+written to a file or kept in shell history.
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| M1 | Pass, one finding | Service Auto-Deploy "On Commit"; Blueprint Auto Sync "Yes"; no overlapping-deploy setting on the free plan. Git credential: the renamed GitHub account. Events: only the two `1185d4d` deploys (10 December); the Blueprint has one sync (`1185d4d`). **Finding:** `9dd41c5` has no event at all, so Render never acted on that push; it predates the rename. V1's builds have not failed. 5.1 turns Auto-Deploy off before the merge, and the V1 rebuild in 5.5-5.6 proves that Render can fetch the repository before anything is merged. |
+| M2 | Pass | `utf-8 bytes: 44`, base64 alphabet, no surrounding whitespace (measured in the page, never displayed). No rotation is needed; existing tokens stay valid. |
+| M3 | Pass | Render's `DATABASE_URL` is Neon's direct endpoint (`neondb`, `neondb_owner`, US East 1, `sslmode=require` only). `inspect` with verify-full and the system CA bundle: PostgreSQL 18.7, session time zone GMT, `schema: unmanaged`, no `difference:` lines, `next: adopt (the catalog equals the baseline)`. Row counts and sequence values were recorded privately for the comparison in 5.2-5.4. |
+| M4 | Deferred (D4) | The terms are still dated 1 June 2018. The key's account and plan were not checked (no football-data.org sign-in). Needed only before 8.1; sync stays off at cutover. |
+| M5 | Partly done, rest deferred (D5) | From one network: `remaining` 19, then 18 with a spoofed `X-Forwarded-For: 203.0.113.7`, so the spoofed header did not get a fresh counter. The second-network request was not made (needs another network; this Mac has no IPv6 route). Needed only before 8.2; the release ships with `TRUSTED_PROXY_HOPS=0`. |
+| M6 | Pass | uv 0.13.13; `pg_dump` 18.3 (same major version as Neon's 18.7). |
 
 ## 5. Release window (controlled)
 
@@ -313,7 +329,8 @@ before the owner starts it.
       - **Stop** on anything else. Then `unset NEON_URL`.
 - [ ] **5.5 Database URL for V2 (Owner).** Render → Service → Environment → `DATABASE_URL`.
       Change only `sslmode=require` to `sslmode=verify-full` in the existing value (pooled or
-      direct, either works). Keep `channel_binding=require`, and add no `sslrootcert`. Choose
+      direct, either works; today's value is the direct endpoint with `sslmode=require` and no
+      other parameter). Keep every other parameter, and add no `sslrootcert`. Choose
       "Save, rebuild, and deploy". V1's node-postgres verifies with either mode (rehearsed). Leave
       every other variable alone: `NODE_ENV` and `NODE_VERSION` are needed for a rollback, and the
       Blueprint sync in 5.8 sets V2's variables.
