@@ -63,8 +63,18 @@ nothing.
 - Reads use a connection that rolls back anything uncommitted; writes run in a transaction.
 - Connection settings are strict: every value must be in the URL, connection-redirecting libpq
   variables are refused, and each new connection checks its database, role, address, port and
-  privileges. Only the development environment may open the application database for now; the
-  production settings are a release task.
+  privileges. The application opens its own database in development and in production; tests use
+  the protected test lifecycle.
+- Production (`app/db/production.py`): the URL in `DATABASE_URL` must use `sslmode=verify-full`
+  with the system CA bundle (psycopg's bundled OpenSSL cannot find the system certificates by
+  itself, so the application resolves them to the bundle file) or an explicit certificate file;
+  local development and test databases, roles and servers are refused; each new connection checks
+  its database, role, that it is not a superuser, and that TLS is in use. Neon's pooled endpoint
+  works without prepared statements; connections are recycled after 5 minutes and checked before
+  use (Neon closes them when it suspends). The session time zone is never set, so timestamps match
+  version 1 on the same server. A production process reads only its environment, never
+  `backend/.env`, and refuses to start with incomplete settings
+  ([production environment](production-environment.md)).
 
 ## Schema migrations
 
@@ -72,7 +82,10 @@ Alembic with hand-written, reviewed revisions (`backend/migrations/`). The first
 immutable baseline identical to version 1's `database/schema.sql`. An existing version 1 database
 is adopted only if its catalog matches the baseline exactly; anything else is refused with every
 difference listed. Upgrades run in one transaction under an advisory lock. The Alembic command
-line cannot reach a database; migrations run only through `app.db.migrations`. See
+line cannot reach a database; migrations run only through `app.db.migrations`: on the protected
+test database, and at a release through the release command (`python -m app.db.release`), which
+needs an explicit confirmation of the target and refuses Neon's pooled endpoint. Nothing migrates
+at startup. See
 [`backend/migrations/README.md`](../backend/migrations/README.md).
 
 ## Authentication
@@ -96,7 +109,10 @@ line cannot reach a database; migrations run only through `app.db.migrations`. S
   cooldown. Concurrent requests share one provider call. Fictional data is never substituted for
   real data.
 - Synchronisation is off by default (`FOOTBALL_SYNC_ENABLED=false`): while version 1 is live,
-  only its Express backend calls football-data.org.
+  only its Express backend calls football-data.org. The version 2 Render configuration turns it
+  on, so the new service takes over at the release.
+- Every provider request ends within 10 seconds: the client's network backend limits each
+  operation (name lookup, connect, TLS handshake, every read and write) to the time left.
 - Provider options for later phases are compared in
   [football-data-providers.md](football-data-providers.md).
 
@@ -150,9 +166,11 @@ deletion.
 - Today: `main` (version 1) deploys automatically to Vercel (frontend), Render (Express, free
   plan) and Neon (PostgreSQL). Other branches never deploy.
 - Version 2 will replace the Express service with the FastAPI service on Render in one planned,
-  approved release: `develop` merged into `main`, the production database backed up and adopted
-  into the migrations, and the checks in the [release checklist](release-checklist.md). The
-  frontend and database stay where they are.
+  approved release: the production database backed up and adopted into the migrations, `develop`
+  merged into `main`, the same Render service switched to Python (`render.yaml`), and the checks
+  in the [release checklist](release-checklist.md). The frontend and database stay where they
+  are. Rolling back means switching the service back to Node: version 1 works on the adopted
+  database and reads everything version 2 wrote (rehearsed locally).
 - Model training, when it arrives, runs offline (locally or in a one-off job), never inside the
   web process; the deployed app only loads results or model parameters.
 - A separate staging environment is not needed yet. It becomes worth adding (for example a second

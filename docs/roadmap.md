@@ -26,8 +26,11 @@ Guiding rules for every phase:
 - Continuous integration on GitHub Actions.
 - Architecture, data provider review, this roadmap and a release checklist.
 
-Still open from Phase 0: the first version 2 production release (see the
-[release checklist](release-checklist.md)), which needs its own approval.
+Still open from Phase 0: the first version 2 production release. Its preparation is done on
+`develop` (production database rules, a hard time limit for provider requests, the release
+migration command, the Render configuration, a licensing review, and a local rehearsal of the
+release and its rollback); carrying it out follows the [release checklist](release-checklist.md)
+and needs its own approval.
 
 ## Phase 1: Football data infrastructure
 

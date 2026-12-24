@@ -21,7 +21,7 @@ mkdir /path/to/scratch/v1 && git -C .. archive v1.0.0 server database | tar -x -
 ln -s "$PWD/../server/node_modules" /path/to/scratch/v1/server/node_modules   # V1's installed packages
 PYTHONPATH=. uv run --locked python tests/release_rehearsal/check_tls.py /path/to/scratch/rehearsal
 PYTHONPATH=. uv run --locked python tests/release_rehearsal/rehearse_migrations.py /path/to/scratch/rehearsal
-cd tests/release_rehearsal && PYTHONPATH=../.. uv run --locked python rehearse_release.py all /path/to/scratch/rehearsal --v1 /path/to/scratch/v1
+(cd tests/release_rehearsal && PYTHONPATH=../.. uv run --locked python rehearse_release.py all /path/to/scratch/rehearsal --v1 /path/to/scratch/v1)
 tests/release_rehearsal/disposable_server.sh stop /path/to/scratch/rehearsal
 ```
 
