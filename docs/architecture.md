@@ -109,8 +109,10 @@ at startup. See
   cooldown. Concurrent requests share one provider call. Fictional data is never substituted for
   real data.
 - Synchronisation is off by default (`FOOTBALL_SYNC_ENABLED=false`): while version 1 is live,
-  only its Express backend calls football-data.org. The version 2 Render configuration turns it
-  on, so the new service takes over at the release.
+  only its Express backend calls football-data.org. The version 2 Render configuration keeps it
+  off at the cutover. It is turned on in a separate change once the provider usage rights and
+  Render's connectivity are verified, and from then on the new service replaces Express's
+  synchronisation.
 - Every provider request ends within 10 seconds: the client's network backend limits each
   operation (name lookup, connect, TLS handshake, every read and write) to the time left.
 - Provider options for later phases are compared in

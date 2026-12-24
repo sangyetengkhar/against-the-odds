@@ -126,6 +126,14 @@ Recommended resolution (decisions for the owner; nothing has been changed):
    ends, delete that provider's rows (clause 9.1). No change needed now.
 4. **Terms changes (R4).** Re-read the terms before each release; they apply at renewal.
 
+Owner decisions for v2.0.0 (24 December 2026):
+
+- R1 remains open. The existing crests are kept temporarily, but showing them today does not
+  establish permission to show them.
+- Development synchronisation stays disabled (R2).
+- Production synchronisation is turned on only after the key's usage rights are confirmed
+  (release checklist 4.4, 8.1).
+
 Questions only the provider can answer (contact listed on its pages; not contacted): crest display
 rights, a shared development key, and caching in an application database.
 

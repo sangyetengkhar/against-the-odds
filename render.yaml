@@ -49,10 +49,11 @@ services:
         value: 7d
       - key: CLIENT_ORIGIN # https://againsttheodds.vercel.app
         sync: false
-      # One proxy hop (Render's), as V1's `trust proxy 1`. Verify after the first deploy that a
-      # client cannot change its counted address with X-Forwarded-For (release checklist).
+      # 0 until Render's proxy behaviour is verified (release checklist, decision D5): the app
+      # then counts login attempts by the connection peer (Render's proxy), so all clients share
+      # the login limit. Set "1" (V1's `trust proxy 1`) only after the X-Forwarded-For check.
       - key: TRUSTED_PROXY_HOPS
-        value: "1"
+        value: "0"
       - key: FOOTBALL_PROVIDER
         value: football-data
       - key: FOOTBALL_DATA_ORG_TOKEN # football-data.org token (free plan)
@@ -63,8 +64,10 @@ services:
         value: "2026"
       - key: FOOTBALL_CACHE_TTL_MINUTES
         value: "60"
-      # Live sync replaces V1's: only the production service may call football-data.org.
+      # Off at cutover (decision D4): V2 serves the data V1 saved, with a warning. Set "true" in a
+      # reviewed change once the provider usage rights and Render's connectivity are confirmed;
+      # then V2 replaces V1's sync (only the production service calls football-data.org).
       - key: FOOTBALL_SYNC_ENABLED
-        value: "true"
+        value: "false"
       - key: LOCK_STARTED_MATCHES
         value: "true"

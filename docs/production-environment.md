@@ -18,12 +18,12 @@ Version 2 is not deployed yet; see the [release checklist](release-checklist.md)
 | `JWT_SECRET` | Dashboard (secret) | Version 1's existing secret, unchanged | Required, at least 32 bytes. |
 | `JWT_EXPIRES_IN` | render.yaml | `7d` | Must be a valid duration between 1 second and 100 years. |
 | `CLIENT_ORIGIN` | Dashboard | `https://againsttheodds.vercel.app` | Required explicitly; each origin `https://host[:port]` (plain `http` only for localhost), no path or wildcard. |
-| `TRUSTED_PROXY_HOPS` | render.yaml | `1` (Render's proxy), after the release check | Required explicitly (0 is allowed when chosen); 0-10. |
+| `TRUSTED_PROXY_HOPS` | render.yaml | `0` at cutover; `1` (Render's proxy) only after the proxy check (release checklist 4.5, 8.2) | Required explicitly; 0-10. See "Login rate limit and proxy hops". |
 | `FOOTBALL_PROVIDER` | render.yaml | `football-data` | The fictional fixtures provider is refused. |
 | `FOOTBALL_DATA_ORG_TOKEN` | Dashboard (secret) | The production key | Required when sync is enabled. |
 | `FOOTBALL_DATA_ORG_BASE_URL` | default | `https://api.football-data.org/v4` | Must be HTTPS. |
 | `FOOTBALL_COMPETITION`, `FOOTBALL_SEASON`, `FOOTBALL_CACHE_TTL_MINUTES` | render.yaml | `PL`, `2026`, `60` | Validated types. |
-| `FOOTBALL_SYNC_ENABLED` | render.yaml | `true` | Only the production service syncs. |
+| `FOOTBALL_SYNC_ENABLED` | render.yaml | `false` at cutover; `true` once the provider usage rights and Render's connectivity are verified (release checklist 8.1) | Only the production service ever syncs; development never does. |
 | `LOCK_STARTED_MATCHES` | render.yaml | `true` | Read as version 1 does. |
 | `PYTHON_VERSION`, `UV_VERSION` | render.yaml | `3.14.10`, `0.13.13` | Render's build. |
 | `UV_PYTHON_PREFERENCE` | render.yaml | `only-system` | Makes uv use Render's Python; without it the build fails (the project's uv settings accept only uv-managed Python). |
@@ -68,6 +68,22 @@ uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --
   version 1.
 - No migration runs at startup, and startup opens no database connection and makes no provider
   request.
+
+## Login rate limit and proxy hops
+
+Login and registration allow 20 attempts per 15 minutes per client address. With
+`TRUSTED_PROXY_HOPS=0` (the setting until Render's proxy is verified), the address is the
+connection's peer, which on Render is Render's proxy. So all users share the limit (one counter
+per proxy address). About 20 attempts from everyone together in 15 minutes make further logins
+and registrations fail with 429 for up to 15 minutes, and anyone can cause that deliberately.
+Accounts are no easier to guess, because every guess counts against the shared limit.
+`X-Forwarded-For` is ignored. Users who are already logged in are unaffected (tokens last 7
+days), and no other endpoint is limited.
+
+With `TRUSTED_PROXY_HOPS=1`, the address is the one Render's proxy reports for the client, as in
+version 1's `trust proxy 1`. This is correct only if Render appends exactly one
+`X-Forwarded-For` entry and a client cannot change the counted address. The release checklist
+measures this before the setting is changed.
 
 ## Security behaviour in production
 
