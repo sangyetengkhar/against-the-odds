@@ -70,6 +70,65 @@ Findings that affect the current app (for review, nothing changed):
   and domain; using the same key for the local copy of the same application seems consistent with
   it, but this is an interpretation.
 
+## football-data.org licensing review for the V2 release (24 December 2026)
+
+Read again on 24 December 2026 (registration page with the General Terms and Conditions, API
+policies, pricing, coverage); no request to the API, no form submitted, no account created. The
+terms still say "Last updated: June 1, 2018". V2 changes nothing about how the data is obtained,
+stored or shown: it serves the same cached data, crest URLs and footer credit as V1.
+
+Verified (what the pages say):
+
+| Topic | Clause | What it says |
+| --- | --- | --- |
+| Attribution | 7.1 | Show "Football data provided by the Football-Data.org API" in the footer, an about section or another visible place. |
+| Key scope | 2.3 | A key applies to a single application; for a web app, a subscription applies to a single domain name. |
+| Credentials | 6.1 | Keep credentials confidential; never store them in open-source repositories. |
+| Logos and photos | 9.2 | Graphics, including team logos, belong to their owners; consent from the owners is needed, and proof of rights is the user's job. |
+| After cancellation | 9.1, 4.6 | The data may no longer be referenced on the site; the account and its stored data are deleted. |
+| Fair use | 3.2, 3.3 | Use must suit the plan; continued excessive use can end the account without notice. |
+| Service | 8.1, 8.2, 4.5 | No availability or accuracy guarantee, no liability for losses; the provider may cancel with 15 days' notice. |
+| Changes | 11.1, 11.2 | Terms may change at any time and apply at renewal. |
+| Free plan | pricing, policies | EUR 0, 10 requests per minute, scores and schedules delayed. |
+
+Not addressed by any page: storing the data in the application's own database while subscribed
+(caching), commercial use, and whether development and production may share one key.
+
+Where the app stands (checked in the code):
+
+- Attribution: the footer shows the exact clause 7.1 wording, served by `/api/provider` (the same
+  text in V1 and V2), and the README carries it too. Compliant. If `/api/provider` cannot be
+  loaded, the footer falls back to "Football data from a third-party provider."
+- Credentials: the token exists only in untracked environment files and Render's dashboard; the
+  public repository holds none (CI checks no secrets in; `backend/.env` has no token). Compliant.
+- Storage: matches are cached in PostgreSQL for 60 minutes and stored per provider scope, so they
+  can be removed if the subscription ends (clause 9.1). Not forbidden; an interpretation.
+- Crests: the API returns crest URLs; the browser loads the images directly from football-data.org's
+  image host (`TeamCrest.jsx`, with an initials monogram when there is no logo or it fails to load).
+  The API only supplies the address, and clause 9.2 says the rights belong to the clubs. Open.
+- Key per application: development and production share one token. A local copy of the same
+  application probably counts as the same application, but clause 2.3 also ties a web
+  subscription to one domain. Open (interpretation).
+
+Recommended resolution (decisions for the owner; nothing has been changed):
+
+1. **Crests (release decision R1).** Safest: show the existing initials monogram instead of crest
+   images (a small frontend change: stop passing the logo URL to `TeamCrest`), until the club
+   rights question is settled. Alternatives: keep V1's behaviour (crests, unchanged risk, accepted
+   by the owner in writing), or ask football-data.org whether its crest images may be displayed.
+   This is a product change, so it is not part of the architecture release unless approved.
+2. **Key per environment (R2).** Safest: a separate free key for local development, so the
+   production key is used only by the production domain (this also gives development its own 10
+   requests per minute). Registering one is the owner's action. Until then, local sync stays off
+   (`FOOTBALL_SYNC_ENABLED=false`, no token in `backend/.env`), so development never uses the
+   production key.
+3. **Storage and cancellation (R3).** Keep the provider-scoped cache; if the subscription ever
+   ends, delete that provider's rows (clause 9.1). No change needed now.
+4. **Terms changes (R4).** Re-read the terms before each release; they apply at renewal.
+
+Questions only the provider can answer (contact listed on its pages; not contacted): crest display
+rights, a shared development key, and caching in an application database.
+
 ## Sportmonks
 
 Verified ([plans and pricing](https://www.sportmonks.com/football-api/plans-pricing/),
@@ -183,4 +242,5 @@ Nothing here is implemented, and paid plans need a separate decision.
 6. **Do not scrape** FBref, Transfermarkt or Understat.
 
 Decisions for the owner: crest images in the app (football-data.org clause 9.2), whether
-development may share the production token, and any paid plan.
+development may share the production token, and any paid plan (see the licensing review above,
+decisions R1-R4).
