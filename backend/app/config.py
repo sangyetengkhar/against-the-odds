@@ -11,6 +11,8 @@ with the default, while this module refuses it, so a typo cannot quietly select 
 An unset or empty variable still means the default, as in Express.
 """
 
+import os
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -223,6 +225,19 @@ def check_production_settings(settings: Settings) -> None:
         raise ConfigurationError("Production settings are incomplete: " + "; ".join(problems))
 
 
+def load_settings(environ: Mapping[str, str] = os.environ) -> Settings:
+    """The application's settings. In production only the process environment counts.
+
+    backend/.env is for local development and tests: it names the development and test
+    databases. A production process never reads it, even when one exists beside the code (a
+    checkout on a developer's machine, a rehearsal), so its values can never fill a gap in the
+    production configuration; the startup checks then report what is missing instead.
+    """
+    if environ.get("APP_ENV") == "production":
+        return Settings(_env_file=None)
+    return Settings()
+
+
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return load_settings()

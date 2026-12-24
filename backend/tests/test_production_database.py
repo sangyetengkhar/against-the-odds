@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.api import lifespan as lifespan_module
-from app.config import ConfigurationError, Settings, check_production_settings, production_problems
+from app.config import ConfigurationError, Settings, check_production_settings, load_settings, production_problems
 from app.db import production as production_module
 from app.db.engine import (
     PRODUCTION_POOL_RECYCLE_SECONDS,
@@ -382,3 +382,20 @@ def test_a_complete_production_app_starts_without_connecting_and_hides_the_docs(
         database = app.state.resources.database
         assert database.engine.url.query["sslmode"] == "verify-full"
         assert database.engine.pool.checkedout() == 0
+
+
+def test_production_never_reads_the_env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"TEST_DATABASE_URL={NEON}\nJWT_SECRET={JWT_SECRET}\nCLIENT_ORIGIN={ORIGIN}\n")
+    monkeypatch.setitem(Settings.model_config, "env_file", env_file)
+    for name in ("APP_ENV", "TEST_DATABASE_URL", "JWT_SECRET", "CLIENT_ORIGIN", "DATABASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+
+    development = load_settings({})
+    assert development.test_database_url is not None  # development and tests do read it
+
+    monkeypatch.setenv("APP_ENV", "production")
+    production = load_settings({"APP_ENV": "production"})
+    assert production.app_env == "production"
+    assert (production.test_database_url, production.jwt_secret) == (None, None)
+    assert "client_origin" not in production.model_fields_set
