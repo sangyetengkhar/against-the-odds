@@ -1,7 +1,8 @@
 # Version 2 production release checklist
 
-The first release of the Python backend (v2.0.0). **Section 4 is done (results in 4.7). Nothing
-in sections 5-9 has been done.**
+The first release of the Python backend (v2.0.0). **Section 4 is done (results in 4.7). In
+section 5, the rehearsal (5.2) and the backup (5.3) are done (results in 5.10); nothing else in
+sections 5-9 has been done. Production is not adopted.**
 Production still runs version 1 (Express on Render, React on Vercel, PostgreSQL on Neon) from
 `main` = `v1.0.0`. Stage D (sections 5-9) needs the owner's approval, given only after every
 item in section 4 has passed (D1). Every step that touches Render, Neon, Vercel, `main` or a tag
@@ -290,7 +291,7 @@ before the owner starts it.
       - Service → Settings → Auto-Deploy: **Off**.
 
       Both are reversible settings and change nothing that is running.
-- [ ] **5.2 Rehearsal on a Neon branch (Owner).**
+- [x] **5.2 Rehearsal on a Neon branch (Owner).** Done 24 December 2026 (5.10).
       - Neon console → Branches → Create branch from `production`, named `v2-rehearsal`. Keep the
         default "delete after 1 day".
       - With the branch's direct connection string, repeat 4.3 step 2. Then, with the same
@@ -300,7 +301,9 @@ before the owner starts it.
       - Expected: the same row counts before and after; `schema: managed at 0001_baseline`;
         `committed`; then `next: nothing to do`.
       - Delete the branch, or let it expire.
-- [ ] **5.3 Backup (Owner).**
+- [x] **5.3 Backup (Owner).** Done 24 December 2026 (5.10). Decision (owner, 24 December 2026):
+      the Neon restore-point branch is the **primary** recovery path; the local dump is the
+      **secondary** one, because of the two restore findings in 5.10.
       - Neon console: create a branch `pre-v2-<date>` from `production`, and **turn off
         "Automatically delete branch"**. This is the restore point. Neon can also restore
         `production` to any moment in the last 6 hours, and the free plan allows 1 manual snapshot
@@ -367,6 +370,75 @@ before the owner starts it.
 
       If the build or the health check fails, V1 keeps serving, but the service settings are
       already Python's. Go to 9.3 straight away rather than leaving it in that state.
+
+### 5.10 Results of 5.2 and 5.3 (24 December 2026)
+
+Done in a session with the owner's approval, through the owner's Neon and Render sign-ins.
+Production's `DATABASE_URL` was passed from Render's copy button straight to one local process,
+which emptied the clipboard on receipt; it was never displayed or written down. Production was
+only read: it is still `unmanaged`.
+
+**Production before anything else (read only).** PostgreSQL 18.7, time zone GMT,
+`schema: unmanaged`, no differences, `next: adopt`. Fingerprints were taken in a READ ONLY
+transaction with `TimeZone=UTC`: the count and md5 of every row in id order for each table, plus
+every sequence value. Neon project `against-the-odds`: one branch (`production`) and one direct
+endpoint, the same one inspected in M3.
+
+**Local dump (secondary).** `~/Backups/against-the-odds/pre-v2-20261224.dump` (custom format,
+22,271 bytes, mode 600) and `pre-v2-20261224.sha256` beside it. `pg_dump` 18.3 over the direct
+endpoint with verify-full. `pg_restore --list` shows data for `users`, `matches` and
+`predictions`. Production's fingerprints were the same before and after the dump. The file and
+its checksum have not changed since (`shasum -c`: OK).
+
+Two findings when restoring it (tracked in issue #15):
+
+1. **Neon column options.** Neon gives every column an internal option `pg_attver`, and
+   `pg_dump` writes one `ALTER TABLE ONLY public.<table> ALTER COLUMN <column> SET
+   (pg_attver=<number>);` per column: 33 in this dump. Neon accepts them; standard PostgreSQL
+   stops with `unrecognized parameter "pg_attver"` at the first table. The data is not affected.
+2. **Reworded `CHECK` constraints.** Every dump and restore re-parses
+   `matches_provider_check` and `predictions_predicted_outcome_check` (from `IN (...)` in
+   `schema.sql`) into an equivalent but differently worded definition. They accept the same
+   values, but V2's catalog comparison sees a different text and reports the restored database
+   as `incompatible`. The schema validation stays as strict as it is (issue #15).
+
+Restore into standard PostgreSQL 18 (the exact procedure used to verify the dump). It writes no
+plain-SQL copy of the data to disk and removes only the `pg_attver` statements:
+
+```bash
+pg_restore --no-owner --no-privileges -f - ~/Backups/against-the-odds/pre-v2-20261224.dump \
+  | sed -E '/^ALTER TABLE ONLY public\.(users|matches|predictions) ALTER COLUMN [a-z_]+ SET \(pg_attver=[0-9]+\);$/d' \
+  | psql -X -q -v ON_ERROR_STOP=1 --single-transaction -h <host> -p <port> -U <owner role> -d <empty database>
+```
+
+Before trusting the result, check that `grep -c pg_attver` on the filtered SQL is 0, and that the
+number of removed lines equals the number of columns (33 today). The restore into a throwaway
+local PostgreSQL 18 gave exactly production's rows (md5 of every row) and sequence values. Its
+catalog was `incompatible` only because of finding 2.
+
+**Restore-point branch (primary).** `pre-v2-20261224`, created from `production` with no expiry
+(auto-delete off). It has its own read-write compute; nothing connects to it. Checked read only:
+`schema: unmanaged` with no differences (the same catalog as production), and rows (md5 of
+every row) and sequence values equal to production's and to the dump's. Checked again after the
+rehearsal: unchanged.
+
+**Rehearsal (5.2).** `v2-rehearsal`, created from `production` at the same point, expiring after
+1 day.
+
+- Before adopting, the session checked that its endpoint is a direct Neon endpoint in the
+  project's region and differs from production's and from the restore point's.
+- `inspect`: unmanaged, the catalog equals the baseline, the same fingerprints as production.
+- `adopt --confirm neondb@<rehearsal host>`: `schema: managed at 0001_baseline`, `committed`.
+- `inspect`: `next: nothing to do`. V2's schema validation (`inspect_schema`) passes exactly:
+  managed at `0001_baseline`, 0 differences.
+- Fingerprints after adoption: identical rows (md5) and sequence values. A second `adopt`
+  changes nothing.
+- Production read again afterwards: unchanged, still `unmanaged`, `next: adopt`.
+
+**Free plan (Neon, read from the console).** 3 of 10 branches; 5.38 of 100 CU-hours used this
+month; 31 MB of 5 GB egress; production's logical size about 33 MB. The new branches share
+production's storage (copy-on-write), and their computes scale to zero after 5 idle minutes. No
+paid feature was used.
 
 ## 6. Smoke tests
 
@@ -473,10 +545,17 @@ the merge syncs and redeploys. Otherwise use Blueprint → Manual sync.
 
   No data is lost: V1 reads everything V2 wrote (rehearsed). Then bring `develop` level with
   `main` before any further work.
-- **9.4 Data damaged** (only then). Restore from the branch `pre-v2-<date>`, the snapshot, or
-  Neon's restore to a point within 6 hours, or `pg_restore` the dump into a new branch and point
-  `DATABASE_URL` at it. Writes after the backup are lost. Check the dump first:
-  `shasum -a 256 -c pre-v2.sha256`.
+- **9.4 Data damaged** (only then). Writes after the backup are lost in every option.
+  1. **Primary:** the restore-point branch `pre-v2-20261224` (an exact copy: same catalog, rows
+     and sequences, verified in 5.10), or Neon's restore of `production` to a moment within the
+     last 6 hours. Point `DATABASE_URL` at the restored branch's endpoint (verify-full).
+  2. **Secondary:** the local dump. Check it first:
+     `cd ~/Backups/against-the-odds && shasum -a 256 -c pre-v2-20261224.sha256`. Restore it into a
+     new, empty Neon branch (Neon accepts its `pg_attver` options), or into standard PostgreSQL
+     with the filter in 5.10. The two `CHECK` constraints then have a different wording, so V2's
+     release command reports the database as incompatible and refuses `adopt` and `upgrade` until
+     issue #15 is resolved. Both V1 and V2 serve it normally: the application never checks the
+     catalog.
 - **9.5 Undo the adoption** (only when staying on V1 for good): `DROP TABLE alembic_version;`
   in the Neon SQL editor. Nothing else changes (rehearsed).
 - Record what happened in the release pull request, and update this checklist.
