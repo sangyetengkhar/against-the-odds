@@ -15,7 +15,7 @@ Guiding rules for every phase:
 - One modular application (see [architecture.md](architecture.md)); training runs offline,
   separate from the web app.
 
-## Phase 0: Foundation and preparation (complete on `develop`)
+## Phase 0: Foundation and preparation (complete; released as v2.0.0)
 
 - Version 1 preserved as the v1.0.0 release; `main`/`develop` branching; branch protection.
 - Isolated local development and test databases with strict safeguards for tests.
@@ -26,11 +26,14 @@ Guiding rules for every phase:
 - Continuous integration on GitHub Actions.
 - Architecture, data provider review, this roadmap and a release checklist.
 
-Still open from Phase 0: the first version 2 production release. Its preparation is done on
-`develop` (production database rules, a hard time limit for provider requests, the release
-migration command, the Render configuration, a licensing review, and a local rehearsal of the
-release and its rollback); carrying it out follows the [release checklist](release-checklist.md)
-and needs its own approval.
+- Released to production as
+  [v2.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v2.0.0) on 24 December
+  2026, following the [release checklist](release-checklist.md): the Python backend is live, and
+  every existing account, prediction and match was preserved.
+
+Follow-ups after the release (each a small, reviewed change): enable football data
+synchronisation once data usage rights are confirmed, and trust one proxy hop for the login rate
+limit once the hosting proxy is verified.
 
 ## Phase 1: Football data infrastructure
 

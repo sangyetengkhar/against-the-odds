@@ -8,7 +8,7 @@ Against the Odds is a full-stack football analytics web app. It shows real Premi
 - Backend API: <https://against-the-odds-api.onrender.com/api/health>
 - Source code: <https://github.com/sangyetengkhar/against-the-odds>
 
-**Versions.** The live app is version 1 ([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v1.0.0), the `main` branch): a React frontend with a Node.js/Express backend. The `develop` branch is version 2 in progress: the same frontend with a new Python (FastAPI) backend that keeps the version 1 API, data and accounts. Version 2 is not deployed yet; this README describes `develop` unless it says otherwise.
+**Versions.** The live app is version 2 ([v2.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v2.0.0), the `main` branch): the React frontend with a Python (FastAPI) backend that keeps the version 1 API, data and accounts. Version 1 ([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v1.0.0)) used a Node.js/Express backend. `develop` carries ongoing work; this README describes it unless it says otherwise.
 
 **Documentation.** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Football data providers](docs/football-data-providers.md) · [Production environment](docs/production-environment.md) · [Release checklist](docs/release-checklist.md) · [Database migrations](backend/migrations/README.md)
 
@@ -114,9 +114,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every push t
 
 Version 1 (the Express backend in `server/`) is kept at the [v1.0.0 release](https://github.com/sangyetengkhar/against-the-odds/tree/v1.0.0), with its own setup instructions.
 
-### Python backend (in development)
+### Python backend
 
-The Python backend in `backend/` replaces the Express backend of version 1, which was removed from `develop` once every behaviour had been compared with it. It is not deployed: the live app still uses Express. It serves every endpoint of the version 1 API: its HTTP foundation (`GET /`, `GET /api/health` and `GET /api/provider`), accounts (`POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` and `GET /api/auth/me`), matches (`GET /api/matches` with its status, team and round filters, `GET /api/matches/:id` and `GET /api/matches/:id/analysis`) and predictions (`GET`, `POST`, `PUT` and `DELETE` under `/api/predictions`), plus its database connection layer and repositories, the football data service, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not call the football data API unless synchronisation is enabled: while version 1 is live, its Express backend keeps the real matches up to date.
+The Python backend in `backend/` replaces the Express backend of version 1, which was removed once every behaviour had been compared with it. It has been the live backend since v2.0.0 (24 December 2026). It serves every endpoint of the version 1 API: its HTTP foundation (`GET /`, `GET /api/health` and `GET /api/provider`), accounts (`POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` and `GET /api/auth/me`), matches (`GET /api/matches` with its status, team and round filters, `GET /api/matches/:id` and `GET /api/matches/:id/analysis`) and predictions (`GET`, `POST`, `PUT` and `DELETE` under `/api/predictions`), plus its database connection layer and repositories, the football data service, the safeguards for its database tests, and Python versions of the prediction engine, the football data request limiter and the fictional development fixtures. It does not call the football data API unless synchronisation is enabled. In production it is disabled for now, so the app serves the last saved matches and marks them as possibly out of date once they are more than an hour old; it will be enabled after the data usage review.
 
 The Python prediction engine (`backend/app/prediction/`) is a port of the same weighted statistical model with a Poisson goal model; it is not machine learning. It uses only Python's standard library and must give exactly the same results as the JavaScript engine. To check that, the unchanged JavaScript code was run on deterministic fictional and synthetic matches (including a complete fictional season) and its results saved in `backend/tests/golden/`; the Python tests compare their own results with these files. Integers, text and every rounded value must match exactly; only unrounded intermediate values may differ, by at most one part in 10¹³.
 
@@ -187,17 +187,17 @@ Predictions work as in Express: every request under `/api/predictions` needs a v
 
 ## Deployment and Testing
 
-The live app is version 1 (v1.0.0, the `main` branch):
+The live app is version 2 (v2.0.0, the `main` branch):
 
 - Vercel hosts the React frontend (root directory `client`).
-- Render hosts the Express backend, configured by `render.yaml`. Its build step also creates the database tables with `database/schema.sql`.
-- Neon hosts the PostgreSQL database.
+- Render hosts the FastAPI backend, configured by `render.yaml`.
+- Neon hosts the PostgreSQL database. Its schema is managed by the Alembic migrations in `backend/migrations/`.
 
 The backend runs on Render's free plan, which sleeps after about 15 minutes without traffic, so the first request after that can take around 50 seconds.
 
-Only `main` is deployed: Vercel skips other branches and Render deploys only `main`. On `develop`, `render.yaml` describes the version 2 Python service; it takes effect only when `develop` is released to `main`, after the production database is backed up and adopted into the migrations. The steps, checks and rollback are in the [release checklist](docs/release-checklist.md), and the settings in [production environment](docs/production-environment.md). The release has been rehearsed locally with synthetic data (`backend/tests/release_rehearsal/`): a backup and restore, the adoption, the API in production mode with the frontend, and a rollback to version 1 on the adopted database.
+Only `main` is deployed: Vercel skips other branches and Render deploys only `main`. The version 2 release followed the [release checklist](docs/release-checklist.md) (backups, adoption of the production database into the migrations, cutover, smoke tests and a prepared rollback), and the settings are in [production environment](docs/production-environment.md). Before it reached production, the release was rehearsed locally with synthetic data (`backend/tests/release_rehearsal/`): a backup and restore, the adoption, the API in production mode with the frontend, and a rollback to version 1 on the adopted database.
 
-Version 1 passed all 97 of its automated tests, both lint checks and the production build. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile. On `develop`, the Python backend's tests cover the same areas and compare every endpoint with version 1, and the frontend has been checked end to end against it on desktop and mobile.
+Version 1 passed all 97 of its automated tests, both lint checks and the production build. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile. The Python backend's 1,428 automated tests cover the same areas and compare every endpoint with version 1. The frontend was checked end to end against it on desktop and mobile, and the deployed version 2 passed the release smoke tests and a manual acceptance test.
 
 ## Project Reflection
 

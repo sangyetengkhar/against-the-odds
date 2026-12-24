@@ -6,9 +6,10 @@ The first release of the Python backend (v2.0.0).
 
 - The second window (section 10) released V2: production runs the FastAPI backend from `main` =
   `1694ce7` (#18) since 11:06 UTC. Section 10.12 has the record.
-- Still open: the owner's browser journey with a real account (6.4), the tag and GitHub release
-  (7.2, owner approval), closing the rollback draft #19 (7.4), and the follow-up switches
-  (section 8).
+- The owner's acceptance test passed (6.4). Tagged and released as `v2.0.0` on `1694ce7`; the
+  rollback draft #19 was closed without merging (branch kept for the monitoring period).
+- Still open: the first week's monitoring (section 7) and the follow-up switches (section 8),
+  each needing its own approval.
 - The first window (section 5) was rolled back; section 5.11 has its record.
 
 Before the second window, production ran version 1 (Express on Render, React on Vercel,
@@ -626,40 +627,40 @@ Production was never touched; V1 stayed `ok`/`ok` throughout.
 
 Claude can run the read-only checks 6.1-6.3 on request.
 
-- [ ] **6.1** `curl -s https://against-the-odds-api.onrender.com/api/health`: `status ok`,
+- [x] **6.1** `curl -s https://against-the-odds-api.onrender.com/api/health`: `status ok`,
       `database ok`. This proves verified TLS to Neon with Render's CA bundle. `GET /api/provider`
       names football-data.org.
-- [ ] **6.2** Headers and CORS:
+- [x] **6.2** Headers and CORS:
       - the 12 security headers are present;
       - `server: cloudflare` comes from Render's edge and is expected (V1 shows it too), but there
         is no `server: uvicorn` and no `x-powered-by`;
       - `Origin: https://againsttheodds.vercel.app` gets `Access-Control-Allow-Origin`, and another
         origin gets none;
       - `/docs`, `/redoc` and `/openapi.json` return 404.
-- [ ] **6.3** `GET /api/matches`: 200, the saved season (380 matches), `meta.source` `cache`.
+- [x] **6.3** `GET /api/matches`: 200, the saved season (380 matches), `meta.source` `cache`.
       While V1's last sync is under 60 minutes old the cache is fresh, with no warning. After
       that, `meta.stale` is true with the warning "...Football data synchronization is disabled
       on this server" (D4). Both are correct (5.12).
-- [ ] **6.4 (Owner)** In the browser, at desktop width and at a phone width:
+- [x] **6.4 (Owner)** In the browser, at desktop width and at a phone width:
       - log in with an existing account (password unchanged, session kept);
       - open a match and its analysis;
       - create, edit and delete a prediction;
       - log out.
-- [ ] **6.5 (Owner)** Register a release-test account and use it. Then delete it in the Neon SQL
+- [x] **6.5 (Owner)** Register a release-test account and use it. Then delete it in the Neon SQL
       editor with `DELETE FROM users WHERE email = '<test email>';` (its predictions go with it).
-- [ ] **6.6 (Owner)** Render → Logs: only `[api]` and `[football]` one-line messages and
+- [x] **6.6 (Owner)** Render → Logs: only `[api]` and `[football]` one-line messages and
       Uvicorn's startup lines. No tokens, emails, bodies, SQL or tracebacks.
 
 ## 7. After the smoke tests
 
-- [ ] **7.1 Restore Render's automation (Owner).** Service Auto-Deploy and Blueprint Auto Sync
+- [x] **7.1 Restore Render's automation (Owner).** Service Auto-Deploy and Blueprint Auto Sync
       back to the values written down in 10.4 (Auto-Deploy On Commit, Auto Sync Yes), so the
       follow-up changes in section 8 apply on merge. `main` then matches what is deployed, so
       turning Auto Sync on deploys nothing; confirm in Events.
-- [ ] **7.2 Tag (Owner, or Claude with approval).** An annotated tag `v2.0.0` on the merge
+- [x] **7.2 Tag (Owner, or Claude with approval).** An annotated tag `v2.0.0` on the merge
       commit, and a GitHub release. Push only that tag (`git push origin v2.0.0`).
-- [ ] **7.3 Bring `develop` level with `main`:** fast-forward `develop` to the merge commit.
-- [ ] **7.4** Close the draft rollback pull request without merging it, and keep the branch.
+- [x] **7.3 Bring `develop` level with `main`:** fast-forward `develop` to the merge commit.
+- [x] **7.4** Close the draft rollback pull request without merging it, and keep the branch.
 
 Monitoring for the first week (Owner):
 
@@ -906,3 +907,7 @@ the whole window. No credential appeared in any output.
 - 7.3: `develop` fast-forwarded to `1694ce7` and pushed.
 - Service variables now: the 17 above plus `UV_NO_MANAGED_PYTHON`. `NODE_ENV` and
   `NODE_VERSION` are V1 leftovers that V2 ignores.
+- 6.4: the owner's manual acceptance test in the browser passed.
+- 7.2: annotated tag `v2.0.0` on `1694ce7`, pushed alone; GitHub release published (11:18).
+- 7.4: #19 closed without merging; `hotfix/restore-v1-2` kept for the monitoring period. Both
+  verified backups (`pre-v2-*` Neon branches and dumps) are kept.
