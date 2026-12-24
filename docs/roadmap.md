@@ -32,8 +32,8 @@ Guiding rules for every phase:
   every existing account, prediction and match was preserved.
 
 Follow-ups after the release (each a small, reviewed change): enable football data
-synchronisation once data usage rights are confirmed, and trust one proxy hop for the login rate
-limit once the hosting proxy is verified.
+synchronisation once data usage rights are confirmed, and trust Render's proxy hops (three,
+measured after the release) for the login rate limit.
 
 ## Phase 1: Football data infrastructure
 

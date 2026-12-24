@@ -48,7 +48,7 @@ work (5.12).
 
 Still unverified, each with a step below:
 
-- Render's `X-Forwarded-For` handling across networks (4.5 partly done, 8.2);
+- Render's `X-Forwarded-For` handling across networks (4.5 partly done; measured after the release: 3 hops, 8.2);
 - the football-data.org key's account and plan (4.4, deferred to 8.1);
 - football-data.org TLS from Render (8.1);
 - memory on Render: the free plan shows no memory metrics (5.12; monitoring in section 7).
@@ -157,7 +157,8 @@ Render is Render's own proxy, not the user. So:
 - People who are already logged in are not affected: their tokens last 7 days, and matches,
   analyses and predictions have no rate limit.
 - At today's traffic this is acceptable for a short time. Verify the proxy behaviour (4.5 before
-  the release, or 8.2 after it) and switch to 1 hop as soon as it passes.
+  the release, or 8.2 after it) and switch as soon as it passes. Measured after the release:
+  Render needs 3 hops, not 1 ([after the release](post-release.md), section 3).
 
 ## 4. Owner checklist before Stage D
 
@@ -692,11 +693,12 @@ the merge syncs and redeploys. Otherwise use Blueprint → Manual sync.
 
       If it fails, the saved data keeps being served with a warning. Read the reason, then fix it
       or set `"false"` again. This is not a rollback trigger.
-- [ ] **8.2 One proxy hop (D5)** once 4.5 has passed (on V1 before the release), or as a measured
-      trial. Set `TRUSTED_PROXY_HOPS: "1"`, then run the 4.5 commands against V2 straight away.
-      If a spoofed header gets a fresh counter, or two networks share one counter, set `"0"`
-      again. A short trial cannot weaken anything beyond today's V1 behaviour, which already uses
-      one hop.
+- [ ] **8.2 Proxy hops (D5).** Measured on 24 December 2026 on a temporary free service, from two
+      networks: Render adds three `X-Forwarded-For` entries, so the value is `"3"`, not `"1"`
+      (`1` would still count a Render-internal address shared by everyone; see
+      [after the release](post-release.md), section 3). With approval, set
+      `TRUSTED_PROXY_HOPS: "3"` and run the checks listed there against V2 straight away. If a
+      spoofed header gets a fresh counter, or two networks share one counter, set `"0"` again.
 
 ## 9. Rollback
 
