@@ -19,6 +19,13 @@ from typing import Any
 type Respond = Callable[[socket.socket, bytes, threading.Event], bool | None]
 
 
+class _Server(socketserver.ThreadingTCPServer):
+    # socketserver's listen backlog is 5. With more simultaneous connection attempts, Linux drops
+    # the extra SYNs and the client retries after about a second, which looked like a request
+    # timing out in the parallel-pool test on CI. A deep backlog takes the server out of the timing.
+    request_queue_size = 128
+
+
 class LocalServer:
     def __init__(self, respond: Respond) -> None:
         self._respond = respond
@@ -34,7 +41,7 @@ class LocalServer:
             def handle(self) -> None:
                 server._handle(self.request)
 
-        self._server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler, bind_and_activate=True)
+        self._server = _Server(("127.0.0.1", 0), Handler, bind_and_activate=True)
         self._server.daemon_threads = True
         self._thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
 
