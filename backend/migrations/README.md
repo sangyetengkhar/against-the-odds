@@ -41,12 +41,60 @@ identical to the baseline is stamped. Both V1 histories are covered by tests: a 
 by the current `schema.sql`, and one created by the first version (`c2777b3`, before multi-provider
 support) and then upgraded in place by later deploys.
 
-## Where migrations run today
+## Where migrations run
 
-Only on the protected local test database. The test lifecycle (`tests/database_lifecycle.py`)
-drops the application tables and builds them with `upgrade()`, after the guard's identity,
-privilege, lock and `current_database()` checks. There is deliberately no command that can
-reach the development database (`against_the_odds`) or production.
+- The protected local test database: the test lifecycle (`tests/database_lifecycle.py`) drops
+  the application tables and builds them with `upgrade()`, after the guard's identity,
+  privilege, lock and `current_database()` checks.
+- Production, only at an approved release, through the release command below. Nothing can reach
+  the development database (`against_the_odds`): the command refuses every local development
+  and test database, role and server.
+- The Alembic command line never connects anywhere (`env.py` refuses).
+
+## The release command (`app/db/release.py`)
+
+Run from `backend/` on the owner's machine (Render's free plan has no shell, pre-deploy command or
+one-off jobs), with production's direct-endpoint URL in the process environment only; never put
+it in `backend/.env`, which the command does not read:
+
+| Step | Command | Changes the database |
+| --- | --- | --- |
+| Look | `APP_ENV=production DATABASE_URL=<direct URL> uv run --locked python -m app.db.release inspect` | no (READ ONLY transaction) |
+| Adopt a schema.sql database | `... python -m app.db.release adopt --confirm <database>@<host>` | adds `alembic_version` and its row |
+| Later revisions, or an empty database | `... python -m app.db.release upgrade --confirm <database>@<host>` | runs the new revisions |
+
+- The URL must pass the production rules (`app/db/production.py`): `sslmode=verify-full`, the
+  system CA bundle or an explicit certificate file, no local database. Neon's pooled `-pooler`
+  host is refused: use the direct endpoint.
+- `--confirm` must name exactly the database and host in the URL, so a URL for the wrong
+  environment is refused before connecting. `inspect` needs no confirmation.
+- `adopt` accepts only `unmanaged` (catalog equal to the baseline); `upgrade` accepts `empty` or
+  `managed`. `incompatible` is always refused, with every difference listed: it needs a reviewed
+  plan, never a stamp. Running either again when there is nothing to do changes nothing (exit 0).
+- One transaction: the migration lock is taken first (a second run waits, then sees the result),
+  `lock_timeout` 5 s (a session holding a conflicting lock makes it fail instead of hang),
+  `statement_timeout` 120 s, and row counts and sequence values are compared before and after;
+  any difference rolls everything back.
+- Output: database, host, port, role, PostgreSQL version, session time zone, schema state and
+  differences, row counts and sequence values. Never the URL, the password or raw error text
+  (database errors show only their class and SQLSTATE). Exit status 0 done, 1 refused or
+  failed with nothing changed, 2 usage.
+
+Rehearsal (synthetic data, a disposable TLS-only server on this machine, never ports 5432/5433):
+
+```bash
+tests/release_rehearsal/disposable_server.sh start <dir> 5434
+PYTHONPATH=. uv run --locked python tests/release_rehearsal/check_tls.py <dir>
+PYTHONPATH=. uv run --locked python tests/release_rehearsal/rehearse_migrations.py <dir>
+tests/release_rehearsal/disposable_server.sh stop <dir>
+```
+
+`rehearse_migrations.py` runs the command as a separate process through seven scenarios: fresh
+build; adoption of an empty schema.sql database; adoption with synthetic users, matches and
+predictions (rows, hashes, ids and sequences unchanged, new ids continue); incompatible and
+partially migrated schemas refused unchanged; a failure part-way (read-only database) rolled
+back; a held migration lock and two simultaneous adoptions; schema.sql run again on the adopted
+database (what V1's build does after a rollback) and repeated runs.
 
 ## Commands
 
@@ -87,21 +135,9 @@ database as it found it.
 ## Production plan (not executed)
 
 Production keeps running Express and `schema.sql` until a release is approved. The adoption is
-part of that release:
-
-1. Prerequisites: an approved release; a migration command for the release environment (not
-   built yet), with the same safety as the application engine (verified SSL, explicit database
-   name check, Neon's direct endpoint, no session state through the pooler); the production
-   PostgreSQL major version noted, because the catalog text comes from PostgreSQL itself.
-2. Back up: a Neon restore point or branch made immediately before, and a `pg_dump` kept
-   outside the repository.
-3. Rehearse on a copy (a Neon branch or a local restore with the same major version):
-   `inspect_schema` must report `unmanaged` with no differences. If it reports differences,
-   stop: they need a reviewed reconciliation plan, never a forced stamp. Then adopt the copy,
-   run the API contract and the frontend journey against it, and compare row counts.
-4. Release window: stop writes (Express), run `inspect_schema` read-only on production,
-   then `upgrade(adopt=True)` in one transaction, confirm the revision and row counts, and
-   start the Python API. Replace `npm run db:init` in Render's build so `schema.sql` no
-   longer runs.
-5. If anything fails before the Python API takes traffic: drop `alembic_version` (adoption
-   only) or restore the backup, and restart Express.
+part of that release; the ordered steps, backups, stop conditions and rollback are in
+`docs/release-checklist.md`. In short: back up (Neon snapshot or branch plus `pg_dump` over the
+direct endpoint), `inspect` (must say `unmanaged` with no differences, otherwise stop), `adopt`
+with the confirmation, `inspect` again (`managed at 0001_baseline`, same row counts), then switch
+Render to the Python service. Express keeps working on the adopted database (rehearsed), so
+rolling back the runtime needs no database change.
