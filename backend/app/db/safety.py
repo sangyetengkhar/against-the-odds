@@ -127,10 +127,13 @@ def _reject_ambiguous_url(url: str, name: str, error: type[Exception]) -> None:
         raise error(f"{name} sets {', '.join(overlap)} both in the URL and in its query string. Set each only once.")
 
 
-def parse_connection_url(url: str, *, name: str, purpose: str, error: type[Exception]) -> dict[str, str]:
+def parse_connection_url(
+    url: str, *, name: str, purpose: str, error: type[Exception], allowed: frozenset[str] = ALLOWED_PARAMETERS
+) -> dict[str, str]:
     """Returns every connection parameter libpq takes from `url`, including the password.
 
     `purpose` completes the refusal message for unsupported parameters ("database tests").
+    `allowed` lists the parameters the URL may contain (production allows the TLS settings).
     """
     if not url.startswith(URL_PREFIXES) or url != url.strip():
         raise error(f"{name} must be a postgresql:// URL.")
@@ -142,7 +145,7 @@ def parse_connection_url(url: str, *, name: str, purpose: str, error: type[Excep
 
     _reject_ambiguous_url(url, name, error)
 
-    unsupported = sorted(set(params) - ALLOWED_PARAMETERS)
+    unsupported = sorted(set(params) - allowed)
     if unsupported:
         raise error(f"{name} uses connection parameters that {purpose} do not allow: {', '.join(unsupported)}.")
     return {key: str(value) for key, value in params.items()}

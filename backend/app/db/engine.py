@@ -10,8 +10,8 @@ proves its identity before the pool hands it out:
   role ato_dev, with the password in the URL.
 - test: TEST_DATABASE_URL, validated by the test database guard. Only the protected test
   lifecycle (tests/database_lifecycle.py) creates this engine, while it holds the shared lock.
-- production: refused. Connecting to Neon needs an approved release first (verified SSL with
-  the system certificates, Neon pooling options and the database time zone).
+- production: DATABASE_URL (Neon), with verified TLS (sslmode=verify-full) and every rule in
+  app.db.production. Each new connection checks its database, role and TLS.
 
 The engine URL is assembled from the parsed parameters, never by editing the string, so
 nothing missing can be filled in from PGHOST, PGPORT or other libpq defaults.
@@ -26,6 +26,12 @@ from sqlalchemy import URL, Connection, Engine, create_engine, event
 from sqlalchemy.pool import ConnectionPoolEntry, PoolProxiedConnection
 
 from app.config import Settings
+from app.db.production import (
+    ProductionDatabaseError,
+    production_parameters,
+    production_target,
+    verify_production_identity,
+)
 from app.db.safety import (
     SESSION_FORMAT_VARIABLES,
     UNSAFE_LIBPQ_VARIABLES,
@@ -55,9 +61,13 @@ MAX_OVERFLOW: Final = 5
 POOL_TIMEOUT_SECONDS: Final = 10
 CONNECT_TIMEOUT_SECONDS: Final = 10
 APPLICATION_NAME: Final = "against-the-odds-backend"
+# Production only: replace connections older than five minutes. Neon closes idle connections and
+# suspends its compute after five idle minutes on the free plan; pool_pre_ping already replaces a
+# dead connection on checkout, and recycling keeps the pool from holding stale ones at all.
+PRODUCTION_POOL_RECYCLE_SECONDS: Final = 300
 
 # Parameters copied from the validated URL into the engine URL's query string.
-_QUERY_PARAMETERS = ("hostaddr", "sslmode", "connect_timeout", "application_name")
+_QUERY_PARAMETERS = ("hostaddr", "sslmode", "sslrootcert", "channel_binding", "connect_timeout", "application_name")
 
 type ConnectionHook = Callable[[DatabaseSession], None]
 
@@ -111,17 +121,17 @@ def connection_parameters(
     settings: Settings, *, environ: Mapping[str, str] = os.environ, resolve: Resolver = resolve_host
 ) -> dict[str, str]:
     """The validated libpq parameters (including the password) for this environment's database."""
-    if settings.app_env == "production":
-        raise DatabaseConfigurationError(
-            "Production database connections are not enabled yet. They need an approved release that "
-            "verifies SSL with the system certificates, Neon's connection options and the database time zone."
-        )
     reject_variables(
         environ,
         SESSION_FORMAT_VARIABLES,
         reason="They change how PostgreSQL formats dates, times or text in this session. Unset them.",
         error=DatabaseConfigurationError,
     )
+    if settings.app_env == "production":
+        try:
+            return production_parameters(settings, environ)
+        except ProductionDatabaseError as error:
+            raise DatabaseConfigurationError(str(error)) from None
     if settings.app_env == "test":
         return _test_parameters(settings, environ, resolve)
     return _development_parameters(settings, environ, resolve)
@@ -143,8 +153,18 @@ def engine_url(params: Mapping[str, str]) -> URL:
     )
 
 
-def _identity_check(settings: Settings) -> ConnectionHook:
+def _identity_check(settings: Settings, params: Mapping[str, str]) -> ConnectionHook:
     refusal = _refusal(settings.app_env)
+    if settings.app_env == "production":
+        target = production_target(params)
+
+        def check_production(session: DatabaseSession) -> None:
+            try:
+                verify_production_identity(session, target, refusal=refusal)
+            except ProductionDatabaseError as error:
+                raise DatabaseConfigurationError(str(error)) from None
+
+        return check_production
 
     def check(session: DatabaseSession) -> None:
         if settings.app_env == "test":
@@ -189,18 +209,21 @@ def create_database_engine(
     check fails, SQLAlchemy closes that connection and the error reaches the caller.
     `on_checkout` runs each time the pool hands out a connection.
     """
-    url = engine_url(connection_parameters(settings, environ=environ, resolve=resolve))
+    params = connection_parameters(settings, environ=environ, resolve=resolve)
+    production = settings.app_env == "production"
     engine = create_engine(
-        url,
+        engine_url(params),
         pool_size=pool_size,
         max_overflow=max_overflow,
         pool_timeout=POOL_TIMEOUT_SECONDS,
         pool_pre_ping=True,
-        # SQL parameters (later: emails, password hashes) never appear in logs or error messages.
+        pool_recycle=PRODUCTION_POOL_RECYCLE_SECONDS if production else -1,
+        # SQL parameters (emails, password hashes) never appear in logs or error messages.
         hide_parameters=True,
+        connect_args=_connect_arguments(settings, params),
     )
 
-    connect_hooks = (_identity_check(settings), *([on_connect] if on_connect else []))
+    connect_hooks = (_identity_check(settings, params), *([on_connect] if on_connect else []))
 
     @event.listens_for(engine, "connect")
     def _verify_new_connection(dbapi_connection: Any, _record: ConnectionPoolEntry) -> None:
@@ -216,6 +239,15 @@ def create_database_engine(
             _run_hooks(dbapi_connection, checkout_hooks)
 
     return engine
+
+
+def _connect_arguments(settings: Settings, params: Mapping[str, str]) -> dict[str, Any]:
+    if settings.app_env == "production" and production_target(params).pooled:
+        # PgBouncer in transaction mode may run each transaction on a different server connection.
+        # Neon's pooler supports protocol-level prepared statements, but nothing here needs them,
+        # so psycopg's automatic preparation (after five runs of a query) is simply switched off.
+        return {"prepare_threshold": None}
+    return {}
 
 
 class Database:
@@ -251,7 +283,7 @@ class Database:
 
 
 def open_application_database(settings: Settings) -> Database:
-    """The database for a running application (development only, for now)."""
+    """The database for a running application: development, or production with its own rules."""
     if settings.app_env == "test":
         raise DatabaseConfigurationError(
             "With APP_ENV=test the application does not open its own database: the protected test "

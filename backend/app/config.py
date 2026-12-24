@@ -14,6 +14,7 @@ An unset or empty variable still means the default, as in Express.
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, PositiveInt, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -160,6 +161,66 @@ class Settings(BaseSettings):
     def docs_enabled(self) -> bool:
         """The interactive API documentation exists only in development (Express has none)."""
         return self.app_env == "development"
+
+
+# Loopback hosts whose plain-HTTP origins production still accepts in CLIENT_ORIGIN: a page
+# served from the operator's own machine (the release rehearsal runs the frontend there). Every
+# other origin must use HTTPS.
+_LOOPBACK_ORIGIN_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def _is_valid_origin(origin: str) -> bool:
+    """A browser origin as CORS compares it: scheme://host[:port], nothing else."""
+    try:
+        parts = urlsplit(origin)
+        port = parts.port
+    except ValueError:
+        return False
+    if parts.path or parts.query or parts.fragment or "@" in parts.netloc or "*" in origin or not parts.hostname:
+        return False
+    if origin != f"{parts.scheme}://{parts.netloc}" or (port is not None and not 1 <= port <= 65535):
+        return False
+    if parts.scheme == "https":
+        return True
+    return parts.scheme == "http" and parts.hostname in _LOOPBACK_ORIGIN_HOSTS
+
+
+def production_problems(settings: Settings) -> list[str]:
+    """What stops the application from starting with APP_ENV=production (names only, never values).
+
+    The database URL has its own rules (app.db.production) and JWT_SECRET is checked when the token
+    service is created; these are the other settings production must set on purpose.
+    """
+    if not settings.is_production:
+        return []
+    explicit = settings.model_fields_set
+    problems = []
+    if settings.database_url is None:
+        problems.append("DATABASE_URL must be set")
+    if settings.test_database_url is not None:
+        problems.append("TEST_DATABASE_URL must not be set")
+    if settings.jwt_secret is None:
+        problems.append("JWT_SECRET must be set")
+    if "client_origin" not in explicit:
+        problems.append("CLIENT_ORIGIN must be set to the frontend's origin")
+    elif not settings.client_origins or not all(_is_valid_origin(origin) for origin in settings.client_origins):
+        problems.append("CLIENT_ORIGIN must list origins such as https://example.app (HTTPS, no path)")
+    if "trusted_proxy_hops" not in explicit:
+        problems.append("TRUSTED_PROXY_HOPS must be set explicitly (see the release checklist)")
+    if settings.football_provider != "football-data":
+        problems.append("FOOTBALL_PROVIDER must be football-data (the fixtures provider is fictional data)")
+    if urlsplit(settings.football_data_org_base_url).scheme != "https":
+        problems.append("FOOTBALL_DATA_ORG_BASE_URL must use HTTPS")
+    if settings.football_sync_enabled and settings.football_data_org_token is None:
+        problems.append("FOOTBALL_DATA_ORG_TOKEN must be set when FOOTBALL_SYNC_ENABLED is true")
+    return problems
+
+
+def check_production_settings(settings: Settings) -> None:
+    """Raises ConfigurationError, naming every problem, when production settings are incomplete."""
+    problems = production_problems(settings)
+    if problems:
+        raise ConfigurationError("Production settings are incomplete: " + "; ".join(problems))
 
 
 @lru_cache

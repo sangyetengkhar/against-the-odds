@@ -186,9 +186,11 @@ def test_the_test_environment_refuses_the_development_database() -> None:
         parameters(make_settings("test", test_url=DEV))
 
 
-def test_production_connections_are_not_enabled_yet() -> None:
-    with pytest.raises(DatabaseConfigurationError, match="approved release") as caught:
-        parameters(make_settings("production", database_url=DEV.replace("localhost", "ep-x.neon.tech")))
+def test_production_never_uses_the_local_development_database() -> None:
+    # The full production rules are in test_production_database.py.
+    url = f"{DEV}?sslmode=verify-full"
+    with pytest.raises(DatabaseConfigurationError, match="on this machine") as caught:
+        parameters(make_settings("production", database_url=url, test_url=None))
     assert_reveals_nothing(caught.value)
 
 
@@ -360,9 +362,6 @@ def test_a_supplied_database_is_used_and_left_to_its_owner(monkeypatch: pytest.M
     assert disposed == []
 
 
-@pytest.mark.parametrize(
-    ("app_env", "match"), [("test", "protected test lifecycle"), ("production", "approved release")]
-)
-def test_the_application_never_opens_its_own_test_or_production_database(app_env: AppEnv, match: str) -> None:
-    with pytest.raises(DatabaseConfigurationError, match=match):
-        open_application_database(make_settings(app_env))
+def test_the_application_never_opens_its_own_test_database() -> None:
+    with pytest.raises(DatabaseConfigurationError, match="protected test lifecycle"):
+        open_application_database(make_settings("test"))

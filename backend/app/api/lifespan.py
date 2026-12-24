@@ -3,6 +3,7 @@
 Created when the application starts (FastAPI's lifespan), in this order, and closed in reverse
 order when it stops:
 
+0. in production, the settings check (app.config.check_production_settings),
 1. the token service (checks JWT_SECRET and JWT_EXPIRES_IN first, before anything is opened),
 2. the database (one engine, from app.db.engine; creating it opens no connection),
 3. the HTTP client for the football providers (one httpx2 client; it connects on first use),
@@ -36,7 +37,7 @@ from app.api.errors import describe_error
 from app.auth.rate_limit import FixedWindowRateLimiter
 from app.auth.service import AuthService
 from app.auth.tokens import TokenService
-from app.config import ConfigurationError, Settings
+from app.config import ConfigurationError, Settings, check_production_settings
 from app.db.engine import Database, open_application_database
 from app.football.http import create_http_client
 from app.football.rate_limiter import wall_clock_ms
@@ -77,6 +78,7 @@ def open_resources(
     monotonic: Clock,
 ) -> ApiResources:
     """Creates what is missing; each resource created here is registered on `stack` for closing."""
+    check_production_settings(settings)  # before anything is opened; does nothing outside production
     tokens = token_service(settings, clock)
     if database is None:
         database = open_application_database(settings)
