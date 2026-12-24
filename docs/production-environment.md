@@ -26,7 +26,7 @@ Version 2 is not deployed yet; see the [release checklist](release-checklist.md)
 | `FOOTBALL_SYNC_ENABLED` | render.yaml | `false` at cutover; `true` once the provider usage rights and Render's connectivity are verified (release checklist 8.1) | Only the production service ever syncs; development never does. |
 | `LOCK_STARTED_MATCHES` | render.yaml | `true` | Read as version 1 does. |
 | `PYTHON_VERSION`, `UV_VERSION` | render.yaml | `3.14.10`, `0.13.13` | Render's build. |
-| `UV_PYTHON_PREFERENCE` | render.yaml | `only-system` | Makes uv use Render's Python; without it the build fails (the project's uv settings accept only uv-managed Python). |
+| `UV_NO_MANAGED_PYTHON` | render.yaml | `1` | Makes uv use Render's Python (the project's uv settings accept only uv-managed Python). Render's Python build also sets it. Never set `UV_PYTHON_PREFERENCE`: uv refuses the two together and the build fails (first release attempt, 24 Dec 2026). A Blueprint sync never deletes a variable, so a removed one is deleted by hand. |
 
 A startup refusal names every missing or invalid setting and never shows a value. Values never
 appear in logs or error messages.

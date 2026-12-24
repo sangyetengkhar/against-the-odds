@@ -24,17 +24,25 @@ services:
       uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
       --no-server-header --no-access-log --no-proxy-headers
     healthCheckPath: /api/health
+    # Deploy every commit to main (the service's setting before the release). Render applies this
+    # value on every Blueprint sync, so a release that pauses auto-deploy must turn it off again
+    # after the sync (docs/release-checklist.md).
+    autoDeployTrigger: commit
     envVars:
       - key: PYTHON_VERSION
         value: "3.14.10"
       - key: UV_VERSION
         value: "0.13.13" # the version CI uses
       # backend/pyproject.toml makes uv use only uv-managed Python and never download one (local
-      # development). On Render, use Render's own Python 3.14.10 instead (environment variables
-      # take precedence over pyproject.toml); without this the build fails with "No interpreter
-      # found for Python 3.14 in managed installations".
-      - key: UV_PYTHON_PREFERENCE
-        value: only-system
+      # development). On Render, use Render's own Python 3.14.10 instead: UV_NO_MANAGED_PYTHON
+      # overrides pyproject.toml. Render's Python build sets this variable itself (undocumented;
+      # found in the first release attempt, 24 Dec 2026), and uv refuses it together with
+      # UV_PYTHON_PREFERENCE ("cannot be used with --python-preference"), so never set
+      # UV_PYTHON_PREFERENCE here. Setting it here too keeps the build independent of Render's
+      # internal variable and applies it at runtime, where `uv run` would otherwise warn that the
+      # environment does not meet the "only managed" preference.
+      - key: UV_NO_MANAGED_PYTHON
+        value: "1"
       - key: APP_ENV
         value: production
       # Neon's direct or pooled endpoint with sslmode=verify-full (V1 accepts it too); no
