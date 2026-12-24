@@ -16,6 +16,17 @@ coverage/
 .DS_Store
 .vercel
 
+# Python virtual environments, caches and build artifacts
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
 # Local editor and tooling configuration
 .vscode/
 .idea/

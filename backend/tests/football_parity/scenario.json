@@ -1,0 +1,3256 @@
+{
+ "description": "Synthetic steps for test_football_parity.py: fictional clubs, mocked provider replies.",
+ "steps": [
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2021,
+       "name": "Premier League",
+       "code": "PL",
+       "type": "LEAGUE",
+       "emblem": "https://crests.football-data.org/PL.png"
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500001,
+        "utcDate": "2026-08-21T19:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500002,
+        "utcDate": "2026-08-22T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 0,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500003,
+        "utcDate": "2026-08-29T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 3
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500004,
+        "utcDate": "2026-08-30T15:30:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 2
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500005,
+        "utcDate": "2027-01-10T15:00:00Z",
+        "status": "TIMED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500006,
+        "utcDate": "2027-01-11T15:00:00Z",
+        "status": "SCHEDULED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     },
+     "headers": {
+      "x-requests-available-minute": "9",
+      "x-requestcounter-reset": "60"
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "getProviderStatus"
+  },
+  {
+   "op": "getProviderInfo"
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "makeStale"
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "status": 403,
+     "body": {
+      "message": "The resource you are looking for is restricted.",
+      "errorCode": 403
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "getProviderStatus"
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "aggregates": {
+       "numberOfMatches": 3,
+       "homeTeam": {
+        "id": 57,
+        "wins": 0,
+        "draws": 15,
+        "losses": 0
+       },
+       "awayTeam": {
+        "id": 64,
+        "wins": 0,
+        "draws": 15,
+        "losses": 0
+       }
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "startDate": "2024-08-16"
+        },
+        "id": 400001,
+        "utcDate": "2025-03-01T15:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 0,
+          "away": 2
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "startDate": "2024-08-16"
+        },
+        "id": 400002,
+        "utcDate": "2024-10-05T15:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500005,
+        "utcDate": "2027-01-10T15:00:00Z",
+        "status": "TIMED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 400099,
+        "utcDate": "2024-01-01T15:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 99,
+         "name": "Club 99 FC",
+         "shortName": "Club 99",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/99.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 5,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "getHeadToHead",
+   "target": 500005,
+   "override": {}
+  },
+  {
+   "op": "getHeadToHead",
+   "target": 500005,
+   "override": {}
+  },
+  {
+   "op": "getHeadToHead",
+   "target": 500006,
+   "override": {
+    "homeTeamId": 64,
+    "awayTeamId": 57
+   }
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "status": 403,
+     "body": {
+      "message": "Restricted",
+      "errorCode": 403
+     }
+    },
+    {
+     "status": 403,
+     "body": {
+      "message": "Restricted",
+      "errorCode": 403
+     }
+    }
+   ]
+  },
+  {
+   "op": "getHeadToHead",
+   "target": 500005,
+   "override": {}
+  },
+  {
+   "op": "getHeadToHead",
+   "target": 500003,
+   "override": {
+    "id": -1,
+    "externalMatchId": 777,
+    "kickoffAt": "2027-02-01T15:00:00Z",
+    "status": "NS",
+    "homeScore": null,
+    "awayScore": null
+   }
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "configure",
+   "settings": {
+    "requestsPerMinute": 3
+   }
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "op": "getHeadToHead",
+   "target": 500006,
+   "override": {}
+  },
+  {
+   "op": "getHeadToHead",
+   "target": 500006,
+   "override": {
+    "homeTeamId": 999,
+    "externalMatchId": 888
+   }
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "getProviderStatus"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "deleteMatches"
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "status": 429,
+     "body": {
+      "message": "You reached your request limit."
+     },
+     "headers": {
+      "x-requestcounter-reset": "42"
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "getProviderStatus"
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "network": true
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "status": 502,
+     "raw": "<html>Bad gateway</html>"
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "status": 401,
+     "body": {
+      "message": "Invalid token"
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "status": 404,
+     "body": {
+      "message": "Not found"
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "status": 500,
+     "body": null
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2021,
+       "name": "Premier League",
+       "code": "PL",
+       "type": "LEAGUE",
+       "emblem": "https://crests.football-data.org/PL.png"
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "startDate": "2025-08-15"
+        },
+        "id": 500001,
+        "utcDate": "2026-08-21T19:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "startDate": "2025-08-15"
+        },
+        "id": 500002,
+        "utcDate": "2026-08-22T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 0,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "startDate": "2025-08-15"
+        },
+        "id": 500003,
+        "utcDate": "2026-08-29T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 3
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "startDate": "2025-08-15"
+        },
+        "id": 500004,
+        "utcDate": "2026-08-30T15:30:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 2
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "startDate": "2025-08-15"
+        },
+        "id": 500005,
+        "utcDate": "2027-01-10T15:00:00Z",
+        "status": "TIMED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "startDate": "2025-08-15"
+        },
+        "id": 500006,
+        "utcDate": "2027-01-11T15:00:00Z",
+        "status": "SCHEDULED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2014,
+       "name": "Another League"
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500001,
+        "utcDate": "2026-08-21T19:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500002,
+        "utcDate": "2026-08-22T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 0,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500003,
+        "utcDate": "2026-08-29T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 3
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500004,
+        "utcDate": "2026-08-30T15:30:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 2
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500005,
+        "utcDate": "2027-01-10T15:00:00Z",
+        "status": "TIMED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500006,
+        "utcDate": "2027-01-11T15:00:00Z",
+        "status": "SCHEDULED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2021,
+       "name": "Premier League",
+       "code": "PL",
+       "type": "LEAGUE",
+       "emblem": "https://crests.football-data.org/PL.png"
+      },
+      "matches": []
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2021,
+       "name": "Premier League",
+       "code": "PL",
+       "type": "LEAGUE",
+       "emblem": "https://crests.football-data.org/PL.png"
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 600001,
+        "utcDate": "2026-09-05T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "score": {
+         "duration": "PENALTY_SHOOTOUT",
+         "fullTime": {
+          "home": 5,
+          "away": 4
+         },
+         "regularTime": {
+          "home": 1,
+          "away": 1
+         },
+         "extraTime": {
+          "home": 0,
+          "away": 0
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 600002,
+        "utcDate": "2026-09-05T16:30:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "duration": "EXTRA_TIME",
+         "fullTime": {
+          "home": 3,
+          "away": 2
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 600003,
+        "utcDate": "2026-09-06T14:00:00Z",
+        "status": "PAUSED",
+        "matchday": null,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        },
+        "venue": "  Test Ground  "
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 600004,
+        "utcDate": "2026-09-06T16:00:00Z",
+        "status": "SOMETHING_NEW",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2.5,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 600005,
+        "utcDate": "2026-09-07T14:00:00Z",
+        "status": "POSTPONED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Hull City AFC"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "",
+         "shortName": "Short FC"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 600006,
+        "utcDate": "2026-09-08T14:00:00Z",
+        "status": "SCHEDULED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": null,
+         "name": null
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2021,
+       "name": "Premier League",
+       "code": "PL",
+       "type": "LEAGUE",
+       "emblem": "https://crests.football-data.org/PL.png"
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500001,
+        "utcDate": "2026-08-21T19:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500002,
+        "utcDate": "2026-08-22T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 0,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500003,
+        "utcDate": "2026-08-29T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 3
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500004,
+        "utcDate": "2026-08-30T15:30:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 2
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500005,
+        "utcDate": "2027-01-10T15:00:00Z",
+        "status": "TIMED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500006,
+        "utcDate": "2027-01-11T15:00:00Z",
+        "status": "SCHEDULED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "makeStale"
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2021,
+       "name": "Premier League",
+       "code": "PL",
+       "type": "LEAGUE",
+       "emblem": "https://crests.football-data.org/PL.png"
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500001,
+        "utcDate": "2026-08-21T19:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500002,
+        "utcDate": "2026-08-22T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 0,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500003,
+        "utcDate": "2026-08-29T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 3
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500004,
+        "utcDate": null,
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 2
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500005,
+        "utcDate": "2027-01-10T15:00:00Z",
+        "status": "TIMED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500006,
+        "utcDate": "2027-01-11T15:00:00Z",
+        "status": "SCHEDULED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "getProviderStatus"
+  },
+  {
+   "op": "configure",
+   "settings": {
+    "token": ""
+   }
+  },
+  {
+   "op": "makeStale"
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "getProviderInfo"
+  },
+  {
+   "op": "getProviderStatus"
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "configure",
+   "settings": {
+    "requestsPerMinute": 1
+   }
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2021,
+       "name": "Premier League",
+       "code": "PL",
+       "type": "LEAGUE",
+       "emblem": "https://crests.football-data.org/PL.png"
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500001,
+        "utcDate": "2026-08-21T19:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500002,
+        "utcDate": "2026-08-22T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 0,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500003,
+        "utcDate": "2026-08-29T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 3
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500004,
+        "utcDate": "2026-08-30T15:30:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 2
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500005,
+        "utcDate": "2027-01-10T15:00:00Z",
+        "status": "TIMED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500006,
+        "utcDate": "2027-01-11T15:00:00Z",
+        "status": "SCHEDULED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "makeStale"
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "requests"
+  },
+  {
+   "op": "configure",
+   "settings": {
+    "provider": "fixtures"
+   }
+  },
+  {
+   "op": "getSeasonMatches",
+   "project": [
+    "provider",
+    "leagueId",
+    "season",
+    "externalMatchId",
+    "homeTeam",
+    "awayTeam",
+    "kickoffAt",
+    "round"
+   ]
+  },
+  {
+   "op": "getProviderInfo"
+  },
+  {
+   "op": "getProviderStatus"
+  },
+  {
+   "op": "configure",
+   "settings": {}
+  },
+  {
+   "op": "reply",
+   "replies": [
+    {
+     "body": {
+      "filters": {
+       "season": "2026"
+      },
+      "resultSet": {
+       "count": 6
+      },
+      "competition": {
+       "id": 2021,
+       "name": "Premier League",
+       "code": "PL",
+       "type": "LEAGUE",
+       "emblem": "https://crests.football-data.org/PL.png"
+      },
+      "matches": [
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500001,
+        "utcDate": "2026-08-21T19:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 1
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500002,
+        "utcDate": "2026-08-22T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 0,
+          "away": 0
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500003,
+        "utcDate": "2026-08-29T14:00:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 1,
+          "away": 3
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500004,
+        "utcDate": "2026-08-30T15:30:00Z",
+        "status": "FINISHED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "awayTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": 2,
+          "away": 2
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500005,
+        "utcDate": "2027-01-10T15:00:00Z",
+        "status": "TIMED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 57,
+         "name": "Club 57 FC",
+         "shortName": "Club 57",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/57.png"
+        },
+        "awayTeam": {
+         "id": 64,
+         "name": "Club 64 FC",
+         "shortName": "Club 64",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/64.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       },
+       {
+        "area": {
+         "id": 2072,
+         "name": "England",
+         "code": "ENG"
+        },
+        "competition": {
+         "id": 2021,
+         "name": "Premier League",
+         "code": "PL",
+         "type": "LEAGUE",
+         "emblem": "https://crests.football-data.org/PL.png"
+        },
+        "season": {
+         "id": 2400,
+         "startDate": "2026-08-21",
+         "endDate": "2027-05-30",
+         "currentMatchday": 15
+        },
+        "id": 500006,
+        "utcDate": "2027-01-11T15:00:00Z",
+        "status": "SCHEDULED",
+        "matchday": 1,
+        "stage": "REGULAR_SEASON",
+        "homeTeam": {
+         "id": 61,
+         "name": "Club 61 FC",
+         "shortName": "Club 61",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/61.png"
+        },
+        "awayTeam": {
+         "id": 65,
+         "name": "Club 65 FC",
+         "shortName": "Club 65",
+         "tla": "CLB",
+         "crest": "https://crests.football-data.org/65.png"
+        },
+        "score": {
+         "winner": null,
+         "duration": "REGULAR",
+         "fullTime": {
+          "home": null,
+          "away": null
+         },
+         "halfTime": {
+          "home": null,
+          "away": null
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "getSeasonMatches"
+  },
+  {
+   "op": "requests"
+  }
+ ]
+}

@@ -1,0 +1,120 @@
+# Continuous integration for develop and for pull requests into main and develop.
+#
+# No secrets are used: the database password below is a synthetic value for a throwaway
+# PostgreSQL container that exists only for the length of the job. Nothing here deploys,
+# contacts production or calls the football data API (the tests mock every provider reply).
+name: CI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: test
+      # The same target the guard requires locally: loopback, port 5433, database
+      # against_the_odds_test, ordinary role ato_test. The guard is not changed for CI.
+      TEST_DATABASE_URL: postgresql://ato_test:ci-test-synthetic-password@127.0.0.1:5433/against_the_odds_test
+      ADMIN_URL: postgresql://postgres:ci-superuser-synthetic-password@127.0.0.1:5433/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install Python 3.14 and the locked dependencies
+        run: |
+          uv python install 3.14
+          uv sync --locked
+          uv lock --check
+
+      - name: Start PostgreSQL 18 on 127.0.0.1:5433
+        # Host networking, so the server itself listens on loopback port 5433 as the local one
+        # does: after connecting, the test database guard checks the server's own address and
+        # port, which a forwarded service-container port would not satisfy (and the guard is
+        # not relaxed for CI). The time zone is the local server's, because the recorded
+        # Express results contain PostgreSQL's timestamp text in the session time zone.
+        # TCP connections need a SCRAM password, as locally: the image would otherwise trust
+        # every loopback connection (a test checks that a wrong password is refused).
+        run: |
+          docker run --detach --name ci-postgres --network host \
+            --env POSTGRES_PASSWORD=ci-superuser-synthetic-password \
+            --env POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 \
+            postgres:18 -c port=5433 -c listen_addresses=127.0.0.1 -c timezone=America/New_York
+          for attempt in $(seq 1 30); do
+            pg_isready --host 127.0.0.1 --port 5433 --username postgres && break
+            sleep 2
+          done
+          pg_isready --host 127.0.0.1 --port 5433 --username postgres
+
+      - name: Create the test role and database
+        # The same shape as the local test database: an ordinary role (no superuser, no
+        # createdb or createrole, no memberships) that owns only its own database.
+        run: |
+          psql "$ADMIN_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE ato_test LOGIN PASSWORD 'ci-test-synthetic-password';
+          CREATE DATABASE against_the_odds_test OWNER ato_test;
+          SQL
+
+      - name: Lint, format and type check
+        run: |
+          uv run --locked ruff check
+          uv run --locked ruff format --check
+          uv run --locked mypy
+
+      - name: Unit tests (no database, no network)
+        run: env -u APP_ENV -u TEST_DATABASE_URL uv run --locked pytest -q
+
+      - name: All tests on the test database (contract, parity, golden, migrations)
+        run: uv run --locked pytest -q
+
+      - name: Migration snapshots are current
+        run: PYTHONPATH=. uv run --locked python tests/write_catalog_snapshot.py --check
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install, lint and build
+        env:
+          VITE_API_URL: http://localhost:8000
+        run: |
+          npm ci
+          npm run lint
+          npm run build

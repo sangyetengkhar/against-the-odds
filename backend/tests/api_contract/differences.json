@@ -1,0 +1,219 @@
+{
+  "description": "Intentional differences between the Python API and the Express recording in expected_express.json. Hand-written and reviewed: each entry names a scenario step, the reason, and what Python returns instead. A body given here also sets content-length and etag, computed from it with Express's algorithm. A header set to null is absent in Python. Every entry must change the Express record.",
+  "differences": [
+    {
+      "step": "unknown-query",
+      "reason": "Security: the not-found message leaves out the query string, which can hold values (tokens, emails) a client did not mean to have repeated back or logged. Express repeats req.originalUrl.",
+      "python": {
+        "body": "{\"error\":{\"message\":\"Route not found: GET /api/nope\"}}"
+      }
+    },
+    {
+      "step": "preflight-disallowed-known-path",
+      "reason": "Express's router answers OPTIONS on a known path from a disallowed origin with its automatic 200 'GET, HEAD' and an Allow header; FastAPI has no automatic OPTIONS. Python treats it like any other unknown route. No CORS headers are sent in either backend.",
+      "python": {
+        "status": 404,
+        "headers": {
+          "allow": null,
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\"error\":{\"message\":\"Route not found: OPTIONS /api/provider\"}}"
+      }
+    },
+    {
+      "step": "provider-percent-encoded",
+      "reason": "Express matches routes against the raw path, so a percent-encoded letter in a fixed part of the path is not a route. FastAPI matches the decoded path. Clients never encode fixed path segments; reproducing the raw-path matching would need a second router.",
+      "python": {
+        "status": 200,
+        "body": "{\"data\":{\"id\":\"football-data\",\"name\":\"football-data.org\",\"url\":\"https://www.football-data.org\",\"attribution\":\"Football data provided by the Football-Data.org API\",\"competition\":\"PL\",\"leagueId\":2021,\"season\":2026,\"configured\":true}}"
+      }
+    },
+    {
+      "step": "charset-utf16",
+      "reason": "Approved: JSON bodies are UTF-8 only (RFC 8259). Express's body parser also decodes UTF-16 and other utf-* charsets.",
+      "python": {
+        "status": 415,
+        "body": "{\"error\":{\"message\":\"unsupported charset \\\"UTF-16\\\"\"}}"
+      }
+    },
+    {
+      "step": "encoding-gzip",
+      "reason": "Approved: compressed request bodies are refused with 415, which avoids decompression bombs. Express inflates gzip, deflate and br bodies.",
+      "python": {
+        "status": 415,
+        "body": "{\"error\":{\"message\":\"unsupported content encoding \\\"gzip\\\"\"}}"
+      }
+    },
+    {
+      "step": "auth-register",
+      "reason": "Security (approved for 4B): a response that carries a login token is marked Cache-Control: no-store, so no browser, proxy or CDN keeps a copy of the token. Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "no-store"
+        }
+      }
+    },
+    {
+      "step": "auth-login",
+      "reason": "Security (approved for 4B): a response that carries a login token is marked Cache-Control: no-store, so no browser, proxy or CDN keeps a copy of the token. Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "no-store"
+        }
+      }
+    },
+    {
+      "step": "auth-me",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-me-registration-token",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-me-head",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-me-conditional",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-logout",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-me-while-limited",
+      "reason": "Security (approved for 4B): an authenticated response is marked Cache-Control: private, no-cache, so shared caches never store one user's data and browsers revalidate it with the ETag (after authentication). Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "auth-limited-spoofed-forwarded-for",
+      "reason": "Security (approved for 4B): the rate limit counts the connection's own address unless TRUSTED_PROXY_HOPS is set, so a client cannot pick a new address with X-Forwarded-For. Express trusts one proxy hop everywhere (trust proxy 1): without a proxy in front, a client that sends its own X-Forwarded-For gets a fresh counter, as here.",
+      "python": {
+        "status": 429,
+        "body": "{\"error\":{\"message\":\"Too many attempts. Please wait a few minutes and try again\"}}",
+        "headers": {
+          "ratelimit": "limit=20, remaining=0, reset=900",
+          "retry-after": "900"
+        }
+      }
+    },
+    {
+      "step": "predictions-register-second-user",
+      "reason": "Security (approved for 4B): a response that carries a login token is marked Cache-Control: no-store, so no cache keeps a copy. Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "no-store"
+        }
+      }
+    },
+    {
+      "steps": [
+        "predictions-unknown-method",
+        "predictions-unknown-path",
+        "predictions-nested-path",
+        "predictions-list-empty",
+        "predictions-create-invalid-outcome",
+        "predictions-create-score-mismatch",
+        "predictions-create-one-score",
+        "predictions-create-score-out-of-range",
+        "predictions-create-score-fraction",
+        "predictions-create-every-field-invalid",
+        "predictions-create-match-id-text",
+        "predictions-create-match-id-too-large",
+        "predictions-create-match-id-object",
+        "predictions-create-array-body",
+        "predictions-create-no-body",
+        "predictions-create-boolean-score-alone",
+        "predictions-create-match-not-found",
+        "predictions-create-finished",
+        "predictions-create-live",
+        "predictions-create-cancelled",
+        "predictions-create-kicked-off-now",
+        "predictions-create",
+        "predictions-create-duplicate",
+        "predictions-create-converted-values",
+        "predictions-create-boolean-score",
+        "predictions-create-empty-scores",
+        "predictions-list",
+        "predictions-list-head",
+        "predictions-list-conditional",
+        "predictions-list-by-match",
+        "predictions-list-by-match-exponent",
+        "predictions-list-by-match-none",
+        "predictions-list-by-match-text",
+        "predictions-list-by-match-empty",
+        "predictions-list-by-match-zero",
+        "predictions-list-by-match-repeated",
+        "predictions-other-user-create",
+        "predictions-other-user-list",
+        "predictions-other-user-list-by-match",
+        "predictions-other-user-update",
+        "predictions-other-user-delete",
+        "predictions-update",
+        "predictions-update-with-scores",
+        "predictions-update-ignores-match-id",
+        "predictions-update-invalid",
+        "predictions-update-bad-id",
+        "predictions-update-bad-id-and-body",
+        "predictions-update-missing",
+        "predictions-update-missing-invalid-body",
+        "predictions-update-path-case-and-slash",
+        "predictions-delete-bad-id",
+        "predictions-delete-missing",
+        "predictions-delete",
+        "predictions-delete-again",
+        "predictions-delete-hex-id",
+        "predictions-list-after-deletes",
+        "predictions-database-unavailable"
+      ],
+      "reason": "Security (approved for 4B): every response to an authenticated request (any status, 304 included, and the 404 for a path under /api/predictions without a route) is marked Cache-Control: private, no-cache, so shared caches never store one user's predictions and browsers revalidate them with the ETag, after authentication. Express sends no Cache-Control header.",
+      "python": {
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    },
+    {
+      "step": "predictions-list-by-match-too-large",
+      "reason": "Validation (approved for 4D): a matchId beyond PostgreSQL's integer range is refused with the 400 for an invalid matchId. Express checks only for a positive whole number, so PostgreSQL rejects the query (22003) and Express answers 500.",
+      "python": {
+        "status": 400,
+        "body": "{\"error\":{\"message\":\"matchId must be a positive whole number\"}}",
+        "headers": {
+          "cache-control": "private, no-cache"
+        }
+      }
+    }
+  ]
+}

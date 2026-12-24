@@ -1,0 +1,314 @@
+{
+  "constraints": {
+    "matches.matches_away_score_check": "CHECK ((away_score >= 0))",
+    "matches.matches_check": "CHECK ((home_team_id <> away_team_id))",
+    "matches.matches_home_score_check": "CHECK ((home_score >= 0))",
+    "matches.matches_pkey": "PRIMARY KEY (id)",
+    "matches.matches_provider_check": "CHECK (((provider)::text = ANY ((ARRAY['football-data'::character varying, 'api-football'::character varying, 'fixtures'::character varying])::text[])))",
+    "predictions.predictions_match_id_fkey": "FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE",
+    "predictions.predictions_pkey": "PRIMARY KEY (id)",
+    "predictions.predictions_predicted_away_score_check": "CHECK (((predicted_away_score >= 0) AND (predicted_away_score <= 20)))",
+    "predictions.predictions_predicted_home_score_check": "CHECK (((predicted_home_score >= 0) AND (predicted_home_score <= 20)))",
+    "predictions.predictions_predicted_outcome_check": "CHECK (((predicted_outcome)::text = ANY ((ARRAY['HOME'::character varying, 'DRAW'::character varying, 'AWAY'::character varying])::text[])))",
+    "predictions.predictions_score_matches_outcome_check": "CHECK (((predicted_home_score IS NULL) OR (((predicted_outcome)::text = 'HOME'::text) AND (predicted_home_score > predicted_away_score)) OR (((predicted_outcome)::text = 'DRAW'::text) AND (predicted_home_score = predicted_away_score)) OR (((predicted_outcome)::text = 'AWAY'::text) AND (predicted_home_score < predicted_away_score))))",
+    "predictions.predictions_score_pair_check": "CHECK (((predicted_home_score IS NULL) = (predicted_away_score IS NULL)))",
+    "predictions.predictions_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+    "predictions.predictions_user_match_key": "UNIQUE (user_id, match_id)",
+    "users.users_name_check": "CHECK ((char_length(TRIM(BOTH FROM name)) >= 2))",
+    "users.users_pkey": "PRIMARY KEY (id)"
+  },
+  "description": "Catalog of the schema at revision 0001_baseline: written by tests/write_catalog_snapshot.py from PostgreSQL after upgrading an empty database. Never edit by hand.",
+  "functions": [],
+  "indexes": {
+    "matches_away_team_idx": "CREATE INDEX matches_away_team_idx ON public.matches USING btree (away_team_id)",
+    "matches_home_team_idx": "CREATE INDEX matches_home_team_idx ON public.matches USING btree (home_team_id)",
+    "matches_pkey": "CREATE UNIQUE INDEX matches_pkey ON public.matches USING btree (id)",
+    "matches_provider_external_id_key": "CREATE UNIQUE INDEX matches_provider_external_id_key ON public.matches USING btree (provider, external_match_id)",
+    "matches_provider_league_season_kickoff_idx": "CREATE INDEX matches_provider_league_season_kickoff_idx ON public.matches USING btree (provider, league_id, season, kickoff_at)",
+    "predictions_pkey": "CREATE UNIQUE INDEX predictions_pkey ON public.predictions USING btree (id)",
+    "predictions_user_idx": "CREATE INDEX predictions_user_idx ON public.predictions USING btree (user_id)",
+    "predictions_user_match_key": "CREATE UNIQUE INDEX predictions_user_match_key ON public.predictions USING btree (user_id, match_id)",
+    "users_email_lower_key": "CREATE UNIQUE INDEX users_email_lower_key ON public.users USING btree (lower((email)::text))",
+    "users_pkey": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+  },
+  "otherRelations": {},
+  "sequences": {
+    "matches_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "matches.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "predictions_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "predictions.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "users_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "users.id",
+      "start": 1,
+      "type": "integer"
+    }
+  },
+  "tables": {
+    "matches": {
+      "columns": {
+        "away_score": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "away_team": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(120)"
+        },
+        "away_team_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "away_team_logo": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "competition": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(120)"
+        },
+        "competition_logo": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "external_match_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "home_score": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "home_team": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(120)"
+        },
+        "home_team_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "home_team_logo": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "id": {
+          "default": "nextval('matches_id_seq'::regclass)",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "kickoff_at": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "league_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "provider": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(20)"
+        },
+        "round": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "character varying(80)"
+        },
+        "season": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "status": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(10)"
+        },
+        "updated_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "venue": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "character varying(160)"
+        }
+      },
+      "rowSecurity": false
+    },
+    "predictions": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": "nextval('predictions_id_seq'::regclass)",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "match_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "predicted_away_score": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "predicted_home_score": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "predicted_outcome": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(4)"
+        },
+        "updated_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "user_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "users": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "email": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(255)"
+        },
+        "id": {
+          "default": "nextval('users_id_seq'::regclass)",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(60)"
+        },
+        "password_hash": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(255)"
+        }
+      },
+      "rowSecurity": false
+    }
+  },
+  "triggers": [],
+  "types": []
+}

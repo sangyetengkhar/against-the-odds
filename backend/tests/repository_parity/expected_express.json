@@ -1,0 +1,663 @@
+{
+  "description": "Recorded by express_repositories.mjs from the unchanged Express models. Never edit by hand.",
+  "steps": [
+    {
+      "op": "createUser",
+      "result": {
+        "id": 1,
+        "name": "Synthetic Alice",
+        "email": "Alice.Synthetic@Example.Invalid",
+        "createdAt": "<set by NOW()>"
+      }
+    },
+    {
+      "op": "createUser",
+      "result": {
+        "id": 2,
+        "name": "Synthetic Bob",
+        "email": "bob.synthetic@example.invalid",
+        "createdAt": "<set by NOW()>"
+      }
+    },
+    {
+      "op": "createUser",
+      "error": "23505"
+    },
+    {
+      "op": "createUser",
+      "error": "23514"
+    },
+    {
+      "op": "createUser",
+      "result": {
+        "id": 5,
+        "name": "Robert'); DROP TABLE users;--",
+        "email": "injection@example.invalid",
+        "createdAt": "<set by NOW()>"
+      }
+    },
+    {
+      "op": "emailExists",
+      "result": true
+    },
+    {
+      "op": "emailExists",
+      "result": false
+    },
+    {
+      "op": "emailExists",
+      "result": false
+    },
+    {
+      "op": "findUserWithHashByEmail",
+      "result": {
+        "id": 1,
+        "name": "Synthetic Alice",
+        "email": "Alice.Synthetic@Example.Invalid",
+        "createdAt": "<set by NOW()>",
+        "passwordHash": "synthetic-hash-alice"
+      }
+    },
+    {
+      "op": "findUserWithHashByEmail",
+      "result": null
+    },
+    {
+      "op": "findUserById",
+      "result": {
+        "id": 2,
+        "name": "Synthetic Bob",
+        "email": "bob.synthetic@example.invalid",
+        "createdAt": "<set by NOW()>"
+      }
+    },
+    {
+      "op": "findUserById",
+      "result": null
+    },
+    {
+      "op": "findUserById",
+      "result": {
+        "id": 5,
+        "name": "Robert'); DROP TABLE users;--",
+        "email": "injection@example.invalid",
+        "createdAt": "<set by NOW()>"
+      }
+    },
+    {
+      "op": "upsertMatches",
+      "result": 5
+    },
+    {
+      "op": "upsertMatches",
+      "result": 0
+    },
+    {
+      "op": "findMatchesBySeason",
+      "result": [
+        {
+          "id": 3,
+          "provider": "football-data",
+          "externalMatchId": 5003,
+          "leagueId": 2021,
+          "season": 2026,
+          "competition": "Synthetic League",
+          "competitionLogo": null,
+          "round": "Matchday 1",
+          "venue": "Robert'); DROP TABLE matches;--",
+          "homeTeamId": 12,
+          "homeTeam": "Ashford Rovers",
+          "homeTeamLogo": null,
+          "awayTeamId": 13,
+          "awayTeam": "Kingsmere United",
+          "awayTeamLogo": null,
+          "kickoffAt": "2026-01-15T11:30:00.000Z",
+          "status": "FT",
+          "homeScore": 0,
+          "awayScore": 0,
+          "updatedAt": "<set by NOW()>"
+        },
+        {
+          "id": 1,
+          "provider": "football-data",
+          "externalMatchId": 5001,
+          "leagueId": 2021,
+          "season": 2026,
+          "competition": "Synthetic League",
+          "competitionLogo": null,
+          "round": "Matchday 2",
+          "venue": null,
+          "homeTeamId": 11,
+          "homeTeam": "Northbridge FC",
+          "homeTeamLogo": null,
+          "awayTeamId": 12,
+          "awayTeam": "Ashford Rovers",
+          "awayTeamLogo": null,
+          "kickoffAt": "2026-08-21T19:00:00.000Z",
+          "status": "NS",
+          "homeScore": null,
+          "awayScore": null,
+          "updatedAt": "<set by NOW()>"
+        },
+        {
+          "id": 2,
+          "provider": "football-data",
+          "externalMatchId": 5002,
+          "leagueId": 2021,
+          "season": 2026,
+          "competition": "Synthetic League",
+          "competitionLogo": "https://example.invalid/league.png",
+          "round": "Matchday 2",
+          "venue": "Synthetic Park",
+          "homeTeamId": 13,
+          "homeTeam": "Kingsmere United",
+          "homeTeamLogo": "https://example.invalid/13.png",
+          "awayTeamId": 14,
+          "awayTeam": "Harbour City",
+          "awayTeamLogo": "https://example.invalid/14.png",
+          "kickoffAt": "2026-08-21T19:00:00.000Z",
+          "status": "FT",
+          "homeScore": 2,
+          "awayScore": 1,
+          "updatedAt": "<set by NOW()>"
+        }
+      ]
+    },
+    {
+      "op": "findMatchesBySeason",
+      "result": [
+        {
+          "id": 4,
+          "provider": "api-football",
+          "externalMatchId": 5001,
+          "leagueId": 39,
+          "season": 2026,
+          "competition": "Old Provider League",
+          "competitionLogo": null,
+          "round": "Regular Season - 1",
+          "venue": null,
+          "homeTeamId": 11,
+          "homeTeam": "Northbridge FC",
+          "homeTeamLogo": null,
+          "awayTeamId": 12,
+          "awayTeam": "Ashford Rovers",
+          "awayTeamLogo": null,
+          "kickoffAt": "2026-08-21T19:00:00.000Z",
+          "status": "NS",
+          "homeScore": null,
+          "awayScore": null,
+          "updatedAt": "<set by NOW()>"
+        }
+      ]
+    },
+    {
+      "op": "findMatchesBySeason",
+      "result": []
+    },
+    {
+      "op": "upsertMatches",
+      "result": 1
+    },
+    {
+      "op": "findMatchById",
+      "result": {
+        "id": 1,
+        "provider": "football-data",
+        "externalMatchId": 5001,
+        "leagueId": 2021,
+        "season": 2026,
+        "competition": "Synthetic League (renamed)",
+        "competitionLogo": null,
+        "round": "Matchday 2",
+        "venue": "Synthetic Ground",
+        "homeTeamId": 11,
+        "homeTeam": "Northbridge",
+        "homeTeamLogo": null,
+        "awayTeamId": 12,
+        "awayTeam": "Ashford Rovers",
+        "awayTeamLogo": null,
+        "kickoffAt": "2026-08-21T19:30:00.000Z",
+        "status": "FT",
+        "homeScore": 1,
+        "awayScore": 2,
+        "updatedAt": "<set by NOW()>"
+      }
+    },
+    {
+      "op": "findMatchById",
+      "result": {
+        "id": 4,
+        "provider": "api-football",
+        "externalMatchId": 5001,
+        "leagueId": 39,
+        "season": 2026,
+        "competition": "Old Provider League",
+        "competitionLogo": null,
+        "round": "Regular Season - 1",
+        "venue": null,
+        "homeTeamId": 11,
+        "homeTeam": "Northbridge FC",
+        "homeTeamLogo": null,
+        "awayTeamId": 12,
+        "awayTeam": "Ashford Rovers",
+        "awayTeamLogo": null,
+        "kickoffAt": "2026-08-21T19:00:00.000Z",
+        "status": "NS",
+        "homeScore": null,
+        "awayScore": null,
+        "updatedAt": "<set by NOW()>"
+      }
+    },
+    {
+      "op": "findMatchById",
+      "result": null
+    },
+    {
+      "op": "getLastSyncedAt",
+      "result": "<set by NOW()>"
+    },
+    {
+      "op": "getLastSyncedAt",
+      "result": null
+    },
+    {
+      "op": "upsertMatches",
+      "error": "23514"
+    },
+    {
+      "op": "upsertMatches",
+      "error": "23502"
+    },
+    {
+      "op": "upsertMatches",
+      "error": "23514"
+    },
+    {
+      "op": "upsertMatches",
+      "error": "23514"
+    },
+    {
+      "op": "findMatchesBySeason",
+      "result": [
+        {
+          "id": 3,
+          "provider": "football-data",
+          "externalMatchId": 5003,
+          "leagueId": 2021,
+          "season": 2026,
+          "competition": "Synthetic League",
+          "competitionLogo": null,
+          "round": "Matchday 1",
+          "venue": "Robert'); DROP TABLE matches;--",
+          "homeTeamId": 12,
+          "homeTeam": "Ashford Rovers",
+          "homeTeamLogo": null,
+          "awayTeamId": 13,
+          "awayTeam": "Kingsmere United",
+          "awayTeamLogo": null,
+          "kickoffAt": "2026-01-15T11:30:00.000Z",
+          "status": "FT",
+          "homeScore": 0,
+          "awayScore": 0,
+          "updatedAt": "<set by NOW()>"
+        },
+        {
+          "id": 2,
+          "provider": "football-data",
+          "externalMatchId": 5002,
+          "leagueId": 2021,
+          "season": 2026,
+          "competition": "Synthetic League",
+          "competitionLogo": "https://example.invalid/league.png",
+          "round": "Matchday 2",
+          "venue": "Synthetic Park",
+          "homeTeamId": 13,
+          "homeTeam": "Kingsmere United",
+          "homeTeamLogo": "https://example.invalid/13.png",
+          "awayTeamId": 14,
+          "awayTeam": "Harbour City",
+          "awayTeamLogo": "https://example.invalid/14.png",
+          "kickoffAt": "2026-08-21T19:00:00.000Z",
+          "status": "FT",
+          "homeScore": 2,
+          "awayScore": 1,
+          "updatedAt": "<set by NOW()>"
+        },
+        {
+          "id": 1,
+          "provider": "football-data",
+          "externalMatchId": 5001,
+          "leagueId": 2021,
+          "season": 2026,
+          "competition": "Synthetic League (renamed)",
+          "competitionLogo": null,
+          "round": "Matchday 2",
+          "venue": "Synthetic Ground",
+          "homeTeamId": 11,
+          "homeTeam": "Northbridge",
+          "homeTeamLogo": null,
+          "awayTeamId": 12,
+          "awayTeam": "Ashford Rovers",
+          "awayTeamLogo": null,
+          "kickoffAt": "2026-08-21T19:30:00.000Z",
+          "status": "FT",
+          "homeScore": 1,
+          "awayScore": 2,
+          "updatedAt": "<set by NOW()>"
+        }
+      ]
+    },
+    {
+      "op": "createPrediction",
+      "result": 1
+    },
+    {
+      "op": "createPrediction",
+      "result": 2
+    },
+    {
+      "op": "createPrediction",
+      "result": 3
+    },
+    {
+      "op": "createPrediction",
+      "result": 4
+    },
+    {
+      "op": "createPrediction",
+      "error": "23505"
+    },
+    {
+      "op": "createPrediction",
+      "error": "23503"
+    },
+    {
+      "op": "createPrediction",
+      "error": "23503"
+    },
+    {
+      "op": "createPrediction",
+      "error": "23514"
+    },
+    {
+      "op": "createPrediction",
+      "error": "23514"
+    },
+    {
+      "op": "createPrediction",
+      "error": "23514"
+    },
+    {
+      "op": "createPrediction",
+      "error": "23514"
+    },
+    {
+      "op": "findPredictionsByUser",
+      "result": [
+        {
+          "id": 1,
+          "predictedOutcome": "HOME",
+          "predictedHomeScore": 2,
+          "predictedAwayScore": 1,
+          "createdAt": "<set by NOW()>",
+          "updatedAt": "<set by NOW()>",
+          "match": {
+            "id": 1,
+            "externalMatchId": 5001,
+            "competition": "Synthetic League (renamed)",
+            "competitionLogo": null,
+            "round": "Matchday 2",
+            "homeTeam": "Northbridge",
+            "homeTeamLogo": null,
+            "awayTeam": "Ashford Rovers",
+            "awayTeamLogo": null,
+            "kickoffAt": "2026-08-21T15:30:00-04:00",
+            "status": "FT",
+            "homeScore": 1,
+            "awayScore": 2
+          }
+        },
+        {
+          "id": 2,
+          "predictedOutcome": "DRAW",
+          "predictedHomeScore": null,
+          "predictedAwayScore": null,
+          "createdAt": "<set by NOW()>",
+          "updatedAt": "<set by NOW()>",
+          "match": {
+            "id": 3,
+            "externalMatchId": 5003,
+            "competition": "Synthetic League",
+            "competitionLogo": null,
+            "round": "Matchday 1",
+            "homeTeam": "Ashford Rovers",
+            "homeTeamLogo": null,
+            "awayTeam": "Kingsmere United",
+            "awayTeamLogo": null,
+            "kickoffAt": "2026-01-15T06:30:00-05:00",
+            "status": "FT",
+            "homeScore": 0,
+            "awayScore": 0
+          }
+        }
+      ]
+    },
+    {
+      "op": "findPredictionsByUser",
+      "result": [
+        {
+          "id": 3,
+          "predictedOutcome": "AWAY",
+          "predictedHomeScore": 0,
+          "predictedAwayScore": 3,
+          "createdAt": "<set by NOW()>",
+          "updatedAt": "<set by NOW()>",
+          "match": {
+            "id": 1,
+            "externalMatchId": 5001,
+            "competition": "Synthetic League (renamed)",
+            "competitionLogo": null,
+            "round": "Matchday 2",
+            "homeTeam": "Northbridge",
+            "homeTeamLogo": null,
+            "awayTeam": "Ashford Rovers",
+            "awayTeamLogo": null,
+            "kickoffAt": "2026-08-21T15:30:00-04:00",
+            "status": "FT",
+            "homeScore": 1,
+            "awayScore": 2
+          }
+        },
+        {
+          "id": 4,
+          "predictedOutcome": "HOME",
+          "predictedHomeScore": 2,
+          "predictedAwayScore": 0,
+          "createdAt": "<set by NOW()>",
+          "updatedAt": "<set by NOW()>",
+          "match": {
+            "id": 2,
+            "externalMatchId": 5002,
+            "competition": "Synthetic League",
+            "competitionLogo": "https://example.invalid/league.png",
+            "round": "Matchday 2",
+            "homeTeam": "Kingsmere United",
+            "homeTeamLogo": "https://example.invalid/13.png",
+            "awayTeam": "Harbour City",
+            "awayTeamLogo": "https://example.invalid/14.png",
+            "kickoffAt": "2026-08-21T15:00:00-04:00",
+            "status": "FT",
+            "homeScore": 2,
+            "awayScore": 1
+          }
+        }
+      ]
+    },
+    {
+      "op": "findPredictionsByUser",
+      "result": []
+    },
+    {
+      "op": "findPredictionForUserAndMatch",
+      "result": {
+        "id": 1,
+        "predictedOutcome": "HOME",
+        "predictedHomeScore": 2,
+        "predictedAwayScore": 1,
+        "createdAt": "<set by NOW()>",
+        "updatedAt": "<set by NOW()>",
+        "match": {
+          "id": 1,
+          "externalMatchId": 5001,
+          "competition": "Synthetic League (renamed)",
+          "competitionLogo": null,
+          "round": "Matchday 2",
+          "homeTeam": "Northbridge",
+          "homeTeamLogo": null,
+          "awayTeam": "Ashford Rovers",
+          "awayTeamLogo": null,
+          "kickoffAt": "2026-08-21T15:30:00-04:00",
+          "status": "FT",
+          "homeScore": 1,
+          "awayScore": 2
+        }
+      }
+    },
+    {
+      "op": "findPredictionForUserAndMatch",
+      "result": null
+    },
+    {
+      "op": "findPredictionById",
+      "result": {
+        "id": 3,
+        "userId": 2,
+        "matchId": 1
+      }
+    },
+    {
+      "op": "findPredictionById",
+      "result": null
+    },
+    {
+      "op": "findPredictionWithMatch",
+      "result": {
+        "id": 3,
+        "predictedOutcome": "AWAY",
+        "predictedHomeScore": 0,
+        "predictedAwayScore": 3,
+        "createdAt": "<set by NOW()>",
+        "updatedAt": "<set by NOW()>",
+        "match": {
+          "id": 1,
+          "externalMatchId": 5001,
+          "competition": "Synthetic League (renamed)",
+          "competitionLogo": null,
+          "round": "Matchday 2",
+          "homeTeam": "Northbridge",
+          "homeTeamLogo": null,
+          "awayTeam": "Ashford Rovers",
+          "awayTeamLogo": null,
+          "kickoffAt": "2026-08-21T15:30:00-04:00",
+          "status": "FT",
+          "homeScore": 1,
+          "awayScore": 2
+        }
+      }
+    },
+    {
+      "op": "findPredictionWithMatch",
+      "result": null
+    },
+    {
+      "op": "findPredictionWithMatch",
+      "result": null
+    },
+    {
+      "op": "updatePrediction",
+      "result": true
+    },
+    {
+      "op": "updatePrediction",
+      "result": false
+    },
+    {
+      "op": "updatePrediction",
+      "result": false
+    },
+    {
+      "op": "updatePrediction",
+      "error": "23514"
+    },
+    {
+      "op": "findPredictionWithMatch",
+      "result": {
+        "id": 1,
+        "predictedOutcome": "AWAY",
+        "predictedHomeScore": 1,
+        "predictedAwayScore": 2,
+        "createdAt": "<set by NOW()>",
+        "updatedAt": "<set by NOW()>",
+        "match": {
+          "id": 1,
+          "externalMatchId": 5001,
+          "competition": "Synthetic League (renamed)",
+          "competitionLogo": null,
+          "round": "Matchday 2",
+          "homeTeam": "Northbridge",
+          "homeTeamLogo": null,
+          "awayTeam": "Ashford Rovers",
+          "awayTeamLogo": null,
+          "kickoffAt": "2026-08-21T15:30:00-04:00",
+          "status": "FT",
+          "homeScore": 1,
+          "awayScore": 2
+        }
+      }
+    },
+    {
+      "op": "deletePrediction",
+      "result": false
+    },
+    {
+      "op": "deletePrediction",
+      "result": true
+    },
+    {
+      "op": "deletePrediction",
+      "result": false
+    },
+    {
+      "op": "findPredictionsByUser",
+      "result": [
+        {
+          "id": 2,
+          "predictedOutcome": "DRAW",
+          "predictedHomeScore": null,
+          "predictedAwayScore": null,
+          "createdAt": "<set by NOW()>",
+          "updatedAt": "<set by NOW()>",
+          "match": {
+            "id": 3,
+            "externalMatchId": 5003,
+            "competition": "Synthetic League",
+            "competitionLogo": null,
+            "round": "Matchday 1",
+            "homeTeam": "Ashford Rovers",
+            "homeTeamLogo": null,
+            "awayTeam": "Kingsmere United",
+            "awayTeamLogo": null,
+            "kickoffAt": "2026-01-15T06:30:00-05:00",
+            "status": "FT",
+            "homeScore": 0,
+            "awayScore": 0
+          }
+        }
+      ]
+    },
+    {
+      "op": "health",
+      "result": true
+    }
+  ]
+}

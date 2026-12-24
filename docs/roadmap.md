@@ -1,0 +1,106 @@
+# Version 2 roadmap
+
+Against the Odds is growing from a university project into a football analytics and prediction
+platform. This roadmap states goals, not commitments: each phase is planned in detail, and
+approved, before work on it starts. Progress is tracked with
+[GitHub milestones](https://github.com/sangyetengkhar/against-the-odds/milestones).
+
+Guiding rules for every phase:
+
+- The live app keeps working. Production changes only happen in planned releases.
+- Claims about accuracy are measured (backtesting on past seasons, with calibration) before they
+  are published, and the README describes the model as it really is.
+- Prefer free-tier infrastructure and licence-friendly data; a paid service is added only when a
+  feature needs it.
+- One modular application (see [architecture.md](architecture.md)); training runs offline,
+  separate from the web app.
+
+## Phase 0: Foundation and preparation (complete on `develop`)
+
+- Version 1 preserved as the v1.0.0 release; `main`/`develop` branching; branch protection.
+- Isolated local development and test databases with strict safeguards for tests.
+- Node 26 for the frontend; private development standards.
+- Backend rebuilt in Python (FastAPI) with the same API, accounts, data and prediction results as
+  version 1, checked against recordings of the Express backend; Express removed from `develop`.
+- Alembic migrations with a baseline that can adopt the existing production schema.
+- Continuous integration on GitHub Actions.
+- Architecture, data provider review, this roadmap and a release checklist.
+
+Still open from Phase 0: the first version 2 production release. Its preparation is done on
+`develop` (production database rules, a hard time limit for provider requests, the release
+migration command, the Render configuration, a licensing review, and a local rehearsal of the
+release and its rollback); carrying it out follows the [release checklist](release-checklist.md)
+and needs its own approval.
+
+## Phase 1: Football data infrastructure
+
+Goal: reliable, well-licensed football data in PostgreSQL that later phases can build on.
+
+- Choose data sources per need, using the [provider review](football-data-providers.md).
+- Source-aware ingestion: every row records its source, licence and retrieval time.
+- Historical results for several seasons, enough for Elo ratings and backtesting.
+- More competitions behind the same API, without mixing provider scopes.
+- Teams, players and squads as first-class data where a source allows it.
+- Data quality checks (duplicates, missing results, changed fixtures) and repeatable imports.
+
+## Phase 2: Advanced prediction engine and machine learning
+
+Goal: better forecasts, proven by measurement.
+
+- A backtesting harness that replays past seasons and scores forecasts (log loss, Brier score,
+  calibration) against the current model as the baseline.
+- New factors and models (see below), each added only if it improves the backtest.
+- Machine learning experiments trained offline; the production app loads results or parameters
+  and never trains.
+- Versioned models, so every stored forecast says which model produced it.
+
+## Phase 3: Analytics and user interface
+
+Goal: make the analysis useful and readable.
+
+- Richer match, team and player pages built on Phase 1 data.
+- Charts that explain each forecast and show model accuracy over time.
+- An approved redesign, if wanted, keeping accessibility and mobile support.
+
+## Phase 4: Personalization and community
+
+Goal: give users a reason to come back.
+
+- Personal statistics and history of their predictions against the model.
+- Favourite teams and competitions.
+- Optional social features such as leagues among friends and leaderboards, with moderation and
+  privacy designed in from the start.
+
+## Phase 5: Production readiness and expansion
+
+Goal: run reliably for more users and more competitions.
+
+- Monitoring, error reporting, backups and documented recovery.
+- A staging environment and automated release checks.
+- Performance and cost review of hosting and data plans; scale only where measured.
+- Security review (password hashing beyond 72 bytes, token rotation, dependency updates).
+
+## Future prediction factors
+
+These are research goals for Phase 2 and later, not features of the current model. Each depends
+on data that Phase 1 must provide.
+
+| Factor | Data it needs |
+| --- | --- |
+| Team form and historical performance | Results (have) and multiple seasons of history |
+| Elo ratings | Historical results |
+| Poisson-based models (refined, for example Dixon-Coles) | Historical scores |
+| Expected goals where available | xG data (paid, or offline research data) |
+| Injuries and suspensions | Availability data |
+| Missing key players | Players, minutes and availability |
+| New signings and transfers | Transfer data |
+| Team chemistry and lineup continuity | Lineups over time |
+| New managers and managerial changes | Manager tenures |
+| Stadium changes | Venue per match |
+| Competition importance | Competition and stage, league tables |
+| Competition-specific team strengths | Results by competition |
+| Two-leg ties and aggregate-score incentives | Knockout ties, first-leg results |
+| Fatigue, rest and rotation | Fixture dates across competitions, lineups |
+| Historical tendencies | Long history (for example head-to-head, venue records) |
+| Backtesting and probability calibration | Historical results and stored forecasts |
+| Machine learning experiments | All of the above, trained offline |
