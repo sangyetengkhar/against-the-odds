@@ -1,31 +1,67 @@
-# Render Blueprint for the Express API (the React client is deployed on Vercel).
-# Rollback to V1 (docs/release-checklist.md section 9): the service runs server/ again. backend/
-# stays in the repository, unused by Render, so CI keeps its required checks.
-# In Render: New + → Blueprint → pick this repository. You'll be asked for the `sync: false` values.
+# Render Blueprint for the API (the React client is deployed on Vercel).
+#
+# V2: the FastAPI backend in backend/. This file only takes effect when develop is released to
+# main (docs/release-checklist.md); until then production runs V1 (Express) from main, whose
+# render.yaml is unchanged. The existing service keeps its name, URL and environment values:
+# variables marked `sync: false` are never overwritten by a Blueprint sync.
 services:
   - type: web
     name: against-the-odds-api
-    runtime: node
+    runtime: python
     plan: free
     region: virginia
-    rootDir: server
-    # db:init runs database/schema.sql, which is idempotent (IF NOT EXISTS), so it is safe on every deploy.
-    buildCommand: npm ci && npm run db:init
-    startCommand: npm start
+    rootDir: backend
+    # uv is added because backend/uv.lock exists. Production dependencies only, exactly as locked.
+    # The database is never migrated here: migrations run once, by hand, with the release command
+    # (backend/migrations/README.md), and schema.sql no longer runs on every deploy.
+    buildCommand: uv sync --locked --no-dev
+    # One worker: the login rate limit and the football sync state live in memory per process.
+    # --no-proxy-headers: the app counts proxy hops itself (TRUSTED_PROXY_HOPS); Render sets
+    # FORWARDED_ALLOW_IPS="*", which must not make Uvicorn trust X-Forwarded-For from anyone.
+    # --no-access-log: Uvicorn's access log would write query strings. --no-server-header: as V1.
+    # --no-sync: start what the build installed, without re-resolving (no dev dependencies).
+    startCommand: >-
+      uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+      --no-server-header --no-access-log --no-proxy-headers
     healthCheckPath: /api/health
+    # Deploy every commit to main (the service's setting before the release). Render applies this
+    # value on every Blueprint sync, so a release that pauses auto-deploy must turn it off again
+    # after the sync (docs/release-checklist.md).
+    autoDeployTrigger: commit
     envVars:
-      - key: NODE_ENV
+      - key: PYTHON_VERSION
+        value: "3.14.10"
+      - key: UV_VERSION
+        value: "0.13.13" # the version CI uses
+      # backend/pyproject.toml makes uv use only uv-managed Python and never download one (local
+      # development). On Render, use Render's own Python 3.14.10 instead: UV_NO_MANAGED_PYTHON
+      # overrides pyproject.toml. Render's Python build sets this variable itself (undocumented;
+      # found in the first release attempt, 24 Dec 2026), and uv refuses it together with
+      # UV_PYTHON_PREFERENCE ("cannot be used with --python-preference"), so never set
+      # UV_PYTHON_PREFERENCE here. Setting it here too keeps the build independent of Render's
+      # internal variable and applies it at runtime, where `uv run` would otherwise warn that the
+      # environment does not meet the "only managed" preference.
+      - key: UV_NO_MANAGED_PYTHON
+        value: "1"
+      - key: APP_ENV
         value: production
-      - key: NODE_VERSION
-        value: "22"
-      - key: DATABASE_URL # Neon connection string (ends with ?sslmode=require)
+      # Neon's direct or pooled endpoint with sslmode=verify-full (V1 accepts it too); no
+      # sslrootcert (the system CA bundle is used). Set in the dashboard, never in this file.
+      - key: DATABASE_URL
         sync: false
-      # sync: false (not generateValue) so a sync never replaces the existing secret: a new one
-      # would sign every user out. This is the only difference from v1.0.0's render.yaml.
+      # The existing production secret, unchanged (it must be at least 32 bytes). Never
+      # generateValue: a new secret would sign every user out.
       - key: JWT_SECRET
         sync: false
-      - key: CLIENT_ORIGIN # your Vercel URL, e.g. https://against-the-odds.vercel.app
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CLIENT_ORIGIN # https://againsttheodds.vercel.app
         sync: false
+      # 0 until Render's proxy behaviour is verified (release checklist, decision D5): the app
+      # then counts login attempts by the connection peer (Render's proxy), so all clients share
+      # the login limit. Set "1" (V1's `trust proxy 1`) only after the X-Forwarded-For check.
+      - key: TRUSTED_PROXY_HOPS
+        value: "0"
       - key: FOOTBALL_PROVIDER
         value: football-data
       - key: FOOTBALL_DATA_ORG_TOKEN # football-data.org token (free plan)
@@ -36,5 +72,10 @@ services:
         value: "2026"
       - key: FOOTBALL_CACHE_TTL_MINUTES
         value: "60"
+      # Off at cutover (decision D4): V2 serves the data V1 saved, with a warning. Set "true" in a
+      # reviewed change once the provider usage rights and Render's connectivity are confirmed;
+      # then V2 replaces V1's sync (only the production service calls football-data.org).
+      - key: FOOTBALL_SYNC_ENABLED
+        value: "false"
       - key: LOCK_STARTED_MATCHES
         value: "true"
