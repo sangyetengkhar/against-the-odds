@@ -64,6 +64,7 @@ def settings_for(url: str) -> Settings:
     return Settings(
         _env_file=None,
         app_env="production",
+        test_database_url=None,
         database_url=SecretStr(url),
         jwt_secret=SecretStr("synthetic-jwt-secret-for-the-release-rehearsal"),
         client_origin="https://againsttheodds.vercel.app",

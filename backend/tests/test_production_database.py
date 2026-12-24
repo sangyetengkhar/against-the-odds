@@ -43,8 +43,11 @@ ORIGIN = "https://againsttheodds.vercel.app"
 
 
 def production_settings(database_url: str | None = NEON, **overrides: Any) -> Settings:
+    # Every setting the checks read is given explicitly: CI exports TEST_DATABASE_URL (and APP_ENV)
+    # for the database tests, and pydantic would otherwise read them from the environment.
     values: dict[str, Any] = {
         "app_env": "production",
+        "test_database_url": None,
         "database_url": None if database_url is None else SecretStr(database_url),
         "jwt_secret": SecretStr(JWT_SECRET),
         "client_origin": ORIGIN,
@@ -324,7 +327,11 @@ def test_incomplete_production_settings_are_refused(overrides: dict[str, Any], p
 
 def test_the_client_origin_and_proxy_hops_must_be_chosen_explicitly() -> None:
     settings = Settings(
-        _env_file=None, app_env="production", database_url=SecretStr(NEON), jwt_secret=SecretStr(JWT_SECRET)
+        _env_file=None,
+        app_env="production",
+        test_database_url=None,
+        database_url=SecretStr(NEON),
+        jwt_secret=SecretStr(JWT_SECRET),
     )
     problems = production_problems(settings)
     assert "CLIENT_ORIGIN must be set to the frontend's origin" in problems
