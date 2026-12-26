@@ -45,6 +45,9 @@ BASELINE: Final = "0001_baseline"
 APPLICATION_TABLES: Final = ("users", "matches", "predictions")
 # Every table the migrations create, in an order in which they can be listed or dropped together.
 CANONICAL_TABLES: Final = (
+    "stage_groups",
+    "fixture_rulings",
+    "standings_adjustments",
     "data_issues",
     "fixture_results",
     "fixture_schedules",

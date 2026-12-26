@@ -5,17 +5,13 @@ team list applies. The complete import runs when OPENFOOTBALL_FILES names a fold
 pinned files (see import_openfootball.py); CI does not download them.
 """
 
-import json
-import os
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from hashlib import sha256
-from pathlib import Path
 from typing import Any, cast
 
 import psycopg
 import pytest
-from canonical_support import counts, rows
+from canonical_support import counts, cup_file, entry, league_file, needs_pinned_files, pinned_files, rows
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import DBAPIError
 
@@ -33,7 +29,7 @@ from app.canonical.fixtures import (
 )
 from app.canonical.import_openfootball import import_openfootball, read_teams
 from app.canonical.ingestion import ImportResult, IngestionError
-from app.canonical.openfootball import SourceFile, read_football_txt, read_manifest
+from app.canonical.openfootball import SourceFile
 from app.canonical.report import map_existing_matches, season_differences, write_report
 from app.canonical.sources import SourcePermissionError
 from app.db.engine import Database
@@ -44,55 +40,6 @@ pytestmark = pytest.mark.database
 Files = list[tuple[SourceFile, bytes]]
 LATER = datetime(2030, 1, 1, tzinfo=UTC)
 ARSENAL, CHELSEA, EVERTON = "Arsenal FC", "Chelsea FC", "Everton FC"
-
-
-def entry(day: str, home: str, away: str, score: Any = None, **more: Any) -> dict[str, Any]:
-    values = {"round": "Matchday 1", "date": day, "time": "15:00", "team1": home, "team2": away, "score": score}
-    return {key: value for key, value in (values | more).items() if value is not None}
-
-
-def league_file(*entries: dict[str, Any], year: int = 2024, revision: str = "a" * 40) -> tuple[SourceFile, bytes]:
-    content = json.dumps({"name": "test", "matches": entries}).encode()
-    return describe(
-        content,
-        competition="premier-league",
-        year=year,
-        revision=revision,
-        teams=len({team for match in entries for team in (match["team1"], match["team2"])}),
-        with_score=sum(bool(match.get("score")) for match in entries),
-        stages={"regular-season": len(entries)},
-    )
-
-
-def cup_file(text_: str, year: int) -> tuple[SourceFile, bytes]:
-    matches = read_football_txt(text_, year)
-    stages: dict[str, int] = {}
-    for match in matches:
-        stages[match.stage] = stages.get(match.stage, 0) + 1
-    teams = len({team for match in matches for team in (match.home, match.away)})
-    return describe(
-        text_.encode(),
-        competition="champions-league",
-        year=year,
-        revision="a" * 40,
-        teams=teams,
-        with_score=len(matches),
-        stages=stages,
-    )
-
-
-def describe(content: bytes, *, year: int, **values: Any) -> tuple[SourceFile, bytes]:
-    file = SourceFile(
-        start_year=year,
-        repository="test",
-        committed_at=datetime(2026, 1, 1, tzinfo=UTC),
-        path=f"{year}/{values['competition']}",
-        sha256=sha256(content).hexdigest(),
-        matches=sum(values["stages"].values()),
-        **values,
-    )
-    return file, content
-
 
 SEASON = (
     entry("2024-08-17", ARSENAL, CHELSEA, {"ht": [1, 0], "ft": [2, 1]}),
@@ -145,10 +92,10 @@ def test_an_import_stores_teams_fixtures_facts_and_gaps(reference: Database) -> 
             ("missing_score", None),
             ("cancelled", None),
         ]
-        # The goalless match: the source gives no half-time score, so there is none here either.
+        # The goalless match: the source gives no half-time score, so none is stored.
         assert rows(connection, "SELECT count(*) FROM fixture_results WHERE half_time_home IS NOT NULL") == [(1,)]
         assert rows(connection, "SELECT locator, licence_name, length(content_sha256) FROM source_revisions") == [
-            ("test/2024/premier-league", "CC0-1.0", 64)
+            ("test/2024/premier-league.json", "CC0-1.0", 64)
         ]
         assert rows(connection, "SELECT status, job FROM ingestion_runs ORDER BY id DESC LIMIT 1") == [
             ("succeeded", "historical-fixtures")
@@ -372,7 +319,7 @@ def other_source(connection: Connection, key: str = "openligadb") -> Revision:
         """),
         {"key": key},
     ).one()
-    return Revision(row.id, row.source_id, key, row.retrieved_at, may_be_accepted=True)
+    return Revision(row.id, row.source_id, key, "test", row.retrieved_at, may_be_accepted=False)
 
 
 def test_another_source_never_replaces_a_value(reference: Database) -> None:
@@ -399,7 +346,9 @@ def test_another_source_never_replaces_a_value(reference: Database) -> None:
         # half-time score or the score our source does not have.
         conflicts = rows(connection, "SELECT fixture_id, detail FROM data_issues WHERE kind = 'conflict'")
         assert conflicts == [(played, "fixture_results: openligadb says full_time_away 1 -> 2")]
-        assert current_season_fixtures(connection, "premier-league", 2024) == found
+        current = current_season_fixtures(connection, "premier-league", 2024)
+        assert [row["fixture_id"] for row in current if row["disputed"]] == [played]
+        assert [row | {"disputed": False} for row in current] == found
         stored = rows(connection, "SELECT accepted FROM fixture_results WHERE source_id = :id", id=revision.source_id)
         assert stored == [(False,)] * 3
 
@@ -474,7 +423,7 @@ def test_extra_time_and_penalties_are_separate_scores(reference: Database) -> No
             for row in found
         ]  # fmt: skip
         assert scores == [
-            (None, None, 0, 0, None, None, None, None),
+            (0, 0, 0, 0, None, None, None, None),  # derived: see half_time_basis
             (1, 1, 1, 3, None, None, None, None),
             (1, 0, 1, 0, 1, 0, 4, 2),
             (0, 1, 2, 1, 3, 2, None, None),
@@ -633,27 +582,27 @@ def test_the_report_names_seasons_that_differ_from_the_manifest(reference: Datab
 # ---- the complete import ----
 
 
-@pytest.mark.skipif("OPENFOOTBALL_FILES" not in os.environ, reason="needs the pinned files (OPENFOOTBALL_FILES)")
+@needs_pinned_files
 def test_the_complete_import_matches_the_manifest(reference: Database) -> None:
-    folder = Path(os.environ["OPENFOOTBALL_FILES"])
-    files = [(file, (folder / file.repository / file.path).read_bytes()) for file in read_manifest()]
-    dry = import_openfootball(reference, files, apply=False)
+    files, supplements = pinned_files()
+    dry = import_openfootball(reference, files, supplements=supplements, apply=False)
     assert counts(reference)["fixtures"] == 0
-    result = import_openfootball(reference, files, apply=True)
+    result = import_openfootball(reference, files, supplements=supplements, apply=True)
     assert result.inserted_by_table == dry.inserted_by_table
     expected = {
         "teams": 177,
         "team_names": 202,
-        "source_revisions": 36,
+        "team_external_ids": 2,
+        "source_revisions": 37,
         "season_teams": 782,  # the sum of the manifest's team counts
         "fixtures": 11_612,
         "fixture_schedules": 11_612,
-        "fixture_results": 11_612,
+        "fixture_results": 11_622,  # ten results come from a second file
         "data_issues": 15,
     }
     assert dict(result.inserted_by_table) == expected
     before = row_hashes(reference)
-    again = import_openfootball(reference, files, apply=True)
+    again = import_openfootball(reference, files, supplements=supplements, apply=True)
     assert (again.inserted, again.updated, again.changes) == (0, 0, [])
     assert row_hashes(reference) == before
 
@@ -663,7 +612,7 @@ def test_the_complete_import_matches_the_manifest(reference: Database) -> None:
             ("awarded", 3),
             ("cancelled", 1),
             ("not_reported", 10),
-            ("played", 11_598),
+            ("played", 11_608),
         ]
         extra = "SELECT count(extra_time_home), count(penalties_home) FROM fixture_results"
         assert rows(connection, extra) == [(11, 6)]

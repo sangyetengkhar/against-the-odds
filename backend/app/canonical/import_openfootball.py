@@ -5,12 +5,13 @@ Run from backend/ (settings from backend/.env, APP_ENV=development), after load_
     uv run --locked python -m app.canonical.import_openfootball --files <folder>            # dry run
     uv run --locked python -m app.canonical.import_openfootball --files <folder> --apply
 
-The folder keeps the 36 public files. Missing ones are downloaded from GitHub at the pinned revision
+The folder keeps the public files of the manifest. Missing ones are downloaded from GitHub at the pinned revision
 (no account, no key); every file must have the manifest's checksum.
 
 All files are imported in one transaction: either everything the manifest promises, or nothing.
 Repeating the import changes nothing. An unknown team name, a missing fixture or any other
-surprise stops it.
+surprise stops it. A supplement (a second file of a season) must agree with the season's own file
+on every other match, and only supplies the results that file lacks.
 """
 
 import argparse
@@ -30,9 +31,18 @@ from app.canonical.command import run_command
 from app.canonical.fixtures import RESULT, SCHEDULE, Revision, insert_rows, record_facts
 from app.canonical.fixtures import result_observation as observe_result
 from app.canonical.fixtures import schedule_observation as observe_schedule
-from app.canonical.identity import NameMethod, TeamReference, add_name, resolve_team
+from app.canonical.identity import LinkMethod, NameMethod, TeamReference, add_external_id, add_name, resolve_team
 from app.canonical.ingestion import ImportResult, IngestionError, run_import
-from app.canonical.openfootball import SOURCE, SourceFile, SourceMatch, collect_file, read_manifest, read_matches
+from app.canonical.openfootball import (
+    SOURCE,
+    SourceFile,
+    SourceMatch,
+    Supplement,
+    collect_file,
+    read_manifest,
+    read_matches,
+    read_supplements,
+)
 from app.canonical.sources import Operation, is_allowed, require_permission
 from app.config import Settings
 from app.db.engine import Database
@@ -57,6 +67,7 @@ def import_openfootball(
     *,
     apply: bool,
     teams: Mapping[str, Any] | None = None,
+    supplements: Sequence[tuple[Supplement, bytes]] = (),
 ) -> ImportResult:
     def work(connection: Connection, result: ImportResult) -> None:
         require_permission(connection, Operation.STORE, [SOURCE])
@@ -69,6 +80,15 @@ def import_openfootball(
         team_ids = _team_ids(connection, matches)
         for (file, season), season_matches in zip(seasons, matches, strict=True):
             _import_season(connection, result, file, season, season_matches, team_ids)
+        for supplement, content in supplements:
+            of_season = [
+                (season, season_matches)
+                for (file, season), season_matches in zip(seasons, matches, strict=True)
+                if (file.competition, file.start_year) == (supplement.file.competition, supplement.file.start_year)
+            ]
+            if len(of_season) != 1:
+                raise IngestionError(f"{supplement.file.locator} supplements a season that is not being imported")
+            _import_supplement(connection, result, supplement, content, *of_season[0], team_ids)
 
     return run_import(database, work, source=SOURCE, job=JOB, scope=f"{len(files)} files", apply=apply)
 
@@ -104,6 +124,12 @@ def _save_teams(connection: Connection, result: ImportResult, document: Mapping[
             if add_name(connection, reference, team_id, method, evidence):
                 result.inserted += 1
                 result.inserted_by_table["team_names"] += 1
+            else:
+                result.unchanged += 1
+        for source, identifier in team.get("identifiers", {}).items():
+            if add_external_id(connection, source, identifier, team_id, LinkMethod.REVIEWED):
+                result.inserted += 1
+                result.inserted_by_table["team_external_ids"] += 1
             else:
                 result.unchanged += 1
 
@@ -183,6 +209,60 @@ def _import_season(
         _note_missing_groups(connection, result, season, revision)
 
 
+def _import_supplement(
+    connection: Connection,
+    result: ImportResult,
+    supplement: Supplement,
+    content: bytes,
+    season: _Season,
+    season_matches: Sequence[SourceMatch],
+    team_ids: Mapping[tuple[str, str], int],
+) -> None:
+    file = supplement.file
+    known = {(match.home, match.away): match for match in season_matches}
+    found = {(match.home, match.away): match for match in read_matches(file, content, season.country_code)}
+    if set(found) != set(known):
+        raise IngestionError(f"{file.locator} does not list the same matches as the season's own file")
+    gaps = {teams for teams, match in known.items() if match.outcome == "not_reported"}
+    for teams, match in known.items():
+        same_score = (match.half_time, match.full_time) == (found[teams].half_time, found[teams].full_time)
+        if match.day != found[teams].day or not (same_score or teams in gaps):
+            raise IngestionError(f"{file.locator} contradicts the season's own file on {teams[0][1]} v {teams[1][1]}")
+    if len(gaps) != supplement.supplies:
+        raise IngestionError(
+            f"{file.locator}: {len(gaps)} results are missing, the manifest says {supplement.supplies}"
+        )
+
+    revision = _save_revision(connection, result, file)
+    stage = season.stages["regular-season"]
+    fixture_ids = {
+        (row.home_team_id, row.away_team_id): row.id
+        for row in connection.execute(
+            text("SELECT id, home_team_id, away_team_id FROM fixtures WHERE stage_id = :stage"), {"stage": stage}
+        )
+    }
+    results = {}
+    for home, away in gaps:
+        match = known[home, away]
+        schedule = observe_schedule(
+            day=match.day,
+            clock=match.clock,
+            carried=match.clock_carried,
+            time_zone=season.time_zone,
+            round_label=match.round_label,
+            matchday=match.matchday,
+            group_label=match.group_label,
+        )
+        results[fixture_ids[team_ids[home], team_ids[away]]] = observe_result(
+            found[home, away].outcome,
+            schedule,
+            time_zone=season.time_zone,
+            half_time=found[home, away].half_time,
+            full_time=found[home, away].full_time,
+        )
+    record_facts(connection, result, RESULT, revision, season.id, dict(sorted(results.items())))
+
+
 def _save_revision(connection: Connection, result: ImportResult, file: SourceFile) -> Revision:
     parameters = {
         "source": SOURCE,
@@ -214,7 +294,7 @@ def _save_revision(connection: Connection, result: ImportResult, file: SourceFil
     if row.content_sha256 != file.sha256:
         raise IngestionError(f"{file.locator} was stored with other content for the same revision")
     accepted = all(is_allowed(connection, operation, SOURCE) for operation in (Operation.DISPLAY, Operation.DERIVE))
-    return Revision(row.id, row.source_id, SOURCE, row.retrieved_at, accepted)
+    return Revision(row.id, row.source_id, SOURCE, file.locator, row.retrieved_at, accepted)
 
 
 def _save_participants(
@@ -318,7 +398,11 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None,
         with create_http_client() as client:
             download = _downloader(client)
             files = [(file, collect_file(file, arguments.files, download)) for file in read_manifest()]
-        return import_openfootball(database, files, apply=arguments.apply)
+            supplements = [
+                (supplement, collect_file(supplement.file, arguments.files, download))
+                for supplement in read_supplements()
+            ]
+        return import_openfootball(database, files, supplements=supplements, apply=arguments.apply)
 
     return run_command(work, apply=arguments.apply, settings=settings, stdout=stdout)
 

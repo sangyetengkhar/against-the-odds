@@ -21,6 +21,7 @@ from app.canonical.openfootball import (
     read_league_json,
     read_manifest,
     read_matches,
+    read_supplements,
 )
 
 # ---- leagues (JSON) ----
@@ -263,6 +264,43 @@ def test_a_failed_download_stops_the_import() -> None:
         for path in ("missing", "down"):
             with pytest.raises(IngestionError, match=path):
                 download(f"https://example.org/{path}")
+
+
+LEAGUE_TXT = """= Italy | Serie A 2024/25
+
+\u25aa Matchday 38
+  Fri May 23
+    20:45  Como 1907               v FC Internazionale Milano  0-2 (0-1)
+           SSC Napoli              v Cagliari Calcio           2-0 (1-0)
+  Sun May 25 2025
+    20:45  Torino FC               v AS Roma                   0-0
+"""
+
+
+def test_a_league_file_in_the_text_format_is_read() -> None:
+    first, second, third = read_football_txt(LEAGUE_TXT, 2024, "ITA")
+    assert (first.stage, first.matchday, first.group_label) == ("regular-season", 38, None)
+    assert (first.home, first.away) == (("ITA", "Como 1907"), ("ITA", "FC Internazionale Milano"))
+    assert (first.day, first.clock, first.half_time, first.full_time) == (
+        date(2025, 5, 23),
+        time(20, 45),
+        (0, 1),
+        (0, 2),
+    )
+    assert (second.clock, second.clock_carried) == (time(20, 45), True)
+    assert (third.day, third.half_time, third.full_time) == (date(2025, 5, 25), None, (0, 0))
+    for heading in ("Quarterfinals", "Matchday", "Matchday 38, Group A"):
+        with pytest.raises(IngestionError):
+            read_football_txt(LEAGUE_TXT.replace("Matchday 38", heading), 2024, "ITA")
+
+
+def test_a_supplement_belongs_to_a_season_that_lacks_results() -> None:
+    files = {(file.competition, file.start_year): file for file in read_manifest()}
+    [supplement] = read_supplements()
+    season = files[supplement.file.competition, supplement.file.start_year]
+    assert supplement.supplies == season.matches - season.with_score == 10
+    assert (supplement.file.matches, supplement.file.teams) == (season.matches, season.teams)
+    assert len(supplement.file.revision) == 40
 
 
 def test_every_manifest_file_has_a_fixed_revision() -> None:

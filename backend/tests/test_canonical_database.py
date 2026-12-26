@@ -113,6 +113,9 @@ def test_the_reference_data_is_loaded(reference: Database) -> None:
         "season_teams": 0,
         # 5 rules per league and group stage, 4 per league phase (no head-to-head), 5 per knockout stage
         "stage_rule_evidence": 60 * 5 + 2 * 4,
+        "standings_adjustments": 0,
+        "fixture_rulings": 0,
+        "stage_groups": 0,
         "fixtures": 0,
         "fixture_schedules": 0,
         "fixture_results": 0,
@@ -146,31 +149,44 @@ def content(database: Database) -> dict[str, list[tuple[Any, ...]]]:
         }
 
 
-def test_no_rule_is_presented_as_verified(connection: Connection) -> None:
-    """The rules were read on Wikipedia: preliminary, or assumed where the page says nothing."""
-    assert rows(connection, "SELECT DISTINCT status FROM stage_rule_evidence ORDER BY 1") == [
-        ("assumed",),
-        ("secondary",),
+def test_every_rule_says_how_well_it_is_known(connection: Connection) -> None:
+    status = "SELECT status, count(*) FROM stage_rule_evidence GROUP BY 1 ORDER BY 1"
+    assert rows(connection, status) == [("assumed", 4), ("official", 253), ("secondary", 51)]
+    # Official: the edition that was read, on the organiser's site or an archived copy of it.
+    hosts = rows(
+        connection,
+        """
+        SELECT DISTINCT c.key, substring(replace(e.reference_url, 'https://web.archive.org/web/', '')
+                                         FROM 'https?://(?:[a-z]+[.])*([a-z]+[.][a-z]+)/')
+        FROM stage_rule_evidence e JOIN stages st ON st.id = e.stage_id
+        JOIN seasons s ON s.id = st.season_id JOIN competitions c ON c.id = s.competition_id
+        WHERE e.status = 'official' AND e.edition IS NOT NULL AND e.checked_on IS NOT NULL ORDER BY 1, 2
+        """,
+    )
+    assert hosts == [
+        ("bundesliga", "dfl.de"),
+        ("champions-league", "uefa.com"),
+        ("la-liga", "rfef.es"),
+        ("ligue-1", "lfp.fr"),
+        ("premier-league", "premierleague.com"),
+        ("premier-league", "pulselive.com"),
+        ("serie-a", "figc.it"),
     ]
+    # Assumed: only the order within a Champions League group that is not finished.
     assumed = rows(
         connection,
         """
-        SELECT c.key, s.start_year, st.key, e.rule FROM stage_rule_evidence e JOIN stages st ON st.id = e.stage_id
-        JOIN seasons s ON s.id = st.season_id JOIN competitions c ON c.id = s.competition_id
-        WHERE e.status = 'assumed'
+        SELECT s.start_year, st.key, e.rule, e.reference_url FROM stage_rule_evidence e
+        JOIN stages st ON st.id = e.stage_id JOIN seasons s ON s.id = st.season_id
+        WHERE e.status = 'assumed' ORDER BY 1
         """,
     )
-    timing = "head_to_head_timing"
-    assert set(assumed) == (
-        {("premier-league", year, "regular-season", timing) for year in range(2020, 2026)}
-        | {("bundesliga", year, "regular-season", timing) for year in range(2020, 2024)}
-        | {("ligue-1", 2020, "regular-season", timing)}
-        | {("champions-league", year, "group-stage", timing) for year in range(2020, 2024)}
-    )
-    # Every other rule names the page and its revision.
+    assert assumed == [(year, "group-stage", "head_to_head_timing", None) for year in range(2020, 2024)]
+    # Every other rule names the season's page and its revision, or a neighbouring edition with a note.
     [(without,)] = rows(
         connection,
-        "SELECT count(*) FROM stage_rule_evidence WHERE status = 'secondary' AND reference_url NOT LIKE '%oldid=%'",
+        """SELECT count(*) FROM stage_rule_evidence
+           WHERE status = 'secondary' AND reference_url NOT LIKE '%oldid=%' AND note IS NULL""",
     )
     assert without == 0
 

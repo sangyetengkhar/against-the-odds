@@ -1,6 +1,7 @@
-"""Reads the pinned openfootball files: exactly the 36 of the manifest, and nothing unexpected.
+"""Reads the pinned openfootball files: exactly those of the manifest, and nothing unexpected.
 
-Two formats: JSON for the leagues, Football.TXT for the Champions League. Both readers are
+Two formats: JSON for the leagues, Football.TXT for the Champions League and for the files that only
+supply results the JSON files lack. Both readers are
 strict. A key, status, heading, date or score they do not know stops the import, because a guess
 would become data. What the source leaves out stays None.
 """
@@ -66,24 +67,50 @@ class SourceMatch:
     penalties: Score | None = None
 
 
-def read_manifest(path: Path | None = None) -> list[SourceFile]:
-    manifest = json.loads((path or Path(__file__).with_name("openfootball_manifest.json")).read_text(encoding="utf-8"))
+@dataclass(frozen=True)
+class Supplement:
+    """A second file of a season, used only for results that the season's own file lacks."""
+
+    file: SourceFile
+    supplies: int  # how many results
+
+
+def read_manifest() -> list[SourceFile]:
+    manifest = _read_document()
     return [
-        SourceFile(
-            competition=entry["competition"],
-            start_year=entry["startYear"],
-            repository=entry["repository"],
-            revision=manifest["revisions"][entry["repository"]],
-            committed_at=datetime.fromisoformat(manifest["committedAt"][entry["repository"]]),
-            path=entry["path"],
-            sha256=entry["sha256"],
-            teams=entry["teams"],
-            matches=entry["matches"],
-            with_score=entry["withScore"],
-            stages=entry.get("stages", {"regular-season": entry["matches"]}),
-        )
+        _source_file(entry, manifest["revisions"][entry["repository"]], manifest["committedAt"][entry["repository"]])
         for entry in manifest["files"]
     ]
+
+
+def read_supplements() -> list[Supplement]:
+    return [
+        Supplement(_source_file(entry, entry["revision"], entry["committedAt"]), entry["supplies"])
+        for entry in _read_document()["supplements"]
+    ]
+
+
+def _read_document() -> dict[str, Any]:
+    document: dict[str, Any] = json.loads(
+        Path(__file__).with_name("openfootball_manifest.json").read_text(encoding="utf-8")
+    )
+    return document
+
+
+def _source_file(entry: Mapping[str, Any], revision: str, committed_at: str) -> SourceFile:
+    return SourceFile(
+        competition=entry["competition"],
+        start_year=entry["startYear"],
+        repository=entry["repository"],
+        revision=revision,
+        committed_at=datetime.fromisoformat(committed_at),
+        path=entry["path"],
+        sha256=entry["sha256"],
+        teams=entry["teams"],
+        matches=entry["matches"],
+        with_score=entry["withScore"],
+        stages=entry.get("stages", {"regular-season": entry["matches"]}),
+    )
 
 
 def collect_file(file: SourceFile, folder: Path, download: Callable[[str], bytes]) -> bytes:
@@ -106,7 +133,10 @@ def read_matches(file: SourceFile, content: bytes, country_code: str | None) -> 
     if sha256(content).hexdigest() != file.sha256:
         raise IngestionError(f"{file.locator} does not have the checksum of the manifest")
     text = content.decode("utf-8")
-    matches = read_league_json(text, country_code) if country_code else read_football_txt(text, file.start_year)
+    if file.path.endswith(".json") and country_code:
+        matches = read_league_json(text, country_code)
+    else:
+        matches = read_football_txt(text, file.start_year, country_code)
     _check_against_manifest(file, matches)
     return matches
 
@@ -187,7 +217,7 @@ def _json_pair(value: Any, where: str) -> Score:
     return value[0], value[1]
 
 
-# ---- Football.TXT (Champions League) ----
+# ---- Football.TXT ----
 
 _STAGE_HEADINGS: Final = (
     (re.compile(r"Grupp?e? ?(?P<group>[A-H])|Group (?P<group2>[A-H])"), "group-stage"),
@@ -199,10 +229,15 @@ _STAGE_HEADINGS: Final = (
     (re.compile(r"(Finals, )?Semifinals"), "semi-finals"),
     (re.compile(r"(Finals, )?Final"), "final"),
 )
+_LEAGUE_HEADING: Final = re.compile(r"Matchday \d+")
 _DAY: Final = re.compile(r"(?P<weekday>[A-Z][a-z]{2}) (?P<month>[A-Z][a-z]{2}) (?P<day>\d{1,2})(?: (?P<year>\d{4}))?")
 _MATCH: Final = re.compile(
     r"(?:(?P<clock>\d{2}:\d{2}) +)?(?P<home>\S.*?) \((?P<home_country>[A-Z]{3})\) +v "
     r"(?P<away>\S.*?) \((?P<away_country>[A-Z]{3})\) +(?P<score>\S.*)"
+)
+# In a domestic league no team needs a country.
+_LEAGUE_MATCH: Final = re.compile(
+    r"(?:(?P<clock>\d{2}:\d{2}) +)?(?P<home>\S.*?) +v (?P<away>\S.*?) +(?P<score>\d+-\d+(?: \(.*\))?)"
 )
 _SCORE: Final = re.compile(
     r"(?:(?P<pen>\d+-\d+) pen\. )?(?:(?P<aet>\d+-\d+) a\.e\.t\. \((?P<ft90>\d+-\d+), (?P<ht90>\d+-\d+)\)"
@@ -211,7 +246,13 @@ _SCORE: Final = re.compile(
 _MONTHS: Final = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
-def read_football_txt(text: str, start_year: int) -> list[SourceMatch]:
+def read_football_txt(text: str, start_year: int, country_code: str | None = None) -> list[SourceMatch]:
+    """country_code: of a domestic league. Without it, each team states its own.
+
+    A match without a time starts with the match above it. That is how the publisher's own reader
+    turns these files into JSON; the match keeps the mark `clock_carried` all the same.
+    """
+    pattern = _LEAGUE_MATCH if country_code else _MATCH
     matches: list[SourceMatch] = []
     heading: str | None = None
     day: date | None = None
@@ -222,20 +263,22 @@ def read_football_txt(text: str, start_year: int) -> list[SourceMatch]:
             continue
         if content.startswith("\u25aa"):  # a heading: a black small square, then the stage
             heading, day, clock = content.removeprefix("\u25aa").strip(), None, None
-            _stage_of(heading, number)
+            _stage_of(heading, country_code, number)
         elif found := _DAY.fullmatch(content):
             day, clock = _season_day(found, start_year, number), None
-        elif (found := _MATCH.fullmatch(content)) and heading is not None and day is not None:
+        elif (found := pattern.fullmatch(content)) and heading is not None and day is not None:
             stated = found["clock"]
             clock = time.fromisoformat(stated) if stated else clock
-            matches.append(_txt_match(found, heading, day, clock, carried=stated is None, number=number))
+            matches.append(_txt_match(found, heading, day, clock, country_code, carried=stated is None, number=number))
         else:
             raise IngestionError(f"Line {number} is not a heading, a date or a match with a score")
     return matches
 
 
-def _stage_of(heading: str, number: int) -> tuple[str, str | None]:
-    for pattern, stage in _STAGE_HEADINGS:
+def _stage_of(heading: str, country_code: str | None, number: int) -> tuple[str, str | None]:
+    if country_code and _LEAGUE_HEADING.fullmatch(heading):
+        return "regular-season", None
+    for pattern, stage in () if country_code else _STAGE_HEADINGS:
         if found := pattern.fullmatch(heading):
             groups = found.groupdict()
             return stage, groups.get("group") or groups.get("group2")
@@ -253,16 +296,23 @@ def _season_day(found: re.Match[str], start_year: int, number: int) -> date:
 
 
 def _txt_match(
-    found: re.Match[str], heading: str, day: date, clock: time | None, *, carried: bool, number: int
+    found: re.Match[str],
+    heading: str,
+    day: date,
+    clock: time | None,
+    country_code: str | None,
+    *,
+    carried: bool,
+    number: int,
 ) -> SourceMatch:
     score = _SCORE.fullmatch(found["score"].strip())
     if score is None or (score["pen"] and not score["aet"]):
         raise IngestionError(f"Line {number}: unknown score format")
-    stage, group = _stage_of(heading, number)
+    stage, group = _stage_of(heading, country_code, number)
     return SourceMatch(
         stage=stage,
-        home=(found["home_country"], found["home"]),
-        away=(found["away_country"], found["away"]),
+        home=(country_code or found["home_country"], found["home"]),
+        away=(country_code or found["away_country"], found["away"]),
         round_label=heading,
         matchday=_matchday(heading),
         group_label=group,
