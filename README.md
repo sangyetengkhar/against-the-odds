@@ -10,7 +10,7 @@ Against the Odds is a full-stack football analytics web app. It shows real Premi
 
 **Versions.** The live app is version 2 ([v2.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v2.0.0), the `main` branch): the React frontend with a Python (FastAPI) backend that keeps the version 1 API, data and accounts. Version 1 ([v1.0.0](https://github.com/sangyetengkhar/against-the-odds/releases/tag/v1.0.0)) used a Node.js/Express backend. This README describes the current code; ongoing work happens on `develop`.
 
-**Documentation.** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Football data providers](docs/football-data-providers.md) · [Production environment](docs/production-environment.md) · [Release checklist](docs/release-checklist.md) · [After the release](docs/post-release.md) · [Database migrations](backend/migrations/README.md)
+**Documentation.** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Football data providers](docs/football-data-providers.md) · [Football data foundation](docs/football-data-foundation.md) · [Production environment](docs/production-environment.md) · [Release checklist](docs/release-checklist.md) · [After the release](docs/post-release.md) · [Database migrations](backend/migrations/README.md)
 
 ## Features
 

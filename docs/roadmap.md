@@ -39,12 +39,15 @@ data synchronisation stays off until the usage rights are clear.
 
 Goal: reliable, well-licensed football data in PostgreSQL that later phases can build on.
 
+- In progress: the [football data foundation](football-data-foundation.md) (sources and permissions,
+  season rules, team identity) comes first, then historical fixtures, then standings.
 - Compare alternative data sources per need, using the [provider review](football-data-providers.md),
   and only then contact football-data.org about its usage rights. It stays the provider until then.
 - Source-aware ingestion: every row records its source, licence and retrieval time.
 - Historical results for several seasons, enough for Elo ratings and backtesting.
 - More competitions behind the same API, without mixing provider scopes.
-- Teams, players and squads as first-class data where a source allows it.
+- Teams, players and squads as first-class data where a source allows it. Advanced player data comes
+  later; whether any of it is available without a paid plan is still open.
 - Data quality checks (duplicates, missing results, changed fixtures) and repeatable imports.
 
 ## Phase 2: Advanced prediction engine and machine learning
