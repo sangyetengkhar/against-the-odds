@@ -41,6 +41,14 @@ import httpx2
 import psycopg
 from serve_production import JWT_SECRET, production_environment, start_command
 
+from app.db.migrations import head_revision
+
+# The existing tables' sequences: later revisions add their own, which are not data being kept.
+APPLICATION_SEQUENCES = (
+    "SELECT sequencename, last_value FROM pg_sequences"
+    " WHERE sequencename IN ('users_id_seq', 'matches_id_seq', 'predictions_id_seq') ORDER BY 1"
+)
+
 BACKEND = Path(__file__).resolve().parents[2]
 PG_BIN = Path("/opt/homebrew/opt/postgresql@18/bin")
 API_PORT = 8010
@@ -141,7 +149,7 @@ class Rehearsal:
                 url=url,
             )
             result[table] = f"{rows[0][0]} rows, md5 {rows[0][1][:12]}"
-        sequences = self.sql("SELECT sequencename, last_value FROM pg_sequences ORDER BY 1", url=url)
+        sequences = self.sql(APPLICATION_SEQUENCES, url=url)
         result["sequences"] = ", ".join(f"{name}={value}" for name, value in sequences)
         return result
 
@@ -253,7 +261,7 @@ def prepare(r: Rehearsal) -> None:
     report("release adopt", code == 0 and "committed" in output, output.strip().splitlines()[-1])
     report("adoption changed no row or sequence", r.fingerprint() == before)
     code, output = r.release("inspect")
-    report("release inspect: managed at the baseline", code == 0 and "managed at 0001_baseline" in output)
+    report("release inspect: managed at the latest revision", code == 0 and f"managed at {head_revision()}" in output)
 
 
 def restore_copy(r: Rehearsal, name: str) -> dict[str, str]:
@@ -604,7 +612,9 @@ def rollback(r: Rehearsal) -> None:
     report("V1 build step (npm run db:init: schema.sql) succeeds", build.returncode == 0, build.stdout.strip())
     report("and changes no data", r.fingerprint() == before)
     code, output = r.release("inspect")
-    report("the database is still managed at the baseline", code == 0 and "managed at 0001_baseline" in output)
+    report(
+        "the database is still managed at the latest revision", code == 0 and f"managed at {head_revision()}" in output
+    )
 
     base = f"http://127.0.0.1:{EXPRESS_PORT}"
     dana_v2_token = (r.directory / "v2_token.txt").read_text()

@@ -46,7 +46,7 @@ def test_the_run_built_the_application_tables_with_the_migrations(database: Data
         tables = connection.execute(
             text("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename")
         ).scalars()
-        assert list(tables) == ["alembic_version", "matches", "predictions", "users"]
+        assert set(tables) == {"alembic_version", *migrations.MANAGED_TABLES}
         report = migrations.inspect_schema(connection)
         assert (report.state, report.revision) == (SchemaState.MANAGED, migrations.head_revision())
         indexes = set(

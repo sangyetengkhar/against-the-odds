@@ -41,7 +41,7 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from app.config import Settings
 from app.db.engine import Database, DatabaseConfigurationError, connection_parameters, create_database_engine
 from app.db.migrations import (
-    APPLICATION_TABLES,
+    MANAGED_TABLES,
     SchemaError,
     SchemaReport,
     SchemaState,
@@ -57,7 +57,7 @@ STATEMENT_TIMEOUT: Final = "120s"
 
 # Row counts and sequence positions, read in the migration's own transaction. The table names
 # are module constants, never input.
-# Formatted only with APPLICATION_TABLES (module constants), never with input.
+# Formatted only with MANAGED_TABLES (module constants), never with input.
 _COUNT_QUERY: Final = "SELECT count(*) FROM {table}"
 _SEQUENCES_QUERY: Final = text(
     "SELECT sequencename, last_value FROM pg_sequences WHERE schemaname = 'public' ORDER BY sequencename"
@@ -103,7 +103,7 @@ def check_confirmation(target: ProductionTarget, confirm: str | None) -> None:
 
 def snapshot(connection: Connection) -> Snapshot:
     counts = []
-    for table in APPLICATION_TABLES:
+    for table in MANAGED_TABLES:
         exists = connection.execute(text("SELECT to_regclass(:name) IS NOT NULL"), {"name": f"public.{table}"})
         if exists.scalar_one():
             count = connection.execute(text(_COUNT_QUERY.format(table=table))).scalar_one()
@@ -216,7 +216,7 @@ def main(
     def out(line: str) -> None:
         print(line, file=stdout, flush=True)
 
-    try:
+    def work() -> int:
         settings = release_settings(environ)
         target = release_target(settings, environ)
         out(f"database {target.dbname} on {target.host}:{target.port} as {target.user}")
@@ -229,6 +229,14 @@ def main(
             return run_change(database, adopt=arguments.action == "adopt", out=out)
         finally:
             database.dispose()
+
+    return report_failures(work, out)
+
+
+def report_failures(work: Callable[[], int], out: Callable[[str], None]) -> int:
+    """Runs the command; a failure becomes a safe message and exit status 1."""
+    try:
+        return work()
     except ReleaseError as error:
         out(str(error))
     except SchemaError as error:

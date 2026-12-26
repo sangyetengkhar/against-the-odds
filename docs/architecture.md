@@ -85,7 +85,8 @@ immutable baseline identical to version 1's `database/schema.sql`. An existing v
 is adopted only if its catalog matches the baseline exactly; anything else is refused with every
 difference listed. Upgrades run in one transaction under an advisory lock. The Alembic command
 line cannot reach a database; migrations run only through `app.db.migrations`: on the protected
-test database, and at a release through the release command (`python -m app.db.release`), which
+test database, on the local development database through `python -m app.db.development`, and at a
+release through the release command (`python -m app.db.release`), which
 needs an explicit confirmation of the target and refuses Neon's pooled endpoint. Nothing migrates
 at startup. See
 [`backend/migrations/README.md`](../backend/migrations/README.md).
@@ -121,6 +122,9 @@ at startup. See
   operation (name lookup, connect, TLS handshake, every read and write) to the time left.
 - Provider options for later phases are compared in
   [football-data-providers.md](football-data-providers.md).
+- The project's own data model for several competitions, seasons and sources is being built in
+  `app/canonical/`. The application does not use it yet. See
+  [football-data-foundation.md](football-data-foundation.md).
 
 ## Prediction engine
 

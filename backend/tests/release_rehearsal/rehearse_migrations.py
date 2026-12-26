@@ -27,6 +27,15 @@ from urllib.parse import urlsplit
 
 import psycopg
 
+from app.db.migrations import BASELINE, MANAGED_TABLES, head_revision
+
+HEAD = head_revision()
+# The existing tables' sequences: later revisions add their own, which are not data being kept.
+APPLICATION_SEQUENCES = (
+    "SELECT sequencename, last_value FROM pg_sequences"
+    " WHERE sequencename IN ('users_id_seq', 'matches_id_seq', 'predictions_id_seq') ORDER BY 1"
+)
+
 BACKEND = Path(__file__).resolve().parents[2]
 SCHEMA_SQL = BACKEND.parent / "database" / "schema.sql"
 # A bcryptjs hash of the synthetic password "secret123" (tests/auth_compat/vectors.json, cost 4).
@@ -101,7 +110,7 @@ class Rehearsal:
         for table in ("users", "matches", "predictions"):
             rows = self.sql(f"SELECT count(*), md5(coalesce(string_agg(t::text, '|' ORDER BY id), '')) FROM {table} t")  # noqa: S608 - constant names
             parts.append(f"{table}={rows[0][0]}:{rows[0][1]}")
-        sequences = self.sql("SELECT sequencename, last_value FROM pg_sequences ORDER BY 1")
+        sequences = self.sql(APPLICATION_SEQUENCES)
         parts.append(";".join(f"{name}={value}" for name, value in sequences))
         return hashlib.sha256("|".join(parts).encode()).hexdigest()
 
@@ -165,11 +174,11 @@ def fresh(r: Rehearsal) -> None:
         "upgrade builds the schema",
         r.release("upgrade", "--confirm", r.confirm),
         0,
-        "managed at 0001_baseline",
+        f"managed at {HEAD}",
         "committed",
     )
-    report("the tables exist", r.tables() == {"users", "matches", "predictions", "alembic_version"})
-    expect("inspect afterwards", r.release("inspect"), 0, "managed at 0001_baseline", "next: nothing to do")
+    report("the tables exist", r.tables() == {*MANAGED_TABLES, "alembic_version"})
+    expect("inspect afterwards", r.release("inspect"), 0, f"managed at {HEAD}", "next: nothing to do")
 
 
 @scenario("2. adoption of an empty V1 (schema.sql) database")
@@ -184,7 +193,7 @@ def adopt_empty(r: Rehearsal) -> None:
         "Refused",
     )
     report("still unmanaged after refusals", "alembic_version" not in r.tables())
-    expect("adopt", r.release("adopt", "--confirm", r.confirm), 0, "managed at 0001_baseline", "committed")
+    expect("adopt", r.release("adopt", "--confirm", r.confirm), 0, f"managed at {HEAD}", "committed")
 
 
 @scenario("3. adoption with synthetic users, matches and predictions")
@@ -292,7 +301,7 @@ def concurrent(r: Rehearsal) -> None:
     codes = sorted(code for code, _ in results)
     committed = sum("committed" in output for _, output in results)
     report("two simultaneous adoptions: both succeed, one commits", codes == [0, 0] and committed == 1, str(codes))
-    report("exactly one version row", r.sql("SELECT version_num FROM alembic_version") == [("0001_baseline",)])
+    report("exactly one version row", r.sql("SELECT version_num FROM alembic_version") == [(HEAD,)])
 
 
 @scenario("7. V1 compatibility after adoption, and repeated runs")
@@ -303,15 +312,37 @@ def compatibility(r: Rehearsal) -> None:
     before = r.fingerprint()
     r.schema_sql()  # what V1's Render build (npm run db:init) does after a rollback to Express
     report("schema.sql runs again on the adopted database without changing data", r.fingerprint() == before)
-    expect("still managed afterwards", r.release("inspect"), 0, "managed at 0001_baseline")
+    expect("still managed afterwards", r.release("inspect"), 0, f"managed at {HEAD}")
     expect("adopt again: nothing to do", r.release("adopt", "--confirm", r.confirm), 0, "nothing to adopt")
     expect("upgrade again: nothing changes", r.release("upgrade", "--confirm", r.confirm), 0, "committed")
     report("data unchanged by the repeated runs", r.fingerprint() == before)
 
 
+@scenario("8. a database at the baseline, as production is, upgraded to the latest revision")
+def upgrade_from_baseline(r: Rehearsal) -> None:
+    r.schema_sql()
+    r.seed()
+    # What the adoption at the v2.0.0 release left behind.
+    r.sql("CREATE TABLE alembic_version (version_num varchar(32) NOT NULL CONSTRAINT alembic_version_pkc PRIMARY KEY)")
+    r.sql("INSERT INTO alembic_version VALUES (%s)", (BASELINE,))
+    before = r.fingerprint()
+    expect("inspect", r.release("inspect"), 0, f"managed at {BASELINE}", f"next: upgrade to {HEAD}")
+    expect("upgrade", r.release("upgrade", "--confirm", r.confirm), 0, f"managed at {HEAD}", "committed")
+    report("rows, hashes, ids and sequence values unchanged", r.fingerprint() == before)
+
+
 def main() -> int:
     rehearsal = Rehearsal(read_env(Path(sys.argv[1])))
-    for run in (fresh, adopt_empty, adopt_with_data, incompatible, failure, concurrent, compatibility):
+    for run in (
+        fresh,
+        adopt_empty,
+        adopt_with_data,
+        incompatible,
+        failure,
+        concurrent,
+        compatibility,
+        upgrade_from_baseline,
+    ):
         run(rehearsal)
     rehearsal.reset()
     print("all scenarios passed" if not failures else f"{len(failures)} failed: {failures}")

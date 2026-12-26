@@ -38,6 +38,7 @@ from app.matches.repository import UPSERT_MATCH
 
 BACKEND = Path(__file__).resolve().parents[1]
 MIGRATIONS = BACKEND / "migrations"
+HEAD = migrations.head_revision()
 BASELINE_FILE = MIGRATIONS / "versions" / "20261218_0001_baseline.py"
 # The baseline is immutable: existing databases are stamped with it on the strength of its
 # snapshot. Never update this hash; change the schema with a new revision.
@@ -265,9 +266,9 @@ def test_an_empty_database_is_built_by_the_migrations(lifecycle: ProtectedTestDa
     with scratch(lifecycle) as connection:
         assert migrations.inspect_schema(connection).state is SchemaState.EMPTY
         report = migrations.upgrade(connection)
-        assert (report.state, report.revision, report.problems) == (SchemaState.MANAGED, BASELINE, ())
-        assert version_rows(connection) == [BASELINE]
-        assert migrations.read_catalog(connection) == migrations.catalog_snapshot(BASELINE, migrations.alembic_config())
+        assert (report.state, report.revision, report.problems) == (SchemaState.MANAGED, HEAD, ())
+        assert version_rows(connection) == [HEAD]
+        assert migrations.read_catalog(connection) == migrations.catalog_snapshot(HEAD, migrations.alembic_config())
         # New sequences start at 1.
         assert fingerprint(connection)["users"] == (0, "d41d8cd98f00b204e9800998ecf8427e", 1, False)
 
@@ -369,8 +370,8 @@ def test_a_v1_database_is_adopted_with_its_data_unchanged(lifecycle: ProtectedTe
 
         report = migrations.upgrade(connection, adopt=True)
 
-        assert (report.state, report.revision) == (SchemaState.MANAGED, BASELINE)
-        assert version_rows(connection) == [BASELINE]
+        assert (report.state, report.revision) == (SchemaState.MANAGED, HEAD)
+        assert version_rows(connection) == [HEAD]
         assert fingerprint(connection) == before  # rows and sequences exactly as they were
         new_id = connection.execute(
             text("INSERT INTO users (name, email, password_hash) VALUES ('Eve', 'eve@example.com', 'h') RETURNING id")
@@ -416,7 +417,7 @@ def test_a_database_created_before_multi_provider_support_is_adopted(lifecycle: 
 
         migrations.upgrade(connection, adopt=True)
 
-        assert version_rows(connection) == [BASELINE]
+        assert version_rows(connection) == [HEAD]
         assert fingerprint(connection) == before
         providers = connection.execute(text("SELECT id, provider FROM matches ORDER BY id")).all()
         assert [tuple(row) for row in providers] == [(7, "api-football"), (8, "fixtures")]
@@ -494,6 +495,51 @@ def test_the_schema_sql_upgrade_from_the_single_provider_version(lifecycle: Prot
         assert state(connection) | {"rows": fingerprint(connection)} == before
 
 
+@pytest.mark.database
+def test_a_database_at_the_baseline_is_upgraded_with_its_data_unchanged(lifecycle: ProtectedTestDatabase) -> None:
+    """The state production has been in since the v2.0.0 release: adopted, at the baseline."""
+    with scratch(lifecycle) as connection:
+        migrations.run_alembic(connection, lambda config: command.upgrade(config, BASELINE))
+        run_sql(connection, V1_ROWS)
+        at_baseline = migrations.inspect_schema(connection)
+        assert (at_baseline.state, at_baseline.revision) == (SchemaState.MANAGED, BASELINE)
+        before = fingerprint(connection)
+
+        assert migrations.upgrade(connection).revision == HEAD
+
+        assert fingerprint(connection) == before
+        baseline = migrations.catalog_snapshot(BASELINE, migrations.alembic_config())
+        assert baseline is not None
+        upgraded = migrations.read_catalog(connection)
+        for table in migrations.APPLICATION_TABLES:  # nothing about the existing tables changed
+            assert upgraded["tables"][table] == baseline["tables"][table]
+        for kind in ("constraints", "indexes", "sequences"):
+            assert {name: upgraded[kind][name] for name in baseline[kind]} == baseline[kind]
+
+
+@pytest.mark.database
+def test_the_listed_tables_are_the_ones_the_migrations_create(lifecycle: ProtectedTestDatabase) -> None:
+    """The test reset and the release command's row counts rely on this list."""
+    with scratch(lifecycle) as connection:
+        migrations.upgrade(connection)
+        assert set(migrations.read_catalog(connection)["tables"]) == set(migrations.MANAGED_TABLES)
+
+
+@pytest.mark.database
+def test_the_canonical_constraints_survive_a_dump_and_restore(lifecycle: ProtectedTestDatabase) -> None:
+    """pg_restore re-creates constraints from PostgreSQL's own definitions. Those of the baseline's
+    VARCHAR columns come back worded differently (issue 15); the canonical tables' must not."""
+    with scratch(lifecycle) as connection:
+        migrations.upgrade(connection)
+        before = migrations.read_catalog(connection)["constraints"]
+        for full_name, definition in before.items():
+            table, name = full_name.split(".")
+            if table in migrations.CANONICAL_TABLES and definition.startswith("CHECK"):
+                run_sql(connection, f"ALTER TABLE {table} DROP CONSTRAINT {name}")
+                run_sql(connection, f"ALTER TABLE {table} ADD CONSTRAINT {name} {definition}")
+        assert migrations.read_catalog(connection)["constraints"] == before
+
+
 INCOMPATIBLE = [
     ("missing table", "schema.sql", "DROP TABLE predictions", "missing table predictions"),
     ("only users", "schema.sql", "DROP TABLE predictions, matches", "missing table matches"),
@@ -564,7 +610,7 @@ def test_repeated_upgrades_change_nothing(lifecycle: ProtectedTestDatabase) -> N
         before = state(connection) | {"rows": fingerprint(connection)}
         for adopt in (False, True, False):
             report = migrations.upgrade(connection, adopt=adopt)
-            assert (report.state, report.revision) == (SchemaState.MANAGED, BASELINE)
+            assert (report.state, report.revision) == (SchemaState.MANAGED, HEAD)
         assert state(connection) | {"rows": fingerprint(connection)} == before
 
 
@@ -588,7 +634,7 @@ def write_revision(folder: Path, revision: str, statements: list[str]) -> None:
     body = "".join(f"    op.execute({statement!r})\n" for statement in statements)
     source = (
         "from alembic import op\n\n"
-        f"revision = {revision!r}\ndown_revision = {BASELINE!r}\nbranch_labels = None\ndepends_on = None\n\n\n"
+        f"revision = {revision!r}\ndown_revision = {HEAD!r}\nbranch_labels = None\ndepends_on = None\n\n\n"
         f"def upgrade() -> None:\n{body}\n\ndef downgrade() -> None:\n    raise NotImplementedError\n"
     )
     (folder / "migrations" / "versions" / f"{revision}.py").write_text(source, encoding="utf-8")
@@ -643,13 +689,13 @@ def test_a_failed_upgrade_leaves_the_committed_database_unchanged(database_setti
     failing = scripts_with(
         tmp_path,
         "failing",
-        "0002_failing",
+        "9000_failing",
         ["CREATE TABLE notes (id INTEGER)", "ALTER TABLE users ADD COLUMN nickname TEXT", "SELECT 1 / 0"],
     )
-    # Runs without error but produces a schema its snapshot (a copy of the baseline's) does not describe.
-    unexpected = scripts_with(tmp_path, "unexpected", "0002_unexpected", ["CREATE TABLE notes (id INTEGER)"])
+    # Runs without error but produces a schema its snapshot (a copy of the previous one's) does not describe.
+    unexpected = scripts_with(tmp_path, "unexpected", "9000_unexpected", ["CREATE TABLE notes (id INTEGER)"])
     shutil.copy(
-        MIGRATIONS / "catalog" / f"{BASELINE}.json", tmp_path / "unexpected/migrations/catalog/0002_unexpected.json"
+        MIGRATIONS / "catalog" / f"{HEAD}.json", tmp_path / "unexpected/migrations/catalog/9000_unexpected.json"
     )
 
     with own_lifecycle(database_settings) as lifecycle:
@@ -675,7 +721,7 @@ def test_a_failed_upgrade_leaves_the_committed_database_unchanged(database_setti
 @pytest.mark.standalone_database
 def test_a_later_revision_upgrades_managed_and_adopted_databases(database_settings: Settings, tmp_path: Path) -> None:
     later = scripts_with(
-        tmp_path, "later", "0002_notes", ["CREATE TABLE notes (id SERIAL PRIMARY KEY, body TEXT NOT NULL)"]
+        tmp_path, "later", "9000_notes", ["CREATE TABLE notes (id SERIAL PRIMARY KEY, body TEXT NOT NULL)"]
     )
     with own_lifecycle(database_settings) as lifecycle:
         # The snapshot is read from PostgreSQL, as tests/write_catalog_snapshot.py does.
@@ -686,7 +732,7 @@ def test_a_later_revision_upgrades_managed_and_adopted_databases(database_settin
             migrations.run_alembic(connection, lambda config: command.upgrade(config, "head"), later)
             catalog = migrations.read_catalog(connection)
             transaction.rollback()
-        (tmp_path / "later/migrations/catalog/0002_notes.json").write_text(json.dumps(catalog), encoding="utf-8")
+        (tmp_path / "later/migrations/catalog/9000_notes.json").write_text(json.dumps(catalog), encoding="utf-8")
 
         try:
             for starting_point in ("migrations", "schema.sql"):
@@ -702,8 +748,8 @@ def test_a_later_revision_upgrades_managed_and_adopted_databases(database_settin
                 migrate(lifecycle, config=later, adopt=True)
 
                 after = committed_state(lifecycle.database, later)
-                assert after["report"] == (SchemaState.MANAGED, "0002_notes")
-                assert after["versions"] == ["0002_notes"]
+                assert after["report"] == (SchemaState.MANAGED, "9000_notes")
+                assert after["versions"] == ["9000_notes"]
                 assert after["rows"] == rows
         finally:
             drop_notes(lifecycle)
@@ -767,5 +813,5 @@ def test_simultaneous_upgrades_run_one_at_a_time(database_settings: Settings) ->
                 thread.join(timeout=60)
             assert outcomes == ["ok", "ok"]
             with lifecycle.database.connect() as connection:
-                assert version_rows(connection) == [BASELINE]
+                assert version_rows(connection) == [HEAD]
                 assert migrations.inspect_schema(connection).state is SchemaState.MANAGED

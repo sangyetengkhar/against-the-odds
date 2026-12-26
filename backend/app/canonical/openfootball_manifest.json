@@ -1,0 +1,487 @@
+{
+  "description": "openfootball files for the historical import: pinned revisions and what each file must contain. Counted from the files on 2026-12-26.",
+  "source": "openfootball",
+  "licence": "CC0-1.0",
+  "revisions": {
+    "football.json": "d2e7f3a19cc33c927bc094a6206e6251475cfa20",
+    "champions-league": "abfaeddc2ee3d14f99ecc163c9ddb46cb4d67cef"
+  },
+  "files": [
+    {
+      "competition": "premier-league",
+      "startYear": 2020,
+      "repository": "football.json",
+      "path": "2020-21/en.1.json",
+      "sha256": "21ddf26b48469da530c51ccc4857bf1a534bda3aed08766b55185efb142e9a20",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2020-09-12",
+      "lastDate": "2021-05-23"
+    },
+    {
+      "competition": "premier-league",
+      "startYear": 2021,
+      "repository": "football.json",
+      "path": "2021-22/en.1.json",
+      "sha256": "fbdfd426fa18fa2f8630b77de87c082734da495ac4668d6d72f29f76b73b9564",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2021-08-13",
+      "lastDate": "2022-05-22"
+    },
+    {
+      "competition": "premier-league",
+      "startYear": 2022,
+      "repository": "football.json",
+      "path": "2022-23/en.1.json",
+      "sha256": "8d09f0f9846981626cdfec48903e1f21e7c79aabe6f92535c9e092e8e79b808b",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2022-08-05",
+      "lastDate": "2023-05-28"
+    },
+    {
+      "competition": "premier-league",
+      "startYear": 2023,
+      "repository": "football.json",
+      "path": "2023-24/en.1.json",
+      "sha256": "03e13eafbf78dfe00d7e89dd3bf6643986eb6e8fd86c7664aeb8c5bc0bed88d0",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2023-08-11",
+      "lastDate": "2024-05-19"
+    },
+    {
+      "competition": "premier-league",
+      "startYear": 2024,
+      "repository": "football.json",
+      "path": "2024-25/en.1.json",
+      "sha256": "c3d18f552d83382cd4b6b21127adbbfe38e7f8618ddc979fb5404f2df07d0a75",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2024-08-16",
+      "lastDate": "2025-05-25"
+    },
+    {
+      "competition": "premier-league",
+      "startYear": 2025,
+      "repository": "football.json",
+      "path": "2025-26/en.1.json",
+      "sha256": "d6070bdf731546ccf97767f062e8af4bd26dd309dee69f6092025bf9c78f43c1",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2025-08-15",
+      "lastDate": "2026-05-24"
+    },
+    {
+      "competition": "la-liga",
+      "startYear": 2020,
+      "repository": "football.json",
+      "path": "2020-21/es.1.json",
+      "sha256": "817a41df564a1790147e97fc417922f6e9354b142b2baf6d376d809da2bd24b6",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2020-09-12",
+      "lastDate": "2021-05-23"
+    },
+    {
+      "competition": "la-liga",
+      "startYear": 2021,
+      "repository": "football.json",
+      "path": "2021-22/es.1.json",
+      "sha256": "7beb67dd49d7132bf9f7baea540342439b97ed4a7b21ffb90d3231a402c54d02",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2021-08-13",
+      "lastDate": "2022-05-22"
+    },
+    {
+      "competition": "la-liga",
+      "startYear": 2022,
+      "repository": "football.json",
+      "path": "2022-23/es.1.json",
+      "sha256": "0204c66c919c2cd5cc3d1ba26be4f68592e4e173843162a9e6755182ccf83778",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2022-08-12",
+      "lastDate": "2023-06-04"
+    },
+    {
+      "competition": "la-liga",
+      "startYear": 2023,
+      "repository": "football.json",
+      "path": "2023-24/es.1.json",
+      "sha256": "e4c1e1a958f224ba3c815c898982ab495b9577315cc58ee7a5e7b532960f738b",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2023-08-11",
+      "lastDate": "2024-05-26"
+    },
+    {
+      "competition": "la-liga",
+      "startYear": 2024,
+      "repository": "football.json",
+      "path": "2024-25/es.1.json",
+      "sha256": "3434ca36516f4d348271d38e03162600b9f2e0c8ed468b742f283b7d68d07b33",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2024-08-15",
+      "lastDate": "2025-05-25"
+    },
+    {
+      "competition": "la-liga",
+      "startYear": 2025,
+      "repository": "football.json",
+      "path": "2025-26/es.1.json",
+      "sha256": "b40397d8e62c640138548d57a1a9f76150549213d2a07fcbbb90ed0eabc6ccea",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2025-08-15",
+      "lastDate": "2026-05-24"
+    },
+    {
+      "competition": "bundesliga",
+      "startYear": 2020,
+      "repository": "football.json",
+      "path": "2020-21/de.1.json",
+      "sha256": "74a709c3f800064f26c4d44ec92af9bcd32c6b94ec00ace7cc5b684e8c3c8e74",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 306,
+      "firstDate": "2020-09-18",
+      "lastDate": "2021-05-22"
+    },
+    {
+      "competition": "bundesliga",
+      "startYear": 2021,
+      "repository": "football.json",
+      "path": "2021-22/de.1.json",
+      "sha256": "f1b9901cffb6b073f389e730213b5f8efe6a9a73b2f86058794f2d0f1dcc54dc",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 306,
+      "firstDate": "2021-08-13",
+      "lastDate": "2022-05-14"
+    },
+    {
+      "competition": "bundesliga",
+      "startYear": 2022,
+      "repository": "football.json",
+      "path": "2022-23/de.1.json",
+      "sha256": "b0c052dc75836dfc6b0d3781d35b828851db7377c9f6ccb39643dbbe1964f3bd",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 306,
+      "firstDate": "2022-08-05",
+      "lastDate": "2023-05-27"
+    },
+    {
+      "competition": "bundesliga",
+      "startYear": 2023,
+      "repository": "football.json",
+      "path": "2023-24/de.1.json",
+      "sha256": "d104edde48a5e254545eac3d3ed379a09801e1ebcef5c6480e28bc36fcfa202d",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 306,
+      "firstDate": "2023-08-18",
+      "lastDate": "2024-05-18"
+    },
+    {
+      "competition": "bundesliga",
+      "startYear": 2024,
+      "repository": "football.json",
+      "path": "2024-25/de.1.json",
+      "sha256": "f473d6595e6c29ebedc08b09177aed6a6b2ff0fa8378b82f51dea469139f44c3",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 306,
+      "firstDate": "2024-08-23",
+      "lastDate": "2025-05-17",
+      "flagged": {
+        "awarded": 1
+      }
+    },
+    {
+      "competition": "bundesliga",
+      "startYear": 2025,
+      "repository": "football.json",
+      "path": "2025-26/de.1.json",
+      "sha256": "17d0999db6281e6365823acdbce41a4f01dd469eac63e1f897e4e47c02906672",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 306,
+      "firstDate": "2025-08-22",
+      "lastDate": "2026-05-16"
+    },
+    {
+      "competition": "serie-a",
+      "startYear": 2020,
+      "repository": "football.json",
+      "path": "2020-21/it.1.json",
+      "sha256": "0e00abb3f9d03675c4bdde14b3bde34fed5713727282f82ed095b49e60fbcfea",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2020-09-19",
+      "lastDate": "2021-05-23",
+      "flagged": {
+        "awarded": 1
+      }
+    },
+    {
+      "competition": "serie-a",
+      "startYear": 2021,
+      "repository": "football.json",
+      "path": "2021-22/it.1.json",
+      "sha256": "a3e94b23cac768e4191e99312f4d48471c4000c5c2fe766b0325cee935754061",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2021-08-21",
+      "lastDate": "2022-05-22"
+    },
+    {
+      "competition": "serie-a",
+      "startYear": 2022,
+      "repository": "football.json",
+      "path": "2022-23/it.1.json",
+      "sha256": "d775fdd375af6998233fbfcd5b33d176cb9d016a981682626c5ce2f95b0c2f88",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2022-08-13",
+      "lastDate": "2023-06-04"
+    },
+    {
+      "competition": "serie-a",
+      "startYear": 2023,
+      "repository": "football.json",
+      "path": "2023-24/it.1.json",
+      "sha256": "47734fc8d2ec34c5529ca814c97d1c86ecddc4a2c8095506d9b12f29cb283308",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2023-08-19",
+      "lastDate": "2024-06-02"
+    },
+    {
+      "competition": "serie-a",
+      "startYear": 2024,
+      "repository": "football.json",
+      "path": "2024-25/it.1.json",
+      "sha256": "7d9bb936de3ccaeec54d57371512a58a5eeb21277e7d5f0882911a834d22b659",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 370,
+      "firstDate": "2024-08-17",
+      "lastDate": "2025-05-25"
+    },
+    {
+      "competition": "serie-a",
+      "startYear": 2025,
+      "repository": "football.json",
+      "path": "2025-26/it.1.json",
+      "sha256": "28f7773dea86345aeb0cbb4aff2f90231033f7ed855219e70fdd1cf45d4d7e7f",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2025-08-23",
+      "lastDate": "2026-05-24"
+    },
+    {
+      "competition": "ligue-1",
+      "startYear": 2020,
+      "repository": "football.json",
+      "path": "2020-21/fr.1.json",
+      "sha256": "27eceef1ea5b9b3b601074c3bfbb6a80f7e969d73d513f9dba104b688003c4e2",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2020-08-21",
+      "lastDate": "2021-05-23"
+    },
+    {
+      "competition": "ligue-1",
+      "startYear": 2021,
+      "repository": "football.json",
+      "path": "2021-22/fr.1.json",
+      "sha256": "8abb493061d32faaf413c403b440c043723d9743a9e69d6472bf5410e2d4e039",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2021-08-06",
+      "lastDate": "2022-05-21"
+    },
+    {
+      "competition": "ligue-1",
+      "startYear": 2022,
+      "repository": "football.json",
+      "path": "2022-23/fr.1.json",
+      "sha256": "6301ac1ba1fa0f5b72345759711beac3b3be3c989725cc1c6ef9307ffef692c7",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "firstDate": "2022-08-05",
+      "lastDate": "2023-06-03"
+    },
+    {
+      "competition": "ligue-1",
+      "startYear": 2023,
+      "repository": "football.json",
+      "path": "2023-24/fr.1.json",
+      "sha256": "fa328cecf4c12232ac77a5d477059eebe16b68b3712ec87800b89efda8ddfb70",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 306,
+      "firstDate": "2023-08-11",
+      "lastDate": "2024-05-19"
+    },
+    {
+      "competition": "ligue-1",
+      "startYear": 2024,
+      "repository": "football.json",
+      "path": "2024-25/fr.1.json",
+      "sha256": "90e9974afe6597452622387ad218f6b0011a5f91f1b426f05152f5b9c105e355",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 306,
+      "firstDate": "2024-08-16",
+      "lastDate": "2025-05-17",
+      "flagged": {
+        "awarded": 1
+      }
+    },
+    {
+      "competition": "ligue-1",
+      "startYear": 2025,
+      "repository": "football.json",
+      "path": "2025-26/fr.1.json",
+      "sha256": "3e9403445dd96f4bb7f740de22d4ea7e3ea7d640777a12eab621ae4d4dbf3bc7",
+      "teams": 18,
+      "matches": 306,
+      "withScore": 305,
+      "firstDate": "2025-08-15",
+      "lastDate": "2026-05-17",
+      "flagged": {
+        "canceled": 1
+      }
+    },
+    {
+      "competition": "champions-league",
+      "startYear": 2020,
+      "repository": "champions-league",
+      "path": "2020-21/cl.txt",
+      "sha256": "9d94e40aa2fe2e98cbe5eedcffb7b9223daaaf3acf682411f4965f92a65d666e",
+      "teams": 32,
+      "matches": 125,
+      "withScore": 125,
+      "stages": {
+        "group-stage": 96,
+        "round-of-16": 16,
+        "quarter-finals": 8,
+        "semi-finals": 4,
+        "final": 1
+      }
+    },
+    {
+      "competition": "champions-league",
+      "startYear": 2021,
+      "repository": "champions-league",
+      "path": "2021-22/cl.txt",
+      "sha256": "36241f4479aa9efda62c62318366bbf36f84cc8719f6387c5747cb5dea7ec519",
+      "teams": 32,
+      "matches": 125,
+      "withScore": 125,
+      "stages": {
+        "group-stage": 96,
+        "round-of-16": 16,
+        "quarter-finals": 8,
+        "semi-finals": 4,
+        "final": 1
+      }
+    },
+    {
+      "competition": "champions-league",
+      "startYear": 2022,
+      "repository": "champions-league",
+      "path": "2022-23/cl.txt",
+      "sha256": "bf9cd05939b055f12ee9b095bec1c20a0922277bef8940172218548de2e7b93a",
+      "teams": 32,
+      "matches": 125,
+      "withScore": 125,
+      "stages": {
+        "group-stage": 96,
+        "round-of-16": 16,
+        "quarter-finals": 8,
+        "semi-finals": 4,
+        "final": 1
+      }
+    },
+    {
+      "competition": "champions-league",
+      "startYear": 2023,
+      "repository": "champions-league",
+      "path": "2023-24/cl.txt",
+      "sha256": "5872bee720b32410f28c5272fb7fe7b07aa0f66bcb31ffe157893d75c14c47c5",
+      "teams": 32,
+      "matches": 125,
+      "withScore": 125,
+      "stages": {
+        "group-stage": 96,
+        "round-of-16": 16,
+        "quarter-finals": 8,
+        "semi-finals": 4,
+        "final": 1
+      }
+    },
+    {
+      "competition": "champions-league",
+      "startYear": 2024,
+      "repository": "champions-league",
+      "path": "2024-25/cl.txt",
+      "sha256": "c2692b22af02c5df4587b69c5f430aebf7d936845b5337aee462ce8e649eb1b5",
+      "teams": 36,
+      "matches": 189,
+      "withScore": 189,
+      "stages": {
+        "league-phase": 144,
+        "knockout-play-offs": 16,
+        "round-of-16": 16,
+        "quarter-finals": 8,
+        "semi-finals": 4,
+        "final": 1
+      }
+    },
+    {
+      "competition": "champions-league",
+      "startYear": 2025,
+      "repository": "champions-league",
+      "path": "2025-26/cl.txt",
+      "sha256": "2b1877308587ff1004c21b8e961b9050b8754f968244e0635eb005040fd9d5cb",
+      "teams": 36,
+      "matches": 189,
+      "withScore": 189,
+      "stages": {
+        "league-phase": 144,
+        "knockout-play-offs": 16,
+        "round-of-16": 16,
+        "quarter-finals": 8,
+        "semi-finals": 4,
+        "final": 1
+      }
+    }
+  ]
+}

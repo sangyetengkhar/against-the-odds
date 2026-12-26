@@ -3,9 +3,8 @@
 The Python backend manages the PostgreSQL schema with Alembic. Migrations are written by hand
 and reviewed; nothing is generated from models (there are none).
 
-V1 in production still uses `database/schema.sql`, which Render runs on every deploy. Until
-the Python backend is released, the two coexist: `schema.sql` must not change, and a test
-checks that it still creates exactly the baseline schema.
+`database/schema.sql` created version 1's schema. It is kept for the rollback to version 1 and must
+not change: a test checks that it still creates exactly the baseline.
 
 ## Files
 
@@ -14,8 +13,9 @@ checks that it still creates exactly the baseline schema.
 | `alembic.ini` | Script location and file names only. It names no database. |
 | `migrations/env.py` | Runs a migration only on a connection passed in by `app.db.migrations`. From the command line, `upgrade`, `downgrade`, `stamp`, `current`, `check`, `--sql` and `--autogenerate` stop with `MigrationTargetError`. |
 | `migrations/versions/20261218_0001_baseline.py` | The baseline: the schema of `schema.sql` at v1.0.0, written out once. Immutable (a test pins its hash). |
+| `migrations/versions/20261226_0002_canonical_foundation.py` | New tables for the [football data foundation](../../docs/football-data-foundation.md). Adds tables only. |
 | `migrations/catalog/<revision>.json` | What the database catalog must look like at each revision. Written from PostgreSQL by `tests/write_catalog_snapshot.py`, never by hand. |
-| `app/db/migrations.py` | Inspection, adoption and upgrade (see below). Reads no settings and opens no connection. |
+| `app/db/migrations.py` | Inspection, adoption and upgrade (see below), and the list of tables the migrations create. Reads no settings and opens no connection. |
 
 ## How a database is classified
 
@@ -46,10 +46,26 @@ support) and then upgraded in place by later deploys.
 - The protected local test database: the test lifecycle (`tests/database_lifecycle.py`) drops
   the application tables and builds them with `upgrade()`, after the guard's identity,
   privilege, lock and `current_database()` checks.
-- Production, only at an approved release, through the release command below. Nothing can reach
-  the development database (`against_the_odds`): the command refuses every local development
-  and test database, role and server.
+- The local development database, through `app/db/development.py` below. It accepts no other target.
+- Production, only at an approved release, through the release command below, which refuses every
+  local development and test database, role and server.
 - The Alembic command line never connects anywhere (`env.py` refuses).
+
+## The development command (`app/db/development.py`)
+
+Run from `backend/`; settings come from `backend/.env` and must say `APP_ENV=development`:
+
+```bash
+pg_dump -Fc ...   # first: a backup outside the repository
+uv run --locked python -m app.db.development inspect
+uv run --locked python -m app.db.development adopt --confirm against_the_odds    # created by schema.sql
+uv run --locked python -m app.db.development upgrade --confirm against_the_odds  # later revisions
+```
+
+It runs the release command's checks: one transaction under the migration lock, rolled back if any
+existing row count or sequence value changes. To go back, create the tables with `schema.sql` in an
+empty database and restore the data only (`pg_restore --data-only`): a full restore gives the same
+rows, but PostgreSQL rewords two of the baseline's checks, and adoption then refuses the database.
 
 ## The release command (`app/db/release.py`)
 
@@ -89,12 +105,13 @@ PYTHONPATH=. uv run --locked python tests/release_rehearsal/rehearse_migrations.
 tests/release_rehearsal/disposable_server.sh stop <dir>
 ```
 
-`rehearse_migrations.py` runs the command as a separate process through seven scenarios: fresh
+`rehearse_migrations.py` runs the command as a separate process through eight scenarios: fresh
 build; adoption of an empty schema.sql database; adoption with synthetic users, matches and
 predictions (rows, hashes, ids and sequences unchanged, new ids continue); incompatible and
 partially migrated schemas refused unchanged; a failure part-way (read-only database) rolled
 back; a held migration lock and two simultaneous adoptions; schema.sql run again on the adopted
-database (what V1's build does after a rollback) and repeated runs.
+database (what V1's build does after a rollback) and repeated runs; and a database with data at the
+baseline, which is production's state, upgraded to the latest revision.
 
 ## Commands
 
@@ -105,7 +122,7 @@ All from `backend/`, with no Express database tests running at the same time:
 | Migration tests (rolled back, plus three with their own lifecycle) | `APP_ENV=test uv run pytest tests/test_migrations.py` |
 | Check the snapshots are current | `APP_ENV=test PYTHONPATH=. uv run --locked python tests/write_catalog_snapshot.py --check` |
 | Write the snapshots after adding a revision | `APP_ENV=test PYTHONPATH=. uv run --locked python tests/write_catalog_snapshot.py` |
-| Start a new revision file | `uv run alembic revision -m "short description" --rev-id 0002_short_name` |
+| Start a new revision file | `uv run alembic revision -m "short description" --rev-id 0003_short_name` |
 
 The snapshot writer works in one transaction that is always rolled back, so it leaves the test
 database as it found it.
@@ -118,7 +135,15 @@ database as it found it.
 2. Write `downgrade()` only for disposable databases; it may drop data. Production is never
    downgraded (see the limits below).
 3. Run the snapshot writer, review the new JSON as carefully as the migration, and run the tests.
-4. Never edit a revision once it is on `develop`, and never edit the baseline.
+4. Add new tables to `CANONICAL_TABLES` in `app/db/migrations.py`: the test reset drops exactly the
+   listed tables, and a test compares the list with the catalog.
+5. Write text columns as `TEXT`. PostgreSQL rewords an `IN` check on a `VARCHAR` column after a dump
+   and restore, so the restored database would no longer equal its snapshot; a test checks this.
+6. Never edit a revision once it is on `develop`, and never edit the baseline.
+
+After switching to a branch without the latest revision, the test database still has the newer
+tables and the next test run refuses it. Drop those tables in `against_the_odds_test` (never in another
+database) and run the tests again.
 
 ## Backups and rollback limits
 
@@ -132,11 +157,11 @@ database as it found it.
 - Sequences keep their values through adoption and upgrades (tested), so new ids continue
   after the existing ones.
 
-## Production plan (not executed)
+## Production adoption (done at the v2.0.0 release)
 
-Production keeps running Express and `schema.sql` until a release is approved. The adoption is
-part of that release; the ordered steps, backups, stop conditions and rollback are in
-`docs/release-checklist.md`. In short: back up (Neon snapshot or branch plus `pg_dump` over the
+Production has been managed at `0001_baseline` since 24 December 2026. Later revisions reach it only
+with a release that is approved for them, through `upgrade`. The ordered steps, backups, stop
+conditions and rollback of the adoption are in `docs/release-checklist.md`. In short: back up (Neon snapshot or branch plus `pg_dump` over the
 direct endpoint), `inspect` (must say `unmanaged` with no differences, otherwise stop), `adopt`
 with the confirmation, `inspect` again (`managed at 0001_baseline`, same row counts), then switch
 Render to the Python service. Express keeps working on the adopted database (rehearsed), so
