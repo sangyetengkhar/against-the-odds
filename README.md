@@ -198,14 +198,14 @@ The backend runs on Render's free plan, which sleeps after about 15 minutes with
 ### Current limitations
 
 - Football data synchronisation is switched off in production until the data provider's usage terms are confirmed for this app. The app shows the last saved fixtures and results, and once they are more than an hour old it marks them as possibly out of date. New results do not appear until synchronisation is switched on.
-- Registration and login attempts share one rate-limit counter (20 per 15 minutes) for all users until the hosting proxy's forwarded client addresses have been verified. Until then, many failed attempts by one person can briefly block others.
+- Registration and login are limited to 20 attempts per 15 minutes per network address, so people behind the same address (a household or an office) share that limit.
 - The free hosting plan has a single small instance: responses slow down when many requests arrive at once, and the first request after an idle period is slow (see above).
-- Team crest images come from the data provider, and their usage terms are under review.
+- Teams are shown with their initials instead of their crests, because the crest images need the clubs' permission.
 - The forecast is a hand-weighted statistical model, not machine learning, with the measured accuracy described above.
 
 Only `main` is deployed: Vercel skips other branches and Render deploys only `main`. The version 2 release followed the [release checklist](docs/release-checklist.md) (backups, adoption of the production database into the migrations, cutover, smoke tests and a prepared rollback), and the settings are in [production environment](docs/production-environment.md). Before it reached production, the release was rehearsed locally with synthetic data (`backend/tests/release_rehearsal/`): a backup and restore, the adoption, the API in production mode with the frontend, and a rollback to version 1 on the adopted database.
 
-Version 1 passed all 97 of its automated tests, both lint checks and the production build. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile. The Python backend's 1,428 automated tests cover the same areas and compare every endpoint with version 1. The frontend was checked end to end against it on desktop and mobile, and the deployed version 2 passed the release smoke tests and a manual acceptance test.
+Version 1 passed all 97 of its automated tests, both lint checks and the production build. I also tested the deployed app by hand: registering, logging in, browsing matches, viewing an analysis, creating, editing and deleting a prediction, refreshing to check that data persists, logging out, and using the app on mobile. The Python backend's 1,468 automated tests cover the same areas and compare every endpoint with version 1. The frontend was checked end to end against it on desktop and mobile, and the deployed version 2 passed the release smoke tests and a manual acceptance test.
 
 ## Project Reflection
 
