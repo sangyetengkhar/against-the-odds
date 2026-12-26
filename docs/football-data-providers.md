@@ -103,7 +103,7 @@ Where the app stands (checked in the code):
   public repository holds none (CI checks no secrets in; `backend/.env` has no token). Compliant.
 - Storage: matches are cached in PostgreSQL for 60 minutes and stored per provider scope, so they
   can be removed if the subscription ends (clause 9.1). Not forbidden; an interpretation.
-- Crests: the API returns crest URLs; the browser loads the images directly from football-data.org's
+- Crests (until 26 December 2026): the API returns crest URLs; the browser loads the images directly from football-data.org's
   image host (`TeamCrest.jsx`, with an initials monogram when there is no logo or it fails to load).
   The API only supplies the address, and clause 9.2 says the rights belong to the clubs. Open.
 - Key per application: development and production share one token. A local copy of the same
@@ -126,7 +126,7 @@ Recommended resolution (decisions for the owner; nothing has been changed):
    ends, delete that provider's rows (clause 9.1). No change needed now.
 4. **Terms changes (R4).** Re-read the terms before each release; they apply at renewal.
 
-Owner decisions for v2.0.0 (24 December 2026):
+Owner decisions for v2.0.0 (24 December 2026; R1 resolved two days later, see below):
 
 - R1 remains open. The existing crests are kept temporarily, but showing them today does not
   establish permission to show them.
@@ -172,12 +172,23 @@ resources.
 Conflicting pages (unchanged): the policies page gives 30 calls per minute for Standard and 60 for
 higher plans, while the pricing page gives 60 for Standard and up to 120.
 
-Recommendations (decisions for the owner):
+Recommendations of 24 December (decided on 26 December, below):
 1. Crests (R1): switch to the text initials the app already has; a small, reviewed frontend change.
 2. Ask the provider in writing about storage, derived forecasts, a development key, and
    head-to-head and history on the free plan (draft in [after the release](post-release.md),
    section 2). Keep production sync off (D4) until the answer and the account check are recorded.
 3. Keep development without a key (D3) until the provider answers.
+
+Owner decisions (26 December 2026):
+- **football-data.org stays the provider for now.** The integration, the cached data and this
+  research are kept; nothing is switched, bought or deleted.
+- **The provider is contacted later:** only after the alternatives have been evaluated in Phase 1
+  planning (issue #4). The message draft is kept in [after the release](post-release.md), section 2.
+- **Synchronisation stays off** in production (D4) and development (D3) until the usage rights are
+  clear.
+- **R1, crests: resolved.** The app shows team initials, no competition emblem, and requests no
+  provider images. The API still returns the addresses, and one constant restores the images if the
+  app ever has permission.
 
 ## Sportmonks
 
@@ -291,6 +302,5 @@ Nothing here is implemented, and paid plans need a separate decision.
    clause 9.1).
 6. **Do not scrape** FBref, Transfermarkt or Understat.
 
-Decisions for the owner: crest images in the app (football-data.org clause 9.2), whether
-development may share the production token, and any paid plan (see the licensing review above,
-decisions R1-R4).
+Decisions for the owner: whether development may share the production token, and any paid plan (see
+the licensing review above, decisions R2-R4). Crest images (R1) were replaced by team initials.

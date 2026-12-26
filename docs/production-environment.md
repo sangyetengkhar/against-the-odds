@@ -18,7 +18,7 @@ Version 2 is not deployed yet; see the [release checklist](release-checklist.md)
 | `JWT_SECRET` | Dashboard (secret) | Version 1's existing secret, unchanged | Required, at least 32 bytes. |
 | `JWT_EXPIRES_IN` | render.yaml | `7d` | Must be a valid duration between 1 second and 100 years. |
 | `CLIENT_ORIGIN` | Dashboard | `https://againsttheodds.vercel.app` | Required explicitly; each origin `https://host[:port]` (plain `http` only for localhost), no path or wildcard. |
-| `TRUSTED_PROXY_HOPS` | render.yaml | `0` at cutover; `3` once approved: Render adds three `X-Forwarded-For` entries (measured 24 Dec 2026, [after the release](post-release.md), section 3; checklist 8.2) | Required explicitly; 0-10. See "Login rate limit and proxy hops". |
+| `TRUSTED_PROXY_HOPS` | render.yaml | `3` since 26 Dec 2026 (`0` before): Render adds three `X-Forwarded-For` entries ([after the release](post-release.md), section 3) | Required explicitly; 0-10. See "Login rate limit and proxy hops". |
 | `FOOTBALL_PROVIDER` | render.yaml | `football-data` | The fictional fixtures provider is refused. |
 | `FOOTBALL_DATA_ORG_TOKEN` | Dashboard (secret) | The production key | Required when sync is enabled. |
 | `FOOTBALL_DATA_ORG_BASE_URL` | default | `https://api.football-data.org/v4` | Must be HTTPS. |
@@ -62,8 +62,8 @@ uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --
 ```
 
 - One worker: the login rate limit and the football sync state live in memory per process.
-- `--no-proxy-headers`: Render sets `FORWARDED_ALLOW_IPS="*"`; the application counts proxy hops
-  itself with `TRUSTED_PROXY_HOPS`, so a client cannot choose its address.
+- `--no-proxy-headers`: Render sets `FORWARDED_ALLOW_IPS="*"`; the application reads the client
+  address itself with `TRUSTED_PROXY_HOPS`, so a client cannot choose its address.
 - `--no-access-log`: Uvicorn's access log would write query strings. `--no-server-header`: as
   version 1.
 - No migration runs at startup, and startup opens no database connection and makes no provider
@@ -71,21 +71,19 @@ uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --
 
 ## Login rate limit and proxy hops
 
-Login and registration allow 20 attempts per 15 minutes per client address. With
-`TRUSTED_PROXY_HOPS=0` (the setting until Render's proxy is verified), the address is the
-connection's peer, which on Render is Render's proxy. So all users share the limit (one counter
-per proxy address). About 20 attempts from everyone together in 15 minutes make further logins
-and registrations fail with 429 for up to 15 minutes, and anyone can cause that deliberately.
-Accounts are no easier to guess, because every guess counts against the shared limit.
-`X-Forwarded-For` is ignored. Users who are already logged in are unaffected (tokens last 7
-days), and no other endpoint is limited.
+Login and registration allow 20 attempts per 15 minutes per client address. Other endpoints are not
+limited, and users who are already logged in are unaffected (tokens last 7 days).
 
-Render's routing adds three `X-Forwarded-For` entries after anything the client sent: the
-client, a Cloudflare edge address and a Render-internal address (measured on 24 December 2026,
-[after the release](post-release.md), section 3). With `TRUSTED_PROXY_HOPS=3`, the counted
-address is the real client, and a client cannot change it. With `1` (version 1's
-`trust proxy 1`), it would be the Render-internal address, still shared by everyone. Changing the
-setting needs approval (release checklist 8.2).
+Render's routing adds three `X-Forwarded-For` entries after anything the client sent: the client, a
+Cloudflare edge address and a Render-internal address. With `TRUSTED_PROXY_HOPS=3` the counted
+address is the real client. The application also checks that the entries after the client look like
+that route (internal, Cloudflare); if they do not, or the header is missing or malformed, it counts
+the connection's own address. A client therefore cannot choose the address it is counted under.
+Measured, tested and verified in production: [after the release](post-release.md), section 3.
+
+With `0` the header is ignored and all users share one counter: 20 attempts from everyone together
+block further logins for up to 15 minutes. That is the safe setting to return to if Render's routing
+changes. `1` (version 1's `trust proxy 1`) counts a Render-internal address, which is shared too.
 
 ## Security behaviour in production
 

@@ -97,8 +97,9 @@ at startup. See
 - Tokens are sent as `Authorization: Bearer`. Logging out is stateless (the client drops the
   token).
 - Registration and login share a fixed-window limit of 20 attempts per 15 minutes per client
-  address. The client address is the connection's own unless `TRUSTED_PROXY_HOPS` is set for a
-  known proxy chain.
+  address. The client address is the connection's own unless `TRUSTED_PROXY_HOPS` is set. Production
+  uses 3 on Render, and accepts the forwarded address only when the proxies behind it look like
+  Render's route (`app/api/client_address.py`); otherwise the connection's own address counts.
 - Authenticated responses are `Cache-Control: private, no-cache`, token responses `no-store`.
 
 ## Football data
@@ -110,11 +111,12 @@ at startup. See
   after a failure, stale data is served with a warning and the provider is left alone for a
   cooldown. Concurrent requests share one provider call. Fictional data is never substituted for
   real data.
-- Synchronisation is off by default (`FOOTBALL_SYNC_ENABLED=false`): while version 1 is live,
-  only its Express backend calls football-data.org. The version 2 Render configuration keeps it
-  off at the cutover. It is turned on in a separate change once the provider usage rights and
-  Render's connectivity are verified, and from then on the new service replaces Express's
-  synchronisation.
+- Synchronisation is off by default (`FOOTBALL_SYNC_ENABLED=false`), and it is off in production:
+  the app serves the data saved before the version 2 release. It is turned on in a separate change
+  once the provider usage rights and Render's connectivity are verified. Development never syncs.
+- The API returns the provider's crest and emblem addresses, but the frontend shows team initials
+  and requests no images, because the rights belong to the clubs. `SHOW_LICENSED_IMAGES` in
+  `client/src/utils/licensedImages.js` restores them once the app may use them.
 - Every provider request ends within 10 seconds: the client's network backend limits each
   operation (name lookup, connect, TLS handshake, every read and write) to the time left.
 - Provider options for later phases are compared in
