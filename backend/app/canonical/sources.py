@@ -33,6 +33,14 @@ _DECISION: Final = text("""
 """)
 
 
+def is_allowed(connection: Connection, operation: Operation, source_key: str) -> bool:
+    try:
+        require_permission(connection, operation, [source_key])
+    except SourcePermissionError:
+        return False
+    return True
+
+
 def require_permission(connection: Connection, operation: Operation, source_keys: Iterable[str]) -> None:
     """Raises SourcePermissionError unless every source allows the operation.
 

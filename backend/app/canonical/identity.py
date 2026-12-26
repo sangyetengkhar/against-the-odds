@@ -14,7 +14,16 @@ from typing import Final
 from sqlalchemy import Connection, text
 
 
+class NameMethod(StrEnum):
+    """How a spelling was tied to a team."""
+
+    SOURCE_LIST = "source_list"  # the source's own club list gives it for that club
+    REVIEWED = "reviewed"  # decided by a person
+
+
 class LinkMethod(StrEnum):
+    """How an identifier was tied to a team."""
+
     SOURCE_ID = "source_id"  # the source itself states the identity
     EXACT_NAME = "exact_name"
     REVIEWED = "reviewed"  # decided by a person
@@ -43,8 +52,8 @@ _BY_NAME: Final = text("""
     WHERE s.key = :source AND n.country_code = :country_code AND n.name = :name
 """)
 _ADD_NAME: Final = text("""
-    INSERT INTO team_names (source_id, country_code, name, team_id)
-    SELECT id, :country_code, :name, :team_id FROM data_sources WHERE key = :source
+    INSERT INTO team_names (source_id, country_code, name, team_id, method, evidence)
+    SELECT id, :country_code, :name, :team_id, :method, :evidence FROM data_sources WHERE key = :source
     ON CONFLICT (source_id, country_code, name) DO NOTHING
 """)
 _ADD_ID: Final = text("""
@@ -85,19 +94,31 @@ def resolve_team(connection: Connection, reference: TeamReference) -> int | None
     return by_id if by_id is not None else by_name
 
 
-def link_team(connection: Connection, reference: TeamReference, team_id: int, method: LinkMethod) -> None:
-    """Records the reference's name, and identifier if any, as ours. Repeating it changes nothing;
-    a name or identifier that already belongs to another team is refused, never moved."""
+def add_name(connection: Connection, reference: TeamReference, team_id: int, method: NameMethod, evidence: str) -> bool:
+    """Records the reference's name as the team's. False if it already was; a name that belongs to
+    another team is refused, never moved."""
     name = clean_name(reference.name)
-    parameters = {"source": reference.source, "country_code": reference.country_code, "name": name, "team_id": team_id}
-    connection.execute(_ADD_NAME, parameters)
+    parameters = {
+        "source": reference.source,
+        "country_code": reference.country_code,
+        "name": name,
+        "team_id": team_id,
+        "method": method.value,
+        "evidence": evidence,
+    }
+    added = connection.execute(_ADD_NAME, parameters).rowcount == 1
     owner = connection.execute(_BY_NAME, parameters).scalar_one_or_none()
     _check_owner(reference.source, f"name {name!r}", owner, team_id)
-    if reference.external_id is not None:
-        parameters |= {"external_id": reference.external_id, "method": method}
-        connection.execute(_ADD_ID, parameters)
-        owner = connection.execute(_BY_ID, parameters).scalar_one_or_none()
-        _check_owner(reference.source, f"identifier {reference.external_id}", owner, team_id)
+    return added
+
+
+def add_external_id(connection: Connection, source: str, external_id: str, team_id: int, method: LinkMethod) -> bool:
+    """Records the source's identifier as the team's, with the same rules as add_name."""
+    parameters = {"source": source, "external_id": external_id, "team_id": team_id, "method": method.value}
+    added = connection.execute(_ADD_ID, parameters).rowcount == 1
+    owner = connection.execute(_BY_ID, parameters).scalar_one_or_none()
+    _check_owner(source, f"identifier {external_id}", owner, team_id)
+    return added
 
 
 def _check_owner(source: str, what: str, owner: int | None, team_id: int) -> None:
