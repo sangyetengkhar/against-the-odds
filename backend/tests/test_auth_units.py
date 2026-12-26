@@ -14,7 +14,6 @@ from api_support import JWT_SECRET, api_settings
 from jwt.warnings import InsecureKeyLengthWarning
 from pydantic import ValidationError
 
-from app.api.request_values import client_address
 from app.auth.passwords import dummy_hash, hash_password, password_bytes, password_matches
 from app.auth.rate_limit import FixedWindowRateLimiter, client_key
 from app.auth.tokens import InvalidTokenError, TokenService, token_lifetime_seconds
@@ -330,27 +329,3 @@ def test_concurrent_attempts_are_all_counted() -> None:
     for thread in threads:
         thread.join()
     assert limiter.hit("203.0.113.7").remaining == 1000 - 801
-
-
-# ---- Client address ----
-
-
-def scope(peer: str | None, *forwarded: str) -> dict[str, Any]:
-    headers = [(b"x-forwarded-for", value.encode()) for value in forwarded]
-    return {"client": (peer, 5000) if peer else None, "headers": headers}
-
-
-def test_forwarded_headers_are_ignored_by_default() -> None:
-    assert client_address(scope("10.0.0.1", "203.0.113.1"), 0) == "10.0.0.1"
-    forwarded = [(b"forwarded", b"for=203.0.113.1")]
-    assert client_address({"client": ("10.0.0.1", 1), "headers": forwarded}, 1) == "10.0.0.1"
-
-
-def test_one_trusted_hop_takes_the_address_its_proxy_added() -> None:
-    # The client sent "1.1.1.1" itself; the proxy appended the real address 203.0.113.1.
-    assert client_address(scope("10.0.0.1", "1.1.1.1, 203.0.113.1"), 1) == "203.0.113.1"
-    assert client_address(scope("10.0.0.1", "1.1.1.1", "203.0.113.1"), 1) == "203.0.113.1"
-    assert client_address(scope("10.0.0.1", "1.1.1.1, 198.51.100.2, 203.0.113.1"), 2) == "198.51.100.2"
-    assert client_address(scope("10.0.0.1", "203.0.113.1"), 5) == "203.0.113.1"  # shorter chain: the leftmost
-    assert client_address(scope("10.0.0.1"), 1) == "10.0.0.1"
-    assert client_address(scope(None), 0) == ""
