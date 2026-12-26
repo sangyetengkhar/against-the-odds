@@ -18,8 +18,9 @@ from typing import Annotated, Final
 from fastapi import Depends
 from starlette.requests import Request
 
+from app.api.client_address import client_address
 from app.api.lifespan import Resources
-from app.api.request_values import add_response_headers, bearer_token, client_address, node_header
+from app.api.request_values import add_response_headers, bearer_token, node_header
 from app.auth.rate_limit import TOO_MANY_ATTEMPTS_MESSAGE
 from app.auth.tokens import InvalidTokenError
 from app.errors import AppError

@@ -98,10 +98,11 @@ class Settings(BaseSettings):
     jwt_expires_in: str = "7d"
 
     # TRUSTED_PROXY_HOPS: how many reverse proxies in front of the application may be trusted to
-    # report the client's address in X-Forwarded-For (Express: app.set('trust proxy', n)). The
-    # default 0 ignores the header and uses the connection's own address, so a client can never
-    # choose the address the login rate limit counts. Set it only where the proxy chain is
-    # known (see the release checklist); Uvicorn's own proxy-header handling stays off.
+    # report the client's address in X-Forwarded-For. The default 0 ignores the header and uses
+    # the connection's own address. Render needs 3 (measured); with 2 or more, the chain must also
+    # look like Render's, or the connection's address is used (app/api/client_address.py). Use 1
+    # only behind one proxy that always appends the header: otherwise a client could choose the
+    # address the login rate limit counts. Uvicorn's own proxy-header handling stays off.
     trusted_proxy_hops: Annotated[int, Field(ge=0, le=10)] = 0
 
     # LOCK_STARTED_MATCHES: refuse new or changed predictions once a match has kicked off.
