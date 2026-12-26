@@ -64,8 +64,8 @@ LOCK_MODES_QUERY: LiteralString = (
 )
 SHARED_ONLY: Final = "ShareLock"
 
-# The Express test setup's DROP, plus Alembic's version table.
-DROP_TABLES_SQL: Final = "DROP TABLE IF EXISTS predictions, matches, users, alembic_version CASCADE"
+# Every table the migrations create (module constants), plus Alembic's version table.
+DROP_TABLES_SQL: Final = f"DROP TABLE IF EXISTS {', '.join(migrations.MANAGED_TABLES)}, alembic_version CASCADE"
 
 
 class LostTestDatabaseLockError(UnsafeTestDatabaseError):

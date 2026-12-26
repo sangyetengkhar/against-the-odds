@@ -41,7 +41,25 @@ from sqlalchemy import Connection, text
 BACKEND_DIR: Final = Path(__file__).resolve().parents[2]
 ALEMBIC_INI: Final = BACKEND_DIR / "alembic.ini"
 BASELINE: Final = "0001_baseline"
+# The tables of the baseline, which the application serves from.
 APPLICATION_TABLES: Final = ("users", "matches", "predictions")
+# Every table the migrations create, in an order in which they can be listed or dropped together.
+CANONICAL_TABLES: Final = (
+    "season_teams",
+    "team_external_ids",
+    "team_names",
+    "teams",
+    "stage_outcomes",
+    "stages",
+    "seasons",
+    "competition_external_ids",
+    "competitions",
+    "ingestion_runs",
+    "source_revisions",
+    "source_permissions",
+    "data_sources",
+)
+MANAGED_TABLES: Final = APPLICATION_TABLES + CANONICAL_TABLES
 VERSION_TABLE: Final = "alembic_version"
 SCHEMA: Final = "public"
 

@@ -1,0 +1,1227 @@
+{
+  "constraints": {
+    "competition_external_ids.competition_external_ids_competition_id_fkey": "FOREIGN KEY (competition_id) REFERENCES competitions(id)",
+    "competition_external_ids.competition_external_ids_pkey": "PRIMARY KEY (source_id, external_id)",
+    "competition_external_ids.competition_external_ids_source_id_fkey": "FOREIGN KEY (source_id) REFERENCES data_sources(id)",
+    "competitions.competitions_country_check": "CHECK (((kind = 'international_cup'::text) = (country_code IS NULL)))",
+    "competitions.competitions_country_code_check": "CHECK ((country_code ~ '^[A-Z]{3}$'::text))",
+    "competitions.competitions_key_check": "CHECK ((key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text))",
+    "competitions.competitions_key_key": "UNIQUE (key)",
+    "competitions.competitions_kind_check": "CHECK ((kind = ANY (ARRAY['domestic_league'::text, 'domestic_cup'::text, 'international_cup'::text])))",
+    "competitions.competitions_pkey": "PRIMARY KEY (id)",
+    "data_sources.data_sources_key_check": "CHECK ((key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text))",
+    "data_sources.data_sources_key_key": "UNIQUE (key)",
+    "data_sources.data_sources_pkey": "PRIMARY KEY (id)",
+    "ingestion_runs.ingestion_runs_counts_check": "CHECK (((inserted >= 0) AND (updated >= 0) AND (unchanged >= 0)))",
+    "ingestion_runs.ingestion_runs_error_check": "CHECK (((status = 'failed'::text) = (error IS NOT NULL)))",
+    "ingestion_runs.ingestion_runs_pkey": "PRIMARY KEY (id)",
+    "ingestion_runs.ingestion_runs_source_id_fkey": "FOREIGN KEY (source_id) REFERENCES data_sources(id)",
+    "ingestion_runs.ingestion_runs_source_revision_fkey": "FOREIGN KEY (source_revision_id, source_id) REFERENCES source_revisions(id, source_id)",
+    "ingestion_runs.ingestion_runs_status_check": "CHECK ((status = ANY (ARRAY['succeeded'::text, 'failed'::text])))",
+    "ingestion_runs.ingestion_runs_time_check": "CHECK ((finished_at >= started_at))",
+    "matches.matches_away_score_check": "CHECK ((away_score >= 0))",
+    "matches.matches_check": "CHECK ((home_team_id <> away_team_id))",
+    "matches.matches_home_score_check": "CHECK ((home_score >= 0))",
+    "matches.matches_pkey": "PRIMARY KEY (id)",
+    "matches.matches_provider_check": "CHECK (((provider)::text = ANY ((ARRAY['football-data'::character varying, 'api-football'::character varying, 'fixtures'::character varying])::text[])))",
+    "predictions.predictions_match_id_fkey": "FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE",
+    "predictions.predictions_pkey": "PRIMARY KEY (id)",
+    "predictions.predictions_predicted_away_score_check": "CHECK (((predicted_away_score >= 0) AND (predicted_away_score <= 20)))",
+    "predictions.predictions_predicted_home_score_check": "CHECK (((predicted_home_score >= 0) AND (predicted_home_score <= 20)))",
+    "predictions.predictions_predicted_outcome_check": "CHECK (((predicted_outcome)::text = ANY ((ARRAY['HOME'::character varying, 'DRAW'::character varying, 'AWAY'::character varying])::text[])))",
+    "predictions.predictions_score_matches_outcome_check": "CHECK (((predicted_home_score IS NULL) OR (((predicted_outcome)::text = 'HOME'::text) AND (predicted_home_score > predicted_away_score)) OR (((predicted_outcome)::text = 'DRAW'::text) AND (predicted_home_score = predicted_away_score)) OR (((predicted_outcome)::text = 'AWAY'::text) AND (predicted_home_score < predicted_away_score))))",
+    "predictions.predictions_score_pair_check": "CHECK (((predicted_home_score IS NULL) = (predicted_away_score IS NULL)))",
+    "predictions.predictions_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+    "predictions.predictions_user_match_key": "UNIQUE (user_id, match_id)",
+    "season_teams.season_teams_availability_check": "CHECK ((availability = ANY (ARRAY['verified'::text, 'reconstructed'::text, 'unknown'::text])))",
+    "season_teams.season_teams_available_at_check": "CHECK (((availability = 'unknown'::text) = (available_at IS NULL)))",
+    "season_teams.season_teams_pkey": "PRIMARY KEY (season_id, team_id)",
+    "season_teams.season_teams_season_id_fkey": "FOREIGN KEY (season_id) REFERENCES seasons(id)",
+    "season_teams.season_teams_source_id_fkey": "FOREIGN KEY (source_id) REFERENCES data_sources(id)",
+    "season_teams.season_teams_source_revision_fkey": "FOREIGN KEY (source_revision_id, source_id) REFERENCES source_revisions(id, source_id)",
+    "season_teams.season_teams_team_id_fkey": "FOREIGN KEY (team_id) REFERENCES teams(id)",
+    "seasons.seasons_competition_id_fkey": "FOREIGN KEY (competition_id) REFERENCES competitions(id)",
+    "seasons.seasons_competition_start_year_key": "UNIQUE (competition_id, start_year)",
+    "seasons.seasons_dates_check": "CHECK ((ends_on >= starts_on))",
+    "seasons.seasons_end_year_check": "CHECK (((end_year = start_year) OR (end_year = (start_year + 1))))",
+    "seasons.seasons_pkey": "PRIMARY KEY (id)",
+    "seasons.seasons_start_year_check": "CHECK (((start_year >= 1850) AND (start_year <= 2200)))",
+    "source_permissions.source_permissions_decision_check": "CHECK ((decision = ANY (ARRAY['allowed'::text, 'denied'::text, 'unknown'::text])))",
+    "source_permissions.source_permissions_operation_check": "CHECK ((operation = ANY (ARRAY['collect'::text, 'store'::text, 'display'::text, 'derive'::text, 'train'::text])))",
+    "source_permissions.source_permissions_pkey": "PRIMARY KEY (source_id, operation)",
+    "source_permissions.source_permissions_source_id_fkey": "FOREIGN KEY (source_id) REFERENCES data_sources(id)",
+    "source_revisions.source_revisions_content_sha256_check": "CHECK ((content_sha256 ~ '^[0-9a-f]{64}$'::text))",
+    "source_revisions.source_revisions_id_source_key": "UNIQUE (id, source_id)",
+    "source_revisions.source_revisions_locator_revision_key": "UNIQUE (source_id, locator, revision)",
+    "source_revisions.source_revisions_pkey": "PRIMARY KEY (id)",
+    "source_revisions.source_revisions_source_id_fkey": "FOREIGN KEY (source_id) REFERENCES data_sources(id)",
+    "stage_outcomes.stage_outcomes_next_stage_check": "CHECK ((((outcome = 'advances'::text) = (next_stage_id IS NOT NULL)) AND (next_stage_id IS DISTINCT FROM stage_id)))",
+    "stage_outcomes.stage_outcomes_next_stage_fkey": "FOREIGN KEY (next_stage_id, season_id) REFERENCES stages(id, season_id)",
+    "stage_outcomes.stage_outcomes_outcome_check": "CHECK ((outcome = ANY (ARRAY['advances'::text, 'other_competition'::text, 'relegated'::text, 'relegation_play_off'::text])))",
+    "stage_outcomes.stage_outcomes_pkey": "PRIMARY KEY (stage_id, \"position\")",
+    "stage_outcomes.stage_outcomes_position_check": "CHECK ((\"position\" >= 1))",
+    "stage_outcomes.stage_outcomes_stage_fkey": "FOREIGN KEY (stage_id, season_id) REFERENCES stages(id, season_id)",
+    "stages.stages_availability_check": "CHECK ((availability = ANY (ARRAY['verified'::text, 'reconstructed'::text, 'unknown'::text])))",
+    "stages.stages_available_at_check": "CHECK (((availability = 'unknown'::text) = (available_at IS NULL)))",
+    "stages.stages_away_goals_check": "CHECK (((NOT away_goals_rule) OR (legs = 2)))",
+    "stages.stages_group_count_check": "CHECK (((group_count >= 2) AND (mod(team_count, group_count) = 0)))",
+    "stages.stages_groups_check": "CHECK (((kind = 'groups'::text) = (group_count IS NOT NULL)))",
+    "stages.stages_id_season_key": "UNIQUE (id, season_id)",
+    "stages.stages_key_check": "CHECK ((key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text))",
+    "stages.stages_kind_check": "CHECK ((kind = ANY (ARRAY['league'::text, 'groups'::text, 'knockout'::text])))",
+    "stages.stages_knockout_rules_check": "CHECK ((num_nonnulls(legs, away_goals_rule, extra_time, penalties, neutral_venue) =\nCASE\n    WHEN (kind = 'knockout'::text) THEN 5\n    ELSE 0\nEND))",
+    "stages.stages_knockout_teams_check": "CHECK (((kind <> 'knockout'::text) OR (mod((team_count)::integer, 2) = 0)))",
+    "stages.stages_legs_check": "CHECK ((legs = ANY (ARRAY[1, 2])))",
+    "stages.stages_matches_per_team_check": "CHECK (((matches_per_team >= 1) AND (mod(((team_count * matches_per_team))::integer, 2) = 0)))",
+    "stages.stages_pkey": "PRIMARY KEY (id)",
+    "stages.stages_points_check": "CHECK (((points_win > points_draw) AND (points_draw >= 0)))",
+    "stages.stages_position_check": "CHECK ((\"position\" >= 1))",
+    "stages.stages_season_id_fkey": "FOREIGN KEY (season_id) REFERENCES seasons(id)",
+    "stages.stages_season_key_key": "UNIQUE (season_id, key)",
+    "stages.stages_season_position_key": "UNIQUE (season_id, \"position\")",
+    "stages.stages_table_rules_check": "CHECK ((num_nonnulls(matches_per_team, points_win, points_draw, tiebreakers, head_to_head_after_all_meetings) =\nCASE\n    WHEN (kind = 'knockout'::text) THEN 0\n    ELSE 5\nEND))",
+    "stages.stages_team_count_check": "CHECK ((team_count >= 2))",
+    "stages.stages_tiebreakers_check": "CHECK (((cardinality(tiebreakers) >= 1) AND (array_position(tiebreakers, NULL::text) IS NULL) AND (tiebreakers <@ ARRAY['goal_difference'::text, 'goals_for'::text, 'away_goals_for'::text, 'wins'::text, 'away_wins'::text, 'head_to_head_points'::text, 'head_to_head_goal_difference'::text, 'head_to_head_goals_for'::text, 'head_to_head_away_goals_for'::text, 'head_to_head_among_still_tied'::text, 'opponents_points'::text, 'opponents_goal_difference'::text, 'opponents_goals_for'::text, 'disciplinary'::text, 'club_coefficient'::text, 'drawing_of_lots'::text, 'only_if_decisive'::text, 'play_off'::text, 'play_off_for_title_or_relegation'::text])))",
+    "team_external_ids.team_external_ids_method_check": "CHECK ((method = ANY (ARRAY['source_id'::text, 'exact_name'::text, 'reviewed'::text])))",
+    "team_external_ids.team_external_ids_pkey": "PRIMARY KEY (source_id, external_id)",
+    "team_external_ids.team_external_ids_source_id_fkey": "FOREIGN KEY (source_id) REFERENCES data_sources(id)",
+    "team_external_ids.team_external_ids_team_id_fkey": "FOREIGN KEY (team_id) REFERENCES teams(id)",
+    "team_names.team_names_country_code_check": "CHECK ((country_code ~ '^[A-Z]{3}$'::text))",
+    "team_names.team_names_name_check": "CHECK (((name <> ''::text) AND (name = btrim(name))))",
+    "team_names.team_names_pkey": "PRIMARY KEY (source_id, country_code, name)",
+    "team_names.team_names_source_id_fkey": "FOREIGN KEY (source_id) REFERENCES data_sources(id)",
+    "team_names.team_names_team_id_fkey": "FOREIGN KEY (team_id) REFERENCES teams(id)",
+    "teams.teams_country_code_check": "CHECK ((country_code ~ '^[A-Z]{3}$'::text))",
+    "teams.teams_country_name_key": "UNIQUE (country_code, name)",
+    "teams.teams_name_check": "CHECK (((name <> ''::text) AND (name = btrim(name))))",
+    "teams.teams_pkey": "PRIMARY KEY (id)",
+    "users.users_name_check": "CHECK ((char_length(TRIM(BOTH FROM name)) >= 2))",
+    "users.users_pkey": "PRIMARY KEY (id)"
+  },
+  "description": "Catalog of the schema at revision 0002_canonical_foundation: written by tests/write_catalog_snapshot.py from PostgreSQL after upgrading an empty database. Never edit by hand.",
+  "functions": [],
+  "indexes": {
+    "competition_external_ids_pkey": "CREATE UNIQUE INDEX competition_external_ids_pkey ON public.competition_external_ids USING btree (source_id, external_id)",
+    "competitions_key_key": "CREATE UNIQUE INDEX competitions_key_key ON public.competitions USING btree (key)",
+    "competitions_pkey": "CREATE UNIQUE INDEX competitions_pkey ON public.competitions USING btree (id)",
+    "data_sources_key_key": "CREATE UNIQUE INDEX data_sources_key_key ON public.data_sources USING btree (key)",
+    "data_sources_pkey": "CREATE UNIQUE INDEX data_sources_pkey ON public.data_sources USING btree (id)",
+    "ingestion_runs_pkey": "CREATE UNIQUE INDEX ingestion_runs_pkey ON public.ingestion_runs USING btree (id)",
+    "matches_away_team_idx": "CREATE INDEX matches_away_team_idx ON public.matches USING btree (away_team_id)",
+    "matches_home_team_idx": "CREATE INDEX matches_home_team_idx ON public.matches USING btree (home_team_id)",
+    "matches_pkey": "CREATE UNIQUE INDEX matches_pkey ON public.matches USING btree (id)",
+    "matches_provider_external_id_key": "CREATE UNIQUE INDEX matches_provider_external_id_key ON public.matches USING btree (provider, external_match_id)",
+    "matches_provider_league_season_kickoff_idx": "CREATE INDEX matches_provider_league_season_kickoff_idx ON public.matches USING btree (provider, league_id, season, kickoff_at)",
+    "predictions_pkey": "CREATE UNIQUE INDEX predictions_pkey ON public.predictions USING btree (id)",
+    "predictions_user_idx": "CREATE INDEX predictions_user_idx ON public.predictions USING btree (user_id)",
+    "predictions_user_match_key": "CREATE UNIQUE INDEX predictions_user_match_key ON public.predictions USING btree (user_id, match_id)",
+    "season_teams_pkey": "CREATE UNIQUE INDEX season_teams_pkey ON public.season_teams USING btree (season_id, team_id)",
+    "season_teams_team_idx": "CREATE INDEX season_teams_team_idx ON public.season_teams USING btree (team_id)",
+    "seasons_competition_start_year_key": "CREATE UNIQUE INDEX seasons_competition_start_year_key ON public.seasons USING btree (competition_id, start_year)",
+    "seasons_pkey": "CREATE UNIQUE INDEX seasons_pkey ON public.seasons USING btree (id)",
+    "source_permissions_pkey": "CREATE UNIQUE INDEX source_permissions_pkey ON public.source_permissions USING btree (source_id, operation)",
+    "source_revisions_id_source_key": "CREATE UNIQUE INDEX source_revisions_id_source_key ON public.source_revisions USING btree (id, source_id)",
+    "source_revisions_locator_revision_key": "CREATE UNIQUE INDEX source_revisions_locator_revision_key ON public.source_revisions USING btree (source_id, locator, revision)",
+    "source_revisions_pkey": "CREATE UNIQUE INDEX source_revisions_pkey ON public.source_revisions USING btree (id)",
+    "stage_outcomes_pkey": "CREATE UNIQUE INDEX stage_outcomes_pkey ON public.stage_outcomes USING btree (stage_id, \"position\")",
+    "stages_id_season_key": "CREATE UNIQUE INDEX stages_id_season_key ON public.stages USING btree (id, season_id)",
+    "stages_pkey": "CREATE UNIQUE INDEX stages_pkey ON public.stages USING btree (id)",
+    "stages_season_key_key": "CREATE UNIQUE INDEX stages_season_key_key ON public.stages USING btree (season_id, key)",
+    "stages_season_position_key": "CREATE UNIQUE INDEX stages_season_position_key ON public.stages USING btree (season_id, \"position\")",
+    "team_external_ids_pkey": "CREATE UNIQUE INDEX team_external_ids_pkey ON public.team_external_ids USING btree (source_id, external_id)",
+    "team_external_ids_team_idx": "CREATE INDEX team_external_ids_team_idx ON public.team_external_ids USING btree (team_id)",
+    "team_names_pkey": "CREATE UNIQUE INDEX team_names_pkey ON public.team_names USING btree (source_id, country_code, name)",
+    "team_names_team_idx": "CREATE INDEX team_names_team_idx ON public.team_names USING btree (team_id)",
+    "teams_country_name_key": "CREATE UNIQUE INDEX teams_country_name_key ON public.teams USING btree (country_code, name)",
+    "teams_pkey": "CREATE UNIQUE INDEX teams_pkey ON public.teams USING btree (id)",
+    "users_email_lower_key": "CREATE UNIQUE INDEX users_email_lower_key ON public.users USING btree (lower((email)::text))",
+    "users_pkey": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+  },
+  "otherRelations": {},
+  "sequences": {
+    "competitions_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "competitions.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "data_sources_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "data_sources.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "ingestion_runs_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "ingestion_runs.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "matches_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "matches.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "predictions_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "predictions.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "seasons_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "seasons.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "source_revisions_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "source_revisions.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "stages_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "stages.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "teams_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "teams.id",
+      "start": 1,
+      "type": "integer"
+    },
+    "users_id_seq": {
+      "cycle": false,
+      "increment": 1,
+      "maximum": 2147483647,
+      "minimum": 1,
+      "ownedBy": "users.id",
+      "start": 1,
+      "type": "integer"
+    }
+  },
+  "tables": {
+    "competition_external_ids": {
+      "columns": {
+        "competition_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "external_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "source_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "competitions": {
+      "columns": {
+        "country_code": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": "",
+          "identity": "a",
+          "notNull": true,
+          "type": "integer"
+        },
+        "key": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "kind": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "time_zone": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        }
+      },
+      "rowSecurity": false
+    },
+    "data_sources": {
+      "columns": {
+        "attribution": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "delete_on_termination": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "boolean"
+        },
+        "homepage_url": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": "",
+          "identity": "a",
+          "notNull": true,
+          "type": "integer"
+        },
+        "key": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "licence_name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "licence_url": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "origin_note": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "share_alike": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "boolean"
+        },
+        "terms_reviewed_on": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "date"
+        }
+      },
+      "rowSecurity": false
+    },
+    "ingestion_runs": {
+      "columns": {
+        "error": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "finished_at": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": null,
+          "generated": "",
+          "identity": "a",
+          "notNull": true,
+          "type": "integer"
+        },
+        "inserted": {
+          "default": "0",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "job": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "scope": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "source_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "source_revision_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "integer"
+        },
+        "started_at": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "status": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "unchanged": {
+          "default": "0",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "updated": {
+          "default": "0",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "matches": {
+      "columns": {
+        "away_score": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "away_team": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(120)"
+        },
+        "away_team_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "away_team_logo": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "competition": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(120)"
+        },
+        "competition_logo": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "external_match_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "home_score": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "home_team": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(120)"
+        },
+        "home_team_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "home_team_logo": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text"
+        },
+        "id": {
+          "default": "nextval('matches_id_seq'::regclass)",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "kickoff_at": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "league_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "provider": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(20)"
+        },
+        "round": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "character varying(80)"
+        },
+        "season": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "status": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(10)"
+        },
+        "updated_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "venue": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "character varying(160)"
+        }
+      },
+      "rowSecurity": false
+    },
+    "predictions": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": "nextval('predictions_id_seq'::regclass)",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "match_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "predicted_away_score": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "predicted_home_score": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "predicted_outcome": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(4)"
+        },
+        "updated_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "user_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "season_teams": {
+      "columns": {
+        "availability": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "availability_basis": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "available_at": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "timestamp with time zone"
+        },
+        "recorded_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "season_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "source_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "source_revision_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "integer"
+        },
+        "team_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "seasons": {
+      "columns": {
+        "competition_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "end_year": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "smallint"
+        },
+        "ends_on": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "date"
+        },
+        "id": {
+          "default": null,
+          "generated": "",
+          "identity": "a",
+          "notNull": true,
+          "type": "integer"
+        },
+        "start_year": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "smallint"
+        },
+        "starts_on": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "date"
+        }
+      },
+      "rowSecurity": false
+    },
+    "source_permissions": {
+      "columns": {
+        "basis": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "decision": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "operation": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "source_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "source_revisions": {
+      "columns": {
+        "content_sha256": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": "",
+          "identity": "a",
+          "notNull": true,
+          "type": "integer"
+        },
+        "licence_name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "locator": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "retrieved_at": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "revision": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "source_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "source_timestamp": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "timestamp with time zone"
+        }
+      },
+      "rowSecurity": false
+    },
+    "stage_outcomes": {
+      "columns": {
+        "next_stage_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "integer"
+        },
+        "outcome": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "position": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "smallint"
+        },
+        "season_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "stage_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "stages": {
+      "columns": {
+        "availability": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "availability_basis": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "available_at": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "timestamp with time zone"
+        },
+        "away_goals_rule": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "boolean"
+        },
+        "extra_time": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "boolean"
+        },
+        "group_count": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "head_to_head_after_all_meetings": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "boolean"
+        },
+        "id": {
+          "default": null,
+          "generated": "",
+          "identity": "a",
+          "notNull": true,
+          "type": "integer"
+        },
+        "key": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "kind": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "legs": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "matches_per_team": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "neutral_venue": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "boolean"
+        },
+        "penalties": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "boolean"
+        },
+        "points_draw": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "points_win": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "smallint"
+        },
+        "position": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "smallint"
+        },
+        "reference_url": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "season_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "team_count": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "smallint"
+        },
+        "tiebreakers": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": false,
+          "type": "text[]"
+        }
+      },
+      "rowSecurity": false
+    },
+    "team_external_ids": {
+      "columns": {
+        "external_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "linked_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "method": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "source_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "team_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "team_names": {
+      "columns": {
+        "country_code": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "source_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "team_id": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        }
+      },
+      "rowSecurity": false
+    },
+    "teams": {
+      "columns": {
+        "country_code": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": "",
+          "identity": "a",
+          "notNull": true,
+          "type": "integer"
+        },
+        "name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "text"
+        }
+      },
+      "rowSecurity": false
+    },
+    "users": {
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "timestamp with time zone"
+        },
+        "email": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(255)"
+        },
+        "id": {
+          "default": "nextval('users_id_seq'::regclass)",
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "integer"
+        },
+        "name": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(60)"
+        },
+        "password_hash": {
+          "default": null,
+          "generated": "",
+          "identity": "",
+          "notNull": true,
+          "type": "character varying(255)"
+        }
+      },
+      "rowSecurity": false
+    }
+  },
+  "triggers": [],
+  "types": []
+}
