@@ -40,7 +40,7 @@ def production_environment(directory: Path, port: int) -> dict[str, str]:
         "JWT_SECRET": JWT_SECRET,
         "JWT_EXPIRES_IN": "7d",
         "CLIENT_ORIGIN": CLIENT_ORIGIN,
-        "TRUSTED_PROXY_HOPS": "1",
+        "TRUSTED_PROXY_HOPS": "3",
         "FOOTBALL_PROVIDER": "football-data",
         "FOOTBALL_DATA_ORG_TOKEN": PROVIDER_TOKEN,
         "FOOTBALL_DATA_ORG_BASE_URL": "https://localhost:9/v4",

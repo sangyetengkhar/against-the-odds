@@ -57,11 +57,12 @@ services:
         value: 7d
       - key: CLIENT_ORIGIN # https://againsttheodds.vercel.app
         sync: false
-      # 0 until Render's proxy behaviour is verified (release checklist, decision D5): the app
-      # then counts login attempts by the connection peer (Render's proxy), so all clients share
-      # the login limit. Set "1" (V1's `trust proxy 1`) only after the X-Forwarded-For check.
+      # Render's routing appends three X-Forwarded-For entries: the client, Cloudflare's edge and a
+      # Render-internal address (measured on 24 December 2026, docs/post-release.md). 3 counts login
+      # attempts per client; an unexpected chain falls back to the shared connection address
+      # (backend/app/api/client_address.py). "0" makes all clients share the login limit.
       - key: TRUSTED_PROXY_HOPS
-        value: "0"
+        value: "3"
       - key: FOOTBALL_PROVIDER
         value: football-data
       - key: FOOTBALL_DATA_ORG_TOKEN # football-data.org token (free plan)
