@@ -1,5 +1,5 @@
 {
-  "description": "Which spellings in the openfootball files mean the same club. source_list: openfootball's own club list gives the spellings for one club (evidence: the file). reviewed: decided by hand for the reason given. country is the association the club plays for.",
+  "description": "Which spellings in the openfootball files mean the same club. source_list: openfootball's own club list gives the spellings for one club (evidence: the file). reviewed: decided by hand for the reason given. identifiers: the same club in another source, for the reviewed ones. country is the association the club plays for.",
   "source": "openfootball",
   "clubList": {"repository": "clubs", "revision": "ae3800227c449447b3a337fc0aac79a8f02f4c8b", "licence": "CC0-1.0"},
   "teams": [
@@ -26,8 +26,8 @@
       {"country": "CRO", "name": "GNK Dinamo Zagreb", "method": "source_list", "evidence": "europe/croatia/hr.clubs.txt"},
       {"country": "CRO", "name": "Dinamo Zagreb", "method": "source_list", "evidence": "europe/croatia/hr.clubs.txt"}
     ]},
-    {"name": "Paphos FC", "country": "CYP", "spellings": [
-      {"country": "CYP", "name": "Paphos FC", "method": "reviewed", "evidence": "The list spells it Pafos FC; it is the only club of that town in the list"}
+    {"name": "Paphos FC", "country": "CYP", "identifiers": {"wikidata": "Q17442894"}, "spellings": [
+      {"country": "CYP", "name": "Paphos FC", "method": "reviewed", "evidence": "The list spells it Pafos FC. Wikidata Q17442894 (revision 2575562056): Pafos FC of Paphos, also known as Paphos FC. UEFA lists Pafos as Cyprus's club of 2025/26, the only season with this name"}
     ]},
     {"name": "AC Sparta Praha", "country": "CZE", "spellings": [
       {"country": "CZE", "name": "AC Sparta Praha", "method": "source_list", "evidence": "europe/czech-republic/cz.clubs.txt"}
@@ -383,9 +383,9 @@
     {"name": "VfL Wolfsburg", "country": "GER", "spellings": [
       {"country": "GER", "name": "VfL Wolfsburg", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
     ]},
-    {"name": "PAE Olympiakos SFP", "country": "GRE", "spellings": [
+    {"name": "PAE Olympiakos SFP", "country": "GRE", "identifiers": {"wikidata": "Q19628"}, "spellings": [
       {"country": "GRE", "name": "PAE Olympiakos SFP", "method": "source_list", "evidence": "europe/greece/gr.clubs.txt"},
-      {"country": "GRE", "name": "Olympiakos Piraeus", "method": "reviewed", "evidence": "The list has the spellings Olympiacos Piraeus and Olympiakos, and no other Olympiakos in Piraeus"}
+      {"country": "GRE", "name": "Olympiakos Piraeus", "method": "reviewed", "evidence": "The list has the spellings Olympiacos Piraeus and Olympiakos. Wikidata Q19628 (revision 2582022504): Olympiacos F.C. of Piraeus, also known as Olympiacos Piraeus. UEFA states that Olympiacos of 2025/26 is the club of the 2020/21 group stage"}
     ]},
     {"name": "Ferencvárosi TC", "country": "HUN", "spellings": [
       {"country": "HUN", "name": "Ferencvárosi TC", "method": "source_list", "evidence": "europe/hungary/hu.clubs.txt"}
