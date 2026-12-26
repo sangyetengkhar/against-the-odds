@@ -106,7 +106,7 @@ export function actualOutcome(match) {
 
 export const initials = (name = '') =>
   name
-    .replace(/\b(FC|AFC|CF)\b/g, '')
+    .replace(/\b(FC|AFC|CF)\b|&/g, '')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)

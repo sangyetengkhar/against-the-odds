@@ -137,6 +137,48 @@ Owner decisions for v2.0.0 (24 December 2026):
 Questions only the provider can answer (contact listed on its pages; not contacted): crest display
 rights, a shared development key, and caching in an application database.
 
+## Usage review after the release (24 December 2026)
+
+Read again after v2.0.0: the terms (in the registration page, still "Last updated: June 1,
+2018", text unchanged), [pricing](https://www.football-data.org/pricing),
+[coverage](https://www.football-data.org/coverage), and the API documentation
+([policies](https://docs.football-data.org/general/v4/policies.html),
+[errors](https://docs.football-data.org/general/v4/errors.html), resource pages). No API request
+was made, and no form was submitted.
+
+**Account and plan: not verified.** The provider's sign-in asks for the API token itself, so only
+the owner can sign in. Owner step: [after the release](post-release.md), section 2.
+
+What the app uses: `GET /v4/competitions/PL/matches?season=<current>` (the whole season, at most
+once an hour), `GET /v4/matches/{id}/head2head` (previous meetings, for an analysis), and the crest
+and emblem URLs in those responses. It does not call the standings, teams, persons or scorers
+resources.
+
+| Use | Status | Basis |
+| --- | --- | --- |
+| Fixtures and results, Premier League, current season | **Confirmed** as the free plan's content | Pricing and registration page: free plan = 12 competitions (Premier League included) with fixtures, results and league tables; scores and schedules delayed; 10 calls per minute |
+| League tables (standings) | Included in the free plan; **not used** by the app | Pricing |
+| Head-to-head | **Unresolved**: not listed per plan; the errors page says some resources answer 403 "only available to clients with a paid subscription" | Errors page; to be seen in the log ("head-to-head unavailable") once sync is on |
+| Earlier seasons (history) | **Unresolved** for the free plan; "10 seasons of history" is a feature of the paid ML Pack Light (EUR 29 per month) | Pricing; matters for Phase 1 |
+| Storage in the app's database (60-minute cache) | **Assumption**: not addressed while subscribed; after cancellation the data may no longer be referenced (9.1) | Terms 9.1, 4.6 |
+| Predictions and forecasts derived from the data | **Assumption**: not addressed; no clause restricts derived results, but 9.1 also covers them after cancellation | Terms |
+| Crest and emblem images | **Not permitted without the clubs' consent**: the terms put the rights and the proof with the user; the provider cannot grant them | Terms 9.2 |
+| Attribution | **Compliant**: exact 7.1 wording in the footer (`/api/provider`) and the README | Terms 7.1 |
+| Caching and request rate | **Compliant**: 60-minute cache, 10 requests per minute limiter, fair use (3.2, 3.3) | Policies, terms 3 |
+| Separate development and production keys | **Unresolved**: 2.3 ties a key to one application and, on the web, one domain; a second key for development is neither allowed nor forbidden | Terms 2.3 |
+| Key confidentiality | **Compliant**: no key in the repository; development has none | Terms 6.1 |
+| Commercial use | Not addressed; the app is non-commercial | Terms |
+
+Conflicting pages (unchanged): the policies page gives 30 calls per minute for Standard and 60 for
+higher plans, while the pricing page gives 60 for Standard and up to 120.
+
+Recommendations (decisions for the owner):
+1. Crests (R1): switch to the text initials the app already has; a small, reviewed frontend change.
+2. Ask the provider in writing about storage, derived forecasts, a development key, and
+   head-to-head and history on the free plan (draft in [after the release](post-release.md),
+   section 2). Keep production sync off (D4) until the answer and the account check are recorded.
+3. Keep development without a key (D3) until the provider answers.
+
 ## Sportmonks
 
 Verified ([plans and pricing](https://www.sportmonks.com/football-api/plans-pricing/),

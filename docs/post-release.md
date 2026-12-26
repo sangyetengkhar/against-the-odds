@@ -60,7 +60,7 @@ storage and transfer small) and Render's billing page (still $0, no card on file
 
 | Date | Health | Same process after 2 min | Events and logs | App | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 24 Dec | ok/ok | yes | release deploy only; no errors | ok | release day, acceptance test passed |
+| 24 Dec | ok/ok | yes | release deploy only; no errors | ok | release day, acceptance test passed; docs merge 1817e3a skipped by Render (no deploy); 11:52 UTC still the release process, one startup in the logs, no error lines |
 | 25 Dec | | | | | |
 | 26 Dec | | | | | |
 | 27 Dec | | | | | |
@@ -81,31 +81,54 @@ Production synchronisation is off (decision D4). It is switched on only after th
 are confirmed. The provider review ([football-data providers](football-data-providers.md),
 licensing section) lists the open points, R1-R4; issue #5 tracks them.
 
-Next steps (owner, signed in at football-data.org; no paid plan):
+Reviewed again on 24 December 2026 after the release: the terms (still dated 1 June 2018),
+pricing, coverage and API documentation. The results, with what is confirmed and what is still an
+assumption, are in the provider review ("Usage review after the release"). In short: the app's
+use of fixtures and results is what the free plan offers, attribution is compliant, and nothing
+forbids the cache while subscribed; the crests need the clubs' consent (terms 9.2), and storage,
+derived forecasts and a separate development key are not addressed by the terms.
 
-1. **Key and plan.** On the account page, confirm the key the API uses is this account's key and
-   the plan is the free one. Terms 2.3 tie a key to one application and, on the web, one domain.
-   Confirm production is the application the key is used for. Development does not sync
-   (decision D3), so the shared key is not used from development.
-2. **Terms.** Re-read the terms and note their date (1 June 2018 when last checked on 24 December
-   2026). Note any change.
-3. **If anything is unclear, ask the provider in writing** and keep the answer. A suggested
-   message (send it from the owner's own address):
+Next steps (owner; no paid plan):
 
-   > Against the Odds (againsttheodds.vercel.app) is a free, non-commercial portfolio web app
-   > that shows Premier League fixtures and results from your free plan, with attribution, and
-   > lets signed-in users record their own predictions. The server fetches the season at most
-   > once an hour and stores it in its own database as a cache; the browser never calls your
-   > API. Is this use within your terms for the free plan, and does one key for this one
-   > deployed application satisfy section 2.3? May the app show the club crests your API
-   > links to, or should it use its own text initials instead?
+1. **Key and plan.** Sign in at football-data.org (the sign-in asks for the API token itself, so
+   only the owner can do this). Confirm the plan is the free one and the key is the one Render
+   uses (compare it on screen; never paste it anywhere else). Terms 2.3 tie a key to one
+   application and, on the web, one domain; production is that application. Development does not
+   sync (decision D3).
+2. **Ask the provider in writing** and keep the answer. A suggested message (send it from the
+   owner's own address to info@football-data.org, the contact in the terms):
 
-4. **Record the result** in the provider review: the date, what was checked and the answer. Then
+   > Subject: Free-plan usage question: Against the Odds
+   >
+   > Hello,
+   >
+   > I run Against the Odds (https://againsttheodds.vercel.app), a free, non-commercial
+   > portfolio web app. Its server uses my free-plan key to fetch the current Premier League
+   > season at most once an hour, plus occasional head-to-head requests, and stores the results
+   > in its own database as a cache. The browser never calls your API, the key stays on the
+   > server, and every page shows "Football data provided by the Football-Data.org API".
+   > Signed-in users record their own score predictions, and the app shows a statistical
+   > forecast computed from the stored results.
+   >
+   > Could you confirm:
+   > 1. that keeping the fetched data in the app's own database as a cache is acceptable while
+   >    the subscription is active (removing it if the subscription ends, as in 9.1);
+   > 2. that showing forecasts derived from the data is within the terms;
+   > 3. whether I may register a separate free key for local development of the same
+   >    application (2.3), or should use no key in development;
+   > 4. whether head-to-head data and earlier seasons are available on the free plan;
+   > 5. that I am right to read 9.2 as meaning crest images need the clubs' consent, so the app
+   >    should show text initials instead.
+   >
+   > Thank you.
+
+3. **Record the result** in the provider review: the date, what was checked and the answer. Then
    decide:
-   - R1, crests: keep them, or switch to the text initials the app already has;
+   - R1, crests: the recommendation is the text initials the app already has (a small,
+     reviewed frontend change); the provider cannot grant the clubs' rights;
    - D4, synchronisation: switch it on, or keep it off.
 
-Switching on (only after step 4, with approval) is release checklist 8.1:
+Switching on (only after step 3, with approval) is release checklist 8.1:
 - a one-line `render.yaml` change on a `hotfix/*` branch;
 - a reviewed pull request to `main` with green checks;
 - the same change on `develop`.
@@ -117,37 +140,72 @@ back to `"false"` and investigate.
 ## 3. Render's proxy and the login rate limit
 
 With `TRUSTED_PROXY_HOPS=0`, the API counts every registration and login attempt against the
-address of Render's proxy, so all users share one counter (20 attempts per 15 minutes). With `1`,
-it uses the client address that Render's proxy reports, which is the intended behaviour. It must
-not be set to `1` until two facts are confirmed:
+connection's peer, a Render-internal address, so all users share one counter (20 attempts per
+15 minutes).
 
-- **(a)** Render appends exactly one `X-Forwarded-For` entry, the real client address, after
-  anything the client sent.
-- **(b)** Two different networks are counted separately.
+### Measured on 24 December 2026 (issue #20)
 
-Before the release, this was to be measured on version 1 (checklist 4.5). That is no longer
-possible, because version 1 is gone and version 2 with `0` ignores forwarded headers. What is
-known: on version 1, a spoofed header did not give the same client a fresh counter. (b) was not
-checked.
+A temporary free Render web service measured what reaches an application. It matched production
+where it matters: Python 3, Virginia, free plan, an `onrender.com` address. It had no database,
+no environment variables and no credentials. It echoed only the forwarding headers and the
+connection's peer address, logged nothing, and was deleted the same day. Requests came from two
+independent networks: a home broadband connection, and Render's own datacenter (the service
+calling its own public address). Addresses were compared and recorded only as labels (client,
+spoofed, private, Cloudflare). The observed headers were then passed through V2's own
+`client_address()` for 0-4 hops.
 
-Next steps (each needs approval; nothing here changes production):
+Both networks gave identical results, and 20 repeated requests all had the same shape:
 
-1. **Measure on a temporary free service** (preferred; production is untouched):
-   - Create a throwaway free Render web service in the same region that only echoes the request
-     headers it receives. No database, no secrets.
-   - From one network, send a request without `X-Forwarded-For`, then one with
-     `X-Forwarded-For: 203.0.113.7`.
-   - Pass for (a): the first shows one entry, your address. The second shows `203.0.113.7`
-     followed by your address, so the last entry is always the real client.
-   - From a second network (a phone hotspot), repeat the first request. Pass for (b): a different
-     address.
-   - Delete the service afterwards. This is how the build was validated before the release (5.12).
-2. **Or a short measured trial on production** (checklist 8.2): set `"1"`, run the three requests
-   from 4.5 against version 2 straight away, and set `"0"` again if any check fails.
-3. **Switch** (after step 1 or 2 passes, with approval): a one-line `render.yaml` change, through
-   the same reviewed hotfix route as the sync switch. Then repeat the 4.5 requests against
-   production: a spoofed header must not get a fresh counter, and the hotspot must start with its
-   own.
+| What | Observed |
+| --- | --- |
+| Connection peer | a private, Render-internal address |
+| `X-Forwarded-For` reaching the app | one header: `<what the client sent>, <client>, <Cloudflare edge>, <private Render address>` |
+| Client-sent `X-Forwarded-For` (one entry, two entries, two header lines, malformed text) | merged into that one header, always to the left of the real client |
+| Spoofed `CF-Connecting-IP` | refused by Cloudflare (403) |
+| Spoofed `X-Real-IP`, `True-Client-IP`, `Forwarded` | not used by V2; `True-Client-IP` and `CF-Connecting-IP` arrive set to the real client |
+| `X-Forwarded-Proto` | `https` |
 
-Until then, the shared limit is a usability limitation, not a security weakness. Every guess
-still counts against the limit, so accounts are no easier to guess.
+What V2 would count:
+
+| `TRUSTED_PROXY_HOPS` | Counted address | Client can choose it? |
+| --- | --- | --- |
+| 0 (now) | the Render-internal peer, shared by everyone | no |
+| 1 (the earlier plan) | a Render-internal address, still shared by everyone | no |
+| 2 | a Cloudflare edge address, shared by many visitors | no |
+| **3** | **the real client** | **no**: whatever the client sends stays to its left |
+| 4 | the last entry the client sent itself | yes |
+
+Conclusions:
+
+- Render adds three entries, not one, so `1` would change nothing and `3` is the correct value.
+- Each network was counted as its own address at 3 hops.
+- The earlier check on version 1 (M5: a spoofed header did not get a fresh counter) passed for
+  the wrong reason: version 1's `trust proxy 1` counted the Render-internal address, which all its
+  users shared as well.
+
+Not covered:
+- No IPv6 client was available; an IPv6 client should appear in the same position, and the
+  limiter groups IPv6 addresses by /56.
+- Requests that reach Render without passing through Cloudflare were not tested; Render documents
+  no such route. If one existed, a client could choose its counted address at 3 hops. That would
+  weaken only the login limit, never authentication.
+- Render does not document this routing, so it could change. Re-check after a Render networking
+  change or before adding a custom domain.
+
+### Recommended production change (needs approval)
+
+Set `TRUSTED_PROXY_HOPS` to `"3"` (release checklist 8.2) through the reviewed hotfix route:
+- the one-line `render.yaml` change and the expected value in `tests/test_render_blueprint.py`;
+- a pull request to `main` with green checks, which deploys (a short restart);
+- the same change on `develop`.
+
+Straight after the deploy, send three empty login bodies (each is refused with 400, but counted;
+no account is involved):
+1. a plain one;
+2. one with `X-Forwarded-For: 203.0.113.7`: `RateLimit` `remaining` must go down by one, so it is
+   the same counter;
+3. one from a second network (a phone hotspot): it must start again at 19.
+
+If any check fails, set `"0"` again. Until then, the shared limit is a usability limitation, not
+a security weakness: every guess still counts against the limit, so accounts are no easier to
+guess.

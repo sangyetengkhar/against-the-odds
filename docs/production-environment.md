@@ -18,7 +18,7 @@ Version 2 is not deployed yet; see the [release checklist](release-checklist.md)
 | `JWT_SECRET` | Dashboard (secret) | Version 1's existing secret, unchanged | Required, at least 32 bytes. |
 | `JWT_EXPIRES_IN` | render.yaml | `7d` | Must be a valid duration between 1 second and 100 years. |
 | `CLIENT_ORIGIN` | Dashboard | `https://againsttheodds.vercel.app` | Required explicitly; each origin `https://host[:port]` (plain `http` only for localhost), no path or wildcard. |
-| `TRUSTED_PROXY_HOPS` | render.yaml | `0` at cutover; `1` (Render's proxy) only after the proxy check (release checklist 4.5, 8.2) | Required explicitly; 0-10. See "Login rate limit and proxy hops". |
+| `TRUSTED_PROXY_HOPS` | render.yaml | `0` at cutover; `3` once approved: Render adds three `X-Forwarded-For` entries (measured 24 Dec 2026, [after the release](post-release.md), section 3; checklist 8.2) | Required explicitly; 0-10. See "Login rate limit and proxy hops". |
 | `FOOTBALL_PROVIDER` | render.yaml | `football-data` | The fictional fixtures provider is refused. |
 | `FOOTBALL_DATA_ORG_TOKEN` | Dashboard (secret) | The production key | Required when sync is enabled. |
 | `FOOTBALL_DATA_ORG_BASE_URL` | default | `https://api.football-data.org/v4` | Must be HTTPS. |
@@ -80,10 +80,12 @@ Accounts are no easier to guess, because every guess counts against the shared l
 `X-Forwarded-For` is ignored. Users who are already logged in are unaffected (tokens last 7
 days), and no other endpoint is limited.
 
-With `TRUSTED_PROXY_HOPS=1`, the address is the one Render's proxy reports for the client, as in
-version 1's `trust proxy 1`. This is correct only if Render appends exactly one
-`X-Forwarded-For` entry and a client cannot change the counted address. The release checklist
-measures this before the setting is changed.
+Render's routing adds three `X-Forwarded-For` entries after anything the client sent: the
+client, a Cloudflare edge address and a Render-internal address (measured on 24 December 2026,
+[after the release](post-release.md), section 3). With `TRUSTED_PROXY_HOPS=3`, the counted
+address is the real client, and a client cannot change it. With `1` (version 1's
+`trust proxy 1`), it would be the Render-internal address, still shared by everyone. Changing the
+setting needs approval (release checklist 8.2).
 
 ## Security behaviour in production
 
