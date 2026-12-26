@@ -13,12 +13,22 @@ from typing import Any, cast
 
 import psycopg
 import pytest
+from canonical_support import counts, empty_canonical_tables, rows
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
+from app.canonical import import_openfootball, report
 from app.canonical import load_reference as loader
 from app.canonical.availability import QueryMode
-from app.canonical.identity import IdentityConflictError, LinkMethod, TeamReference, link_team, resolve_team
+from app.canonical.identity import (
+    IdentityConflictError,
+    LinkMethod,
+    NameMethod,
+    TeamReference,
+    add_external_id,
+    add_name,
+    resolve_team,
+)
 from app.canonical.ingestion import INGESTION_LOCK_KEY, ImportResult, IngestionError, run_import
 from app.canonical.load_reference import load_reference
 from app.canonical.participation import season_change, season_team_ids
@@ -31,36 +41,16 @@ from app.db.migrations import CANONICAL_TABLES
 pytestmark = pytest.mark.database
 
 
-def empty_canonical_tables(database: Database) -> None:
-    with database.transaction() as connection:
-        for table in CANONICAL_TABLES:  # children first
-            connection.execute(text(f"DELETE FROM {table}"))
-
-
-@pytest.fixture
-def reference(database: Database) -> Iterator[Database]:
-    """The database with the reference data loaded and committed."""
-    empty_canonical_tables(database)
-    load_reference(database, apply=True)
-    yield database
-    empty_canonical_tables(database)
-
-
 @pytest.fixture
 def connection(reference: Database) -> Iterator[Connection]:
     with reference.connect() as connection:  # closed without commit: rolled back
         yield connection
 
 
-def rows(connection: Connection, sql: str, **parameters: Any) -> list[tuple[Any, ...]]:
-    return [tuple(row) for row in connection.execute(text(sql), parameters)]
-
-
-def counts(database: Database) -> dict[str, int]:
-    with database.connect() as connection:
-        return {
-            table: connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() for table in CANONICAL_TABLES
-        }
+def link_team(connection: Connection, reference: TeamReference, team_id: int, method: LinkMethod) -> None:
+    add_name(connection, reference, team_id, NameMethod.REVIEWED, "test")
+    if reference.external_id is not None:
+        add_external_id(connection, reference.source, reference.external_id, team_id, method)
 
 
 def add_team(connection: Connection, name: str, country: str = "ENG") -> int:
@@ -121,6 +111,12 @@ def test_the_reference_data_is_loaded(reference: Database) -> None:
         "team_names": 0,
         "team_external_ids": 0,
         "season_teams": 0,
+        # 5 rules per league and group stage, 4 per league phase (no head-to-head), 5 per knockout stage
+        "stage_rule_evidence": 60 * 5 + 2 * 4,
+        "fixtures": 0,
+        "fixture_schedules": 0,
+        "fixture_results": 0,
+        "data_issues": 0,
     }
     with reference.connect() as connection:
         assert rows(
@@ -148,6 +144,35 @@ def content(database: Database) -> dict[str, list[tuple[Any, ...]]]:
             for table in CANONICAL_TABLES
             if table != "ingestion_runs"
         }
+
+
+def test_no_rule_is_presented_as_verified(connection: Connection) -> None:
+    """The rules were read on Wikipedia: preliminary, or assumed where the page says nothing."""
+    assert rows(connection, "SELECT DISTINCT status FROM stage_rule_evidence ORDER BY 1") == [
+        ("assumed",),
+        ("secondary",),
+    ]
+    assumed = rows(
+        connection,
+        """
+        SELECT c.key, s.start_year, st.key, e.rule FROM stage_rule_evidence e JOIN stages st ON st.id = e.stage_id
+        JOIN seasons s ON s.id = st.season_id JOIN competitions c ON c.id = s.competition_id
+        WHERE e.status = 'assumed'
+        """,
+    )
+    timing = "head_to_head_timing"
+    assert set(assumed) == (
+        {("premier-league", year, "regular-season", timing) for year in range(2020, 2026)}
+        | {("bundesliga", year, "regular-season", timing) for year in range(2020, 2024)}
+        | {("ligue-1", 2020, "regular-season", timing)}
+        | {("champions-league", year, "group-stage", timing) for year in range(2020, 2024)}
+    )
+    # Every other rule names the page and its revision.
+    [(without,)] = rows(
+        connection,
+        "SELECT count(*) FROM stage_rule_evidence WHERE status = 'secondary' AND reference_url NOT LIKE '%oldid=%'",
+    )
+    assert without == 0
 
 
 def test_loading_it_again_changes_nothing(reference: Database) -> None:
@@ -280,7 +305,9 @@ def test_the_commands_only_run_in_development(app_env: str) -> None:
     output = io.StringIO()
     assert loader.main(["--apply"], settings=settings, stdout=output) == 1
     assert development.main(["upgrade", "--confirm", "against_the_odds"], settings=settings, stdout=output) == 1
-    assert output.getvalue().count("only for APP_ENV=development") == 2
+    assert report.main([], settings=settings, stdout=output) == 1
+    assert import_openfootball.main(["--files", "x", "--apply"], settings=settings, stdout=output) == 1
+    assert output.getvalue().count("only for APP_ENV=development") == 4
 
 
 # ---- permissions ----
@@ -482,6 +509,12 @@ REFUSED: list[tuple[str, str, str]] = [
      "source_permissions_source_id_fkey"),
     ("deleting a season in use", "DELETE FROM seasons", "stages_season_id_fkey"),
     ("failure without a reason", "UPDATE ingestion_runs SET status = 'failed'", "ingestion_runs_error_check"),
+    ("official without a reference", "UPDATE stage_rule_evidence SET status = 'official', reference_url = NULL",
+     "stage_rule_evidence_basis_check"),
+    ("assumed without a note", "UPDATE stage_rule_evidence SET status = 'assumed', note = NULL",
+     "stage_rule_evidence_basis_check"),
+    ("a time zone without its basis", "UPDATE competition_external_ids SET time_zone_basis = NULL",
+     "competition_external_ids_time_zone_check"),
     ("a shortened checksum", "INSERT INTO source_revisions (source_id, locator, revision, content_sha256, "
      "licence_name, retrieved_at) SELECT id, 'a', 'b', 'abc', 'CC0-1.0', now() FROM data_sources LIMIT 1",
      "source_revisions_content_sha256_check"),

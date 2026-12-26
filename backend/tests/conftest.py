@@ -22,8 +22,10 @@ from collections.abc import Iterator
 
 import psycopg
 import pytest
+from canonical_support import empty_canonical_tables
 from database_lifecycle import LostTestDatabaseLockError, ProtectedTestDatabase
 
+from app.canonical.load_reference import load_reference
 from app.config import Settings
 from app.db.engine import Database
 
@@ -121,3 +123,12 @@ def database(test_database: ProtectedTestDatabase) -> Iterator[Database]:
     stop_run_if_lock_lost(test_database)
     yield test_database.database
     stop_run_if_lock_lost(test_database)
+
+
+@pytest.fixture
+def reference(database: Database) -> Iterator[Database]:
+    """The database with the canonical reference data loaded and committed, and emptied afterwards."""
+    empty_canonical_tables(database)
+    load_reference(database, apply=True)
+    yield database
+    empty_canonical_tables(database)
