@@ -189,8 +189,8 @@ club list, two were decided by hand:
 - `Olympiakos Piraeus` is the club the list calls Olympiacos Piraeus. The same club: Wikidata
   [Q19628](https://www.wikidata.org/wiki/Q19628) has both names, and UEFA describes the Olympiacos of
   2025-26 as the club of the 2020-21 group stage.
-- `Paphos FC` is Wikidata's [Q17442894](https://www.wikidata.org/wiki/Q17442894), the Cypriot champion of
-  2025. It appears under one spelling only, so nothing was merged.
+- `Paphos FC` is Wikidata's [Q17442894](https://www.wikidata.org/wiki/Q17442894), UEFA's club from Cyprus in
+  2025-26. It appears under one spelling only, so nothing was merged.
 
 Both Wikidata identifiers are stored with the date they were reviewed.
 
