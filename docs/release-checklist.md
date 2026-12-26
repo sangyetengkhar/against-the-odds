@@ -684,9 +684,10 @@ The checks that come before each switch are in [post-release.md](post-release.md
 longer be measured on version 1, so section 3 there replaces it.
 
 Each switch is a one-line change to `render.yaml`. Make it on a `hotfix/*` branch from `main`,
-merge it by pull request (CI green), apply it with Blueprint → Manual sync, then bring the same
-change to `develop`. Auto Sync does not react to merges, because Render has no access to the
-repository's push events ([after the release](post-release.md), section 4).
+merge it by pull request (CI green), then bring the same change to `develop`. Since Render's GitHub
+access was restored on 26 December 2026, the merge should sync and deploy by itself, but that has not
+been observed yet. If nothing starts within about three minutes, use Blueprint → Manual sync
+([after the release](post-release.md), section 4).
 
 - [ ] **8.1 Turn on production sync (D4)** (deferred: the provider is contacted only after Phase 1
       planning has compared the alternatives) once 4.4 has passed and V2 is healthy (6.1 shows

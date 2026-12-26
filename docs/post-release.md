@@ -8,7 +8,7 @@ Version 2 went live on 24 December 2026 (release record: [release checklist](rel
 | Login limit per client (`TRUSTED_PROXY_HOPS=3`, issue #20) | live and verified since 26 December 2026 (section 3) |
 | Team initials instead of crest images (R1, issue #5) | live since 26 December 2026 (section 2) |
 | Football data synchronisation (issue #21) | **off**, waiting for the usage rights (section 2) |
-| Render deploying by itself after a merge | **does not work**: deploy with Manual sync (section 4) |
+| Render deploying by itself after a merge | GitHub access restored on 26 December 2026; **configured, but no automatic deploy observed yet** (section 4) |
 
 ## 1. Seven-day monitoring (24-31 December 2026)
 
@@ -65,9 +65,9 @@ storage and transfer small) and Render's billing page (still $0, no card on file
 
 | Date | Health | Same process after 2 min | Events and logs | App | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 24 Dec | ok/ok | yes | release deploy only; no errors | ok | release day, acceptance test passed; docs merge 1817e3a skipped by Render (no deploy); 11:52 UTC still the release process, one startup in the logs, no error lines |
+| 24 Dec | ok/ok | yes | release deploy only; no errors | ok | release day, acceptance test passed; docs merge 1817e3a caused no deploy (Render had no access to the repository's pushes, section 4); 11:52 UTC still the release process, one startup in the logs, no error lines |
 | 25 Dec | not checked | not checked | no deploys, no log lines at all | not checked | read on 26 Dec from Render's logs: the instance went to sleep cleanly on 24 Dec at 12:18 UTC and nobody woke it on 25 Dec |
-| 26 Dec | ok/ok | yes | one normal wake (05:41 UTC), one planned deploy (`685332f`, 05:51 UTC); no errors | ok | login limit per client verified (section 3); team initials live; Render's missing auto-deploy found (section 4) |
+| 26 Dec | ok/ok | yes | one normal wake (05:41 UTC), one planned deploy (`685332f`, 05:51 UTC); no errors | ok | login limit per client verified (section 3); team initials live; Render's missing GitHub access found and restored by the owner, no deploy caused by it (section 4) |
 | 27 Dec | | | | | |
 | 28 Dec | | | | | |
 | 29 Dec | | | | | |
@@ -142,7 +142,7 @@ Next steps, once Phase 1 planning has chosen the sources and football-data.org i
 Switching on (only after step 3, with approval) is release checklist 8.1:
 - a one-line `render.yaml` change on a `hotfix/*` branch;
 - a reviewed pull request to `main` with green checks;
-- a Blueprint Manual sync (section 4);
+- the deploy, automatic or with Manual sync (section 4);
 - the same change on `develop`.
 
 Then verify that `GET /api/matches` has a fresh `lastSyncedAt`, and that the log has no
@@ -233,19 +233,35 @@ Not covered:
 
 If the behaviour ever differs, set `TRUSTED_PROXY_HOPS` to `"0"` in `render.yaml` and deploy.
 
-## 4. Render does not deploy by itself (found on 26 December 2026)
+## 4. Automatic deploys on Render (GitHub access restored on 26 December 2026)
 
-Merging #23 started nothing on Render, although Auto-Deploy is On Commit and Blueprint Auto Sync is
-Yes. Every deploy so far was started by hand. Render's list of connected repositories shows two
-others but not `against-the-odds`: its GitHub App has no access to this repository, so GitHub
-sends it no push events, and Render reads the repository as a public one. This also explains why
-`9dd41c5` never deployed, and why #22 did not: its `[skip render]` title was not what stopped it.
+Until 26 December 2026 no merge ever deployed the API: Render's GitHub App had no access to
+`against-the-odds`, so Render was not told about pushes, and every deploy was started by hand. That
+is why `9dd41c5`, #22 and #23 started nothing. The owner then gave the app access.
 
-Until that is fixed, a change to `backend/` or `render.yaml` goes live like this: merge the pull
-request, open Render → Blueprint → **Manual sync**, check that the plan holds only the intended
-change, approve it, then check `/api/health`. A sync with no change in `render.yaml` deploys
-nothing; use the service's Manual Deploy → "Deploy latest commit" then.
+| | State |
+| --- | --- |
+| Render lists the repository as connected | **verified** |
+| Service: branch `main`, root directory `backend`, Auto-Deploy On Commit, the owner's Git credentials | **verified** |
+| Blueprint: branch `main`, `render.yaml`, Auto Sync Yes, the owner's Git credentials | **verified** |
+| Giving access started no deploy | **verified** |
+| Render is told about a push | shown by a `render` check suite on the pushed commit (command below); commits pushed before the change have none |
+| A merge that changes the backend deploys by itself | **not observed yet**: to be checked at the next real backend change, not with a deploy made for the test |
 
-To fix it (owner, optional): GitHub → Settings → Applications → Installed GitHub Apps → Render →
-Configure, and add `against-the-odds` under "Repository access". From then on every merge that touches `backend/` or
-`render.yaml` deploys by itself. Vercel is not affected; it deploys the frontend on every merge.
+```bash
+gh api repos/sangyetengkhar/against-the-odds/commits/develop/check-suites --jq '.check_suites[].app.slug'
+```
+
+What should happen after a merge to `main`, according to Render's documentation:
+- a change anywhere in `backend/` (tests and Markdown files included) deploys the API;
+- a change to `render.yaml` starts a Blueprint sync, which deploys if a setting changed;
+- a change only to `client/` or `docs/` does not deploy the API. Vercel deploys the frontend.
+
+**At the next backend merge:** watch Render → Events for about three minutes.
+- If a deploy starts without a click, check `/api/health` and record it in the table above.
+- If nothing starts, deploy by hand. For a `render.yaml` change: Blueprint → **Manual sync**, check that
+  the plan holds only the intended change, and approve it. Otherwise: service → Manual Deploy →
+  "Deploy latest commit". Then find out why.
+
+Automatic deploys also affect a rollback: turn Auto-Deploy and Auto Sync off first, as the release
+checklist (9.3) says.
