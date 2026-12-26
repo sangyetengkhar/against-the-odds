@@ -1,15 +1,14 @@
 """Reference data written and reviewed by hand: sources and their permissions, the six
 competitions, and the format and rules of every imported season.
 
-Rules come from the season's Wikipedia page, at a fixed revision (`reference_url`); nothing is copied
-from it except facts. That makes them preliminary: `secondary` evidence, or `assumed` where the page
-says nothing (`assumptions`). None is `official` until it has been checked against the competition's
-own regulations. A rule that changed between seasons is a different value here, never a
-condition in code. app/canonical/load_reference.py writes this to the database.
+Each rule has its own evidence. regulations.py names the official text it was checked against; a rule
+without an entry there comes from the season's Wikipedia page, at a fixed revision
+(`reference_url`), and stays `secondary`, or `assumed` where no source states it (`assumptions`).
+Nothing is copied from any source except facts. A rule that changed between seasons is a different
+value here, never a condition in code. app/canonical/load_reference.py writes this to the database.
 
-Not included, because they would need later knowledge: which league positions led to European
-places (that depends on cup winners) and points deductions (they are dated events). Both belong
-to the standings milestone.
+Not included: which league positions led to European places, because that depends on cup winners.
+Points deductions and rulings are dated events: see decisions.py.
 """
 
 from dataclasses import dataclass, field
@@ -219,37 +218,37 @@ def _page(revision: int) -> str:
 
 # ---- domestic leagues ----
 
-_LEAGUE_TIMING_ASSUMED = (
-    "The page does not say whether head-to-head counts before both meetings are played; assumed not, as in the "
-    "leagues whose pages do say it"
-)
 _GROUP_TIMING_ASSUMED = (
-    "The page does not say how teams level on points are ranked before their group is finished; assumed to be by the "
-    "same criteria"
+    "The regulations only rank teams once their group is finished; before that, assumed to be by the same criteria"
 )
 # In order, after points. `only_if_decisive`: what follows applies only when the title, relegation
 # or a European place depends on it. `play_off_for_title_or_relegation`: a deciding match for
-# those places, before the criteria that follow it.
+# those places, before the criteria that follow it. `only_after_all_meetings` and `only_when_complete`:
+# what follows waits until the tied teams have met as often as they will, or the stage is finished.
 _PREMIER_LEAGUE = (
     "goal_difference", "goals_for", "only_if_decisive", "head_to_head_points", "head_to_head_away_goals_for",
     "play_off",
 )  # fmt: skip
 _LA_LIGA = (
     "head_to_head_points", "head_to_head_goal_difference", "goal_difference", "goals_for", "disciplinary",
+    "play_off",
 )  # fmt: skip
 # "Head-to-head results" in the Bundesliga is the aggregate score of the two meetings.
 _BUNDESLIGA = (
-    "goal_difference", "goals_for", "head_to_head_goal_difference", "head_to_head_away_goals_for", "away_goals_for",
-    "play_off",
+    "goal_difference", "goals_for", "only_after_all_meetings", "head_to_head_goal_difference",
+    "head_to_head_away_goals_for", "away_goals_for", "play_off",
 )  # fmt: skip
 _SERIE_A = (
     "head_to_head_points", "head_to_head_goal_difference", "goal_difference", "goals_for", "drawing_of_lots",
 )  # fmt: skip
 _SERIE_A_FROM_2022 = ("play_off_for_title_or_relegation", *_SERIE_A)
-_LIGUE_1_2020 = ("goal_difference", "goals_for", "head_to_head_goal_difference", "disciplinary")
-_LIGUE_1_FROM_2021 = (
+_LIGUE_1 = (
     "goal_difference", "head_to_head_points", "head_to_head_goal_difference", "head_to_head_goals_for",
     "head_to_head_away_goals_for", "goals_for", "away_goals_for", "disciplinary",
+)  # fmt: skip
+_LIGUE_1_FROM_2025 = (
+    "goal_difference", "head_to_head_points", "head_to_head_goal_difference", "goals_for", "wins", "away_wins",
+    "disciplinary", "drawing_of_lots",
 )  # fmt: skip
 
 
@@ -267,11 +266,6 @@ def _league(
     relegation: tuple[Outcome, ...],
     revision: int,
 ) -> Season:
-    timing_not_stated = (
-        competition == "premier-league"
-        or (competition == "bundesliga" and start_year < 2024)
-        or (competition == "ligue-1" and start_year == 2020)
-    )
     stage = Stage(
         key="regular-season",
         name="Regular season",
@@ -282,7 +276,6 @@ def _league(
         tiebreakers=tiebreakers,
         head_to_head_after_all_meetings=True,
         outcomes=relegation,
-        assumptions={"head_to_head_timing": _LEAGUE_TIMING_ASSUMED} if timing_not_stated else {},
     )
     return Season(competition, start_year, *dates, (stage,))
 
@@ -326,17 +319,17 @@ _LEAGUES = (
     _league("serie-a", 2025, (date(2025, 8, 23), date(2026, 5, 24)), 20, _SERIE_A_FROM_2022, _THREE_DOWN_OF_20,
             1381888013),
     # Ligue 1 went from 20 teams to 18: four clubs went down in 2022-23 and nobody played off.
-    _league("ligue-1", 2020, (date(2020, 8, 21), date(2021, 5, 23)), 20, _LIGUE_1_2020, _relegation(19, 20, 18),
+    _league("ligue-1", 2020, (date(2020, 8, 21), date(2021, 5, 23)), 20, _LIGUE_1, _relegation(19, 20, 18),
             1376629183),
-    _league("ligue-1", 2021, (date(2021, 8, 6), date(2022, 5, 21)), 20, _LIGUE_1_FROM_2021, _relegation(19, 20, 18),
+    _league("ligue-1", 2021, (date(2021, 8, 6), date(2022, 5, 21)), 20, _LIGUE_1, _relegation(19, 20, 18),
             1376629147),
-    _league("ligue-1", 2022, (date(2022, 8, 5), date(2023, 6, 3)), 20, _LIGUE_1_FROM_2021, _relegation(17, 20),
+    _league("ligue-1", 2022, (date(2022, 8, 5), date(2023, 6, 3)), 20, _LIGUE_1, _relegation(17, 20),
             1376625844),
-    _league("ligue-1", 2023, (date(2023, 8, 11), date(2024, 5, 19)), 18, _LIGUE_1_FROM_2021, _relegation(17, 18, 16),
+    _league("ligue-1", 2023, (date(2023, 8, 11), date(2024, 5, 19)), 18, _LIGUE_1, _relegation(17, 18, 16),
             1376624874),
-    _league("ligue-1", 2024, (date(2024, 8, 16), date(2025, 5, 17)), 18, _LIGUE_1_FROM_2021, _relegation(17, 18, 16),
+    _league("ligue-1", 2024, (date(2024, 8, 16), date(2025, 5, 17)), 18, _LIGUE_1, _relegation(17, 18, 16),
             1355617785),
-    _league("ligue-1", 2025, (date(2025, 8, 15), date(2026, 5, 17)), 18, _LIGUE_1_FROM_2021, _relegation(17, 18, 16),
+    _league("ligue-1", 2025, (date(2025, 8, 15), date(2026, 5, 17)), 18, _LIGUE_1_FROM_2025, _relegation(17, 18, 16),
             1356791541),
 )  # fmt: skip
 
@@ -349,8 +342,9 @@ _GROUPS = ("head_to_head_points", "head_to_head_goal_difference", "head_to_head_
 # The last season of the away goals rule, in groups (between the tied teams) as in ties.
 _GROUPS_2020 = ("head_to_head_points", "head_to_head_goal_difference", "head_to_head_goals_for",
                 "head_to_head_away_goals_for", "head_to_head_among_still_tied", *_GROUP_REST)  # fmt: skip
-_LEAGUE_PHASE = ("goal_difference", "goals_for", "away_goals_for", "wins", "away_wins", "opponents_points",
-                 "opponents_goal_difference", "opponents_goals_for", "disciplinary", "club_coefficient")  # fmt: skip
+_LEAGUE_PHASE = ("goal_difference", "goals_for", "away_goals_for", "wins", "away_wins", "only_when_complete",
+                 "opponents_points", "opponents_goal_difference", "opponents_goals_for", "disciplinary",
+                 "club_coefficient")  # fmt: skip
 
 
 def _knockout(reference_url: str, *, away_goals: bool) -> tuple[Stage, ...]:

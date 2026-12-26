@@ -12,6 +12,7 @@ from app.canonical import reference
 from app.canonical.availability import ACCEPTED, Availability, QueryMode, as_of_parameters
 from app.canonical.identity import clean_name
 from app.canonical.reference import ALL_SEASONS, COMPETITIONS, SEASONS, SOURCES, Season
+from app.canonical.regulations import CHECKED
 from app.canonical.sources import Decision, Operation
 
 MANIFEST: dict[str, Any] = json.loads(
@@ -106,11 +107,26 @@ def test_the_rules_that_changed_between_seasons() -> None:
     assert relegated == {
         2020: [19, 20], 2021: [19, 20], 2022: [17, 18, 19, 20], 2023: [17, 18], 2024: [17, 18], 2025: [17, 18],
     }  # fmt: skip
+    # Ligue 1: goals in the matches between the clubs, and away goals, no longer count from 2025-26.
+    assert "away_goals_for" in (first_stage("ligue-1", 2024).tiebreakers or ())
+    assert not {"away_goals_for", "head_to_head_goals_for"} & set(first_stage("ligue-1", 2025).tiebreakers or ())
     # Serie A: a deciding match for the title or relegation from 2022-23.
     deciders = [
         "play_off_for_title_or_relegation" in (first_stage("serie-a", year).tiebreakers or ()) for year in SEASONS
     ]
     assert deciders == [False, False, True, True, True, True]
+
+
+def test_every_checked_rule_belongs_to_a_stage() -> None:
+    stages = {
+        (season.competition, season.start_year, stage.key): stage for season in ALL_SEASONS for stage in season.stages
+    }
+    for key, rules in CHECKED.items():
+        assert set(rules) <= set(stages[key].rules), key
+        for evidence in rules.values():
+            assert evidence.status in ("official", "secondary")
+            assert evidence.url.startswith("https://")
+            assert evidence.status == "official" or evidence.note
 
 
 def test_every_source_states_a_decision_for_every_operation() -> None:

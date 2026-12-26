@@ -21,6 +21,7 @@ from app.canonical.availability import Availability
 from app.canonical.command import run_command
 from app.canonical.ingestion import ImportResult, IngestionError, run_import
 from app.canonical.reference import ALL_SEASONS, COMPETITIONS, SOURCES, Season, Stage
+from app.canonical.regulations import CHECKED, CHECKED_ON
 from app.config import Settings
 from app.db.engine import Database
 
@@ -46,10 +47,10 @@ def _load(connection: Connection, result: ImportResult) -> None:
             "origin_note": source.origin_note,
             "terms_reviewed_on": source.terms_reviewed_on,
         }
-        sources[source.key] = _save(connection, result, "data_sources", {"key": source.key}, values, returning="id")
+        sources[source.key] = save_row(connection, result, "data_sources", {"key": source.key}, values, returning="id")
         for operation, (decision, basis) in source.permissions.items():
             key = {"source_id": sources[source.key], "operation": operation.value}
-            _save(connection, result, "source_permissions", key, {"decision": decision.value, "basis": basis})
+            save_row(connection, result, "source_permissions", key, {"decision": decision.value, "basis": basis})
 
     competitions: dict[str, int] = {}
     for competition in COMPETITIONS:
@@ -59,7 +60,7 @@ def _load(connection: Connection, result: ImportResult) -> None:
             "country_code": competition.country_code,
             "time_zone": competition.time_zone,
         }
-        competition_id = _save(connection, result, "competitions", {"key": competition.key}, values, returning="id")
+        competition_id = save_row(connection, result, "competitions", {"key": competition.key}, values, returning="id")
         competitions[competition.key] = competition_id
         for source_key, external_id in competition.external_ids.items():
             key = {"source_id": sources[source_key], "external_id": external_id}
@@ -69,7 +70,7 @@ def _load(connection: Connection, result: ImportResult) -> None:
                 "time_zone": competition.time_zone if own_times else None,
                 "time_zone_basis": competition.openfootball_time_zone_basis if own_times else None,
             }
-            _save(connection, result, "competition_external_ids", key, values)
+            save_row(connection, result, "competition_external_ids", key, values)
 
     for season in ALL_SEASONS:
         _load_season(connection, result, competitions[season.competition], season)
@@ -78,11 +79,11 @@ def _load(connection: Connection, result: ImportResult) -> None:
 def _load_season(connection: Connection, result: ImportResult, competition_id: int, season: Season) -> None:
     key = {"competition_id": competition_id, "start_year": season.start_year}
     values = {"end_year": season.start_year + 1, "starts_on": season.starts_on, "ends_on": season.ends_on}
-    season_id = _save(connection, result, "seasons", key, values, returning="id")
+    season_id = save_row(connection, result, "seasons", key, values, returning="id")
     # A format is announced before the season; the first day is the latest it can have been known.
     known_at = datetime.combine(season.starts_on, time(), tzinfo=UTC)
     stage_ids = {
-        stage.key: _save(
+        stage.key: save_row(
             connection,
             result,
             "stages",
@@ -97,26 +98,41 @@ def _load_season(connection: Connection, result: ImportResult, competition_id: i
         )
         for position, stage in enumerate(season.stages, start=1)
     }
-    _refuse_unexpected(connection, "stages", "id", {"season_id": season_id}, set(stage_ids.values()))
+    refuse_unexpected(connection, "stages", "id", {"season_id": season_id}, set(stage_ids.values()))
     for stage in season.stages:
         stage_id = stage_ids[stage.key]
         for rule in stage.rules:
-            assumption = stage.assumptions.get(rule)
-            evidence = {
-                "status": "secondary" if assumption is None else "assumed",
-                "reference_url": stage.reference_url if assumption is None else None,
-                "note": assumption,
-            }
-            _save(connection, result, "stage_rule_evidence", {"stage_id": stage_id, "rule": rule}, evidence)
-        _refuse_unexpected(connection, "stage_rule_evidence", "rule", {"stage_id": stage_id}, set(stage.rules))
+            evidence = _evidence(season, stage, rule)
+            save_row(connection, result, "stage_rule_evidence", {"stage_id": stage_id, "rule": rule}, evidence)
+        refuse_unexpected(connection, "stage_rule_evidence", "rule", {"stage_id": stage_id}, set(stage.rules))
         positions = set()
         for outcome in stage.outcomes:
             next_stage_id = None if outcome.next_stage is None else stage_ids[outcome.next_stage]
             values = {"season_id": season_id, "outcome": outcome.outcome, "next_stage_id": next_stage_id}
             for position in outcome.positions:
                 positions.add(position)
-                _save(connection, result, "stage_outcomes", {"stage_id": stage_id, "position": position}, values)
-        _refuse_unexpected(connection, "stage_outcomes", "position", {"stage_id": stage_id}, positions)
+                save_row(connection, result, "stage_outcomes", {"stage_id": stage_id, "position": position}, values)
+        refuse_unexpected(connection, "stage_outcomes", "position", {"stage_id": stage_id}, positions)
+
+
+def _evidence(season: Season, stage: Stage, rule: str) -> dict[str, Any]:
+    assumption = stage.assumptions.get(rule)
+    checked = CHECKED.get((season.competition, season.start_year, stage.key), {}).get(rule)
+    if checked is not None:
+        return {
+            "status": checked.status,
+            "reference_url": checked.url,
+            "note": checked.note,
+            "edition": checked.edition,
+            "checked_on": CHECKED_ON,
+        }
+    return {
+        "status": "secondary" if assumption is None else "assumed",
+        "reference_url": stage.reference_url if assumption is None else None,
+        "note": assumption,
+        "edition": None,
+        "checked_on": None,
+    }
 
 
 def _stage_values(stage: Stage, position: int) -> dict[str, Any]:
@@ -140,7 +156,7 @@ def _stage_values(stage: Stage, position: int) -> dict[str, Any]:
     }
 
 
-def _save(
+def save_row(
     connection: Connection,
     result: ImportResult,
     table: str,
@@ -180,13 +196,13 @@ def _save(
     return existing[returned]
 
 
-def _refuse_unexpected(
+def refuse_unexpected(
     connection: Connection, table: str, column: str, scope: Mapping[str, Any], expected: set[Any]
 ) -> None:
-    where = " AND ".join(f"{name} = :{name}" for name in scope)
+    where = " AND ".join(f"{name} = :{name}" for name in scope) or "TRUE"
     stored = set(connection.execute(text(f"SELECT {column} FROM {table} WHERE {where}"), scope).scalars())  # noqa: S608
     if stored - expected:
-        label = ", ".join(f"{name}={value}" for name, value in scope.items())
+        label = ", ".join(f"{name}={value}" for name, value in scope.items()) or "all"
         raise IngestionError(
             f"{table} ({label}) holds rows the reference data does not have ({column} {sorted(stored - expected)}): "
             "review them, they are never deleted automatically"
