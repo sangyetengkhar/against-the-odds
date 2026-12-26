@@ -1,9 +1,14 @@
 # After the v2.0.0 release: monitoring and follow-ups
 
 Version 2 went live on 24 December 2026 (release record: [release checklist](release-checklist.md),
-10.12). This page covers the first week's monitoring and the two follow-up switches that are still
-off: football data synchronisation and the trusted proxy hop. Neither switch changes without the
-owner's approval.
+10.12). This page covers the first week's monitoring and the follow-ups:
+
+| Follow-up | State |
+| --- | --- |
+| Login limit per client (`TRUSTED_PROXY_HOPS=3`, issue #20) | live and verified since 26 December 2026 (section 3) |
+| Team initials instead of crest images (R1, issue #5) | live since 26 December 2026 (section 2) |
+| Football data synchronisation (issue #21) | **off**, waiting for the usage rights (section 2) |
+| Render deploying by itself after a merge | **does not work**: deploy with Manual sync (section 4) |
 
 ## 1. Seven-day monitoring (24-31 December 2026)
 
@@ -45,7 +50,7 @@ storage and transfer small) and Render's billing page (still $0, no card on file
 | `"database":"unavailable"` (HTTP 503) | Database not reachable (Neon waking, or an outage) | Check again after a minute; if it persists, check Neon's status page |
 | `lastError` set, or `sync failed` in the log | Unexpected while sync is off | Investigate: nothing should contact the provider |
 | Many HTTP 5xx answers | Fault | See "When to act" |
-| Login answers 429 for several people at once | The shared login limit (20 per 15 minutes, see section 3) | Note it; it resets within 15 minutes |
+| Login answers 429 for several people at once | They share one address (one household or office), or Render's routing changed and everyone shares a counter again | It resets within 15 minutes; if unrelated people are affected, repeat the checks in section 3 |
 | Matches marked as possibly out of date | Expected while sync is off | None |
 
 ### When to act
@@ -61,8 +66,8 @@ storage and transfer small) and Render's billing page (still $0, no card on file
 | Date | Health | Same process after 2 min | Events and logs | App | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 24 Dec | ok/ok | yes | release deploy only; no errors | ok | release day, acceptance test passed; docs merge 1817e3a skipped by Render (no deploy); 11:52 UTC still the release process, one startup in the logs, no error lines |
-| 25 Dec | | | | | |
-| 26 Dec | | | | | |
+| 25 Dec | not checked | not checked | no deploys, no log lines at all | not checked | read on 26 Dec from Render's logs: the instance went to sleep cleanly on 24 Dec at 12:18 UTC and nobody woke it on 25 Dec |
+| 26 Dec | ok/ok | yes | one normal wake (05:41 UTC), one planned deploy (`685332f`, 05:51 UTC); no errors | ok | login limit per client verified (section 3); team initials live; Render's missing auto-deploy found (section 4) |
 | 27 Dec | | | | | |
 | 28 Dec | | | | | |
 | 29 Dec | | | | | |
@@ -77,6 +82,16 @@ At the end of the week, if nothing needed action:
 
 ## 2. Football data usage rights (before synchronisation is switched on)
 
+**Decision (owner, 26 December 2026):** football-data.org stays the provider for now, and its
+integration, the saved data and the research are kept. Contacting the provider is **deferred**
+until Phase 1 planning has compared the alternatives (issue #4). Synchronisation stays off until
+the usage rights are clear. Nothing is bought, and no data is deleted.
+
+**Crests (R1): resolved.** Since 26 December 2026 the app shows team initials and no competition
+emblem, and requests no image from the provider. The API still returns the image addresses. If the
+app ever has permission to use the images, one constant brings them back:
+`SHOW_LICENSED_IMAGES` in `client/src/utils/licensedImages.js`.
+
 Production synchronisation is off (decision D4). It is switched on only after the usage rights
 are confirmed. The provider review ([football-data providers](football-data-providers.md),
 licensing section) lists the open points, R1-R4; issue #5 tracks them.
@@ -85,10 +100,11 @@ Reviewed again on 24 December 2026 after the release: the terms (still dated 1 J
 pricing, coverage and API documentation. The results, with what is confirmed and what is still an
 assumption, are in the provider review ("Usage review after the release"). In short: the app's
 use of fixtures and results is what the free plan offers, attribution is compliant, and nothing
-forbids the cache while subscribed; the crests need the clubs' consent (terms 9.2), and storage,
+forbids the cache while subscribed; crest images need the clubs' consent (terms 9.2), and storage,
 derived forecasts and a separate development key are not addressed by the terms.
 
-Next steps (owner; no paid plan):
+Next steps, once Phase 1 planning has chosen the sources and football-data.org is still one of them
+(owner; no paid plan):
 
 1. **Key and plan.** Sign in at football-data.org (the sign-in asks for the API token itself, so
    only the owner can do this). Confirm the plan is the free one and the key is the one Render
@@ -117,20 +133,16 @@ Next steps (owner; no paid plan):
    > 3. whether I may register a separate free key for local development of the same
    >    application (2.3), or should use no key in development;
    > 4. whether head-to-head data and earlier seasons are available on the free plan;
-   > 5. that I am right to read 9.2 as meaning crest images need the clubs' consent, so the app
-   >    should show text initials instead.
    >
    > Thank you.
 
 3. **Record the result** in the provider review: the date, what was checked and the answer. Then
-   decide:
-   - R1, crests: the recommendation is the text initials the app already has (a small,
-     reviewed frontend change); the provider cannot grant the clubs' rights;
-   - D4, synchronisation: switch it on, or keep it off.
+   decide D4, synchronisation: switch it on, or keep it off.
 
 Switching on (only after step 3, with approval) is release checklist 8.1:
 - a one-line `render.yaml` change on a `hotfix/*` branch;
 - a reviewed pull request to `main` with green checks;
+- a Blueprint Manual sync (section 4);
 - the same change on `develop`.
 
 Then verify that `GET /api/matches` has a fresh `lastSyncedAt`, and that the log has no
@@ -139,9 +151,9 @@ back to `"false"` and investigate.
 
 ## 3. Render's proxy and the login rate limit
 
-With `TRUSTED_PROXY_HOPS=0`, the API counts every registration and login attempt against the
-connection's peer, a Render-internal address, so all users share one counter (20 attempts per
-15 minutes).
+Since 26 December 2026 production runs with `TRUSTED_PROXY_HOPS=3`: every client has its own limit
+of 20 registration and login attempts per 15 minutes. Before, with `0`, the API counted the
+connection's peer, a Render-internal address, so all users shared one counter.
 
 ### Measured on 24 December 2026 (issue #20)
 
@@ -169,11 +181,11 @@ What V2 would count:
 
 | `TRUSTED_PROXY_HOPS` | Counted address | Client can choose it? |
 | --- | --- | --- |
-| 0 (now) | the Render-internal peer, shared by everyone | no |
+| 0 (until 26 December) | the Render-internal peer, shared by everyone | no |
 | 1 (the earlier plan) | a Render-internal address, still shared by everyone | no |
 | 2 | a Cloudflare edge address, shared by many visitors | no |
 | **3** | **the real client** | **no**: whatever the client sends stays to its left |
-| 4 | the last entry the client sent itself | yes |
+| 4 | the last entry the client sent itself | yes, before the check below |
 
 Conclusions:
 
@@ -183,29 +195,57 @@ Conclusions:
   the wrong reason: version 1's `trust proxy 1` counted the Render-internal address, which all its
   users shared as well.
 
+### What the code checks (26 December 2026)
+
+Counting positions alone was not safe. If a request ever arrived through fewer proxies, the third
+position would hold a value the client wrote itself, and the code returned the leftmost entry when
+the header was too short. So `backend/app/api/client_address.py` now accepts the client address
+only when the trusted part of the chain looks as measured:
+- the peer and the last entry are internal addresses;
+- the entry before that is one of Cloudflare's published addresses;
+- the client entry itself is a plain IPv4 or IPv6 address.
+
+Anything else (a missing, short, longer, reordered or malformed chain) counts the connection's peer,
+exactly as with `0`. That is stricter, never looser. The tests cover spoofed, IPv6, missing and
+malformed headers, and every route of up to five appended addresses combined with client-sent
+values that imitate proxies (`backend/tests/test_client_address.py`).
+
+### Verified in production (26 December 2026)
+
+After the deploy of `685332f` (#23), with empty login bodies (refused with 400, but counted; no
+account involved), from a home network and from a temporary free Render service, deleted afterwards:
+
+| Check | Result |
+| --- | --- |
+| Plain request, then a spoofed, a copied and a malformed `X-Forwarded-For`, then spoofed `Forwarded`, `X-Real-IP` and `True-Client-IP` | one counter: `remaining` 19, 18, 17, 16, 15 |
+| First request from the second network | its own counter and window: 19, while the first network continued at 14, then 13 |
+| 21st attempt and later from the second network, spoofed or not | 429 |
+| The first network at that moment | still 400, `remaining` 11 |
+
 Not covered:
-- No IPv6 client was available; an IPv6 client should appear in the same position, and the
-  limiter groups IPv6 addresses by /56.
-- Requests that reach Render without passing through Cloudflare were not tested; Render documents
-  no such route. If one existed, a client could choose its counted address at 3 hops. That would
-  weaken only the login limit, never authentication.
-- Render does not document this routing, so it could change. Re-check after a Render networking
-  change or before adding a custom domain.
+- No IPv6 client was available in production; the tests cover IPv6, grouped by /56.
+- People behind one public address (a household, an office, some mobile networks) share a counter.
+- Cloudflare's address ranges are a list in the code. If Cloudflare adds one, its visitors share a
+  counter until the list is updated (<https://www.cloudflare.com/ips/>).
+- Render does not document this routing. After a Render networking change, or before adding a custom
+  domain, repeat the check: send a plain request, then one with `X-Forwarded-For: 203.0.113.7`
+  (`remaining` must go down by one), then one from a second network (it must start at 19).
 
-### Recommended production change (needs approval)
+If the behaviour ever differs, set `TRUSTED_PROXY_HOPS` to `"0"` in `render.yaml` and deploy.
 
-Set `TRUSTED_PROXY_HOPS` to `"3"` (release checklist 8.2) through the reviewed hotfix route:
-- the one-line `render.yaml` change and the expected value in `tests/test_render_blueprint.py`;
-- a pull request to `main` with green checks, which deploys (a short restart);
-- the same change on `develop`.
+## 4. Render does not deploy by itself (found on 26 December 2026)
 
-Straight after the deploy, send three empty login bodies (each is refused with 400, but counted;
-no account is involved):
-1. a plain one;
-2. one with `X-Forwarded-For: 203.0.113.7`: `RateLimit` `remaining` must go down by one, so it is
-   the same counter;
-3. one from a second network (a phone hotspot): it must start again at 19.
+Merging #23 started nothing on Render, although Auto-Deploy is On Commit and Blueprint Auto Sync is
+Yes. Every deploy so far was started by hand. Render's list of connected repositories shows two
+others but not `against-the-odds`: its GitHub App has no access to this repository, so GitHub
+sends it no push events, and Render reads the repository as a public one. This also explains why
+`9dd41c5` never deployed, and why #22 did not: its `[skip render]` title was not what stopped it.
 
-If any check fails, set `"0"` again. Until then, the shared limit is a usability limitation, not
-a security weakness: every guess still counts against the limit, so accounts are no easier to
-guess.
+Until that is fixed, a change to `backend/` or `render.yaml` goes live like this: merge the pull
+request, open Render → Blueprint → **Manual sync**, check that the plan holds only the intended
+change, approve it, then check `/api/health`. A sync with no change in `render.yaml` deploys
+nothing; use the service's Manual Deploy → "Deploy latest commit" then.
+
+To fix it (owner, optional): GitHub → Settings → Applications → Installed GitHub Apps → Render →
+Configure, and add `against-the-odds` under "Repository access". From then on every merge that touches `backend/` or
+`render.yaml` deploys by itself. Vercel is not affected; it deploys the frontend on every merge.

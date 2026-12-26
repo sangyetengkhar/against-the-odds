@@ -31,15 +31,16 @@ Guiding rules for every phase:
   2026, following the [release checklist](release-checklist.md): the Python backend is live, and
   every existing account, prediction and match was preserved.
 
-Follow-ups after the release (each a small, reviewed change): enable football data
-synchronisation once data usage rights are confirmed, and trust Render's proxy hops (three,
-measured after the release) for the login rate limit.
+Follow-ups after the release: the login limit now counts each client separately behind Render's
+proxies, and team initials replaced the provider's crest images (both 26 December 2026). Football
+data synchronisation stays off until the usage rights are clear.
 
 ## Phase 1: Football data infrastructure
 
 Goal: reliable, well-licensed football data in PostgreSQL that later phases can build on.
 
-- Choose data sources per need, using the [provider review](football-data-providers.md).
+- Compare alternative data sources per need, using the [provider review](football-data-providers.md),
+  and only then contact football-data.org about its usage rights. It stays the provider until then.
 - Source-aware ingestion: every row records its source, licence and retrieval time.
 - Historical results for several seasons, enough for Elo ratings and backtesting.
 - More competitions behind the same API, without mixing provider scopes.

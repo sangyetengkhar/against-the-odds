@@ -125,7 +125,8 @@ Confirmed by the owner in the dashboards, or checked read-only:
 
 - **D1 Stage D:** conditionally approved. It starts only after every item in section 4 has
   passed.
-- **D2 Crest images (R1):** keep the existing crests temporarily. The licensing question stays
+- **D2 Crest images (R1):** (resolved on 26 December 2026: team initials instead of images.) Keep
+  the existing crests temporarily. The licensing question stays
   open: the crests being shown today does not establish permission (terms 9.2). The release
   changes nothing about them, and R1 is decided separately.
 - **D3 Development:** football synchronisation stays disabled in development (no key used
@@ -135,7 +136,8 @@ Confirmed by the owner in the dashboards, or checked read-only:
   Render are verified. Until then, V2 serves the matches V1 saved last, with the warning "Football
   data synchronization is disabled on this server". Results and fixtures do not update in that
   time, so keep the gap short. Predictions still lock at each saved kick-off time.
-- **D5 Proxy hops:** `TRUSTED_PROXY_HOPS=0` until Render's proxy behaviour is verified (4.5, 8.2).
+- **D5 Proxy hops:** (done on 26 December 2026: `3`, see 8.2.) `TRUSTED_PROXY_HOPS=0` until
+  Render's proxy behaviour is verified (4.5, 8.2).
   The implications are below.
 - **D6 Rollback criteria:** approved as in section 9.1.
 
@@ -682,10 +684,12 @@ The checks that come before each switch are in [post-release.md](post-release.md
 longer be measured on version 1, so section 3 there replaces it.
 
 Each switch is a one-line change to `render.yaml`. Make it on a `hotfix/*` branch from `main`,
-merge it by pull request (CI green), then bring the same change to `develop`. With Auto Sync on,
-the merge syncs and redeploys. Otherwise use Blueprint → Manual sync.
+merge it by pull request (CI green), apply it with Blueprint → Manual sync, then bring the same
+change to `develop`. Auto Sync does not react to merges, because Render has no access to the
+repository's push events ([after the release](post-release.md), section 4).
 
-- [ ] **8.1 Turn on production sync (D4)** once 4.4 has passed and V2 is healthy (6.1 shows
+- [ ] **8.1 Turn on production sync (D4)** (deferred: the provider is contacted only after Phase 1
+      planning has compared the alternatives) once 4.4 has passed and V2 is healthy (6.1 shows
       TLS works with Render's CA bundle). Set `FOOTBALL_SYNC_ENABLED: "true"`. Verify:
       - `GET /api/matches` gives `meta.stale` false and a fresh `lastSyncedAt`, which proves
         football-data.org TLS from Render;
@@ -693,12 +697,12 @@ the merge syncs and redeploys. Otherwise use Blueprint → Manual sync.
 
       If it fails, the saved data keeps being served with a warning. Read the reason, then fix it
       or set `"false"` again. This is not a rollback trigger.
-- [ ] **8.2 Proxy hops (D5).** Measured on 24 December 2026 on a temporary free service, from two
-      networks: Render adds three `X-Forwarded-For` entries, so the value is `"3"`, not `"1"`
-      (`1` would still count a Render-internal address shared by everyone; see
-      [after the release](post-release.md), section 3). With approval, set
-      `TRUSTED_PROXY_HOPS: "3"` and run the checks listed there against V2 straight away. If a
-      spoofed header gets a fresh counter, or two networks share one counter, set `"0"` again.
+- [x] **8.2 Proxy hops (D5).** Done on 26 December 2026: `TRUSTED_PROXY_HOPS: "3"` (#23, commit
+      `685332f`, applied with a Manual sync whose plan held only this variable). Render adds three
+      `X-Forwarded-For` entries, so `"1"` would have changed nothing. Verified in production from two
+      networks: separate counters, no fresh counter from spoofed or malformed headers, 429 at the
+      21st attempt ([after the release](post-release.md), section 3). If that ever changes, set
+      `"0"` again.
 
 ## 9. Rollback
 
@@ -721,6 +725,12 @@ the merge syncs and redeploys. Otherwise use Blueprint → Manual sync.
     sync regenerates a generated value. This is exactly `main`'s `render.yaml` at `8366069`.
   - `backend/tests/test_render_blueprint.py`, which then checks V1's Blueprint instead of V2's,
     so the required checks pass on the rollback pull request.
+
+  The branch was made before the changes of 26 December (`TRUSTED_PROXY_HOPS`, team initials), so
+  its merge now conflicts in `render.yaml` and `test_render_blueprint.py`. Resolve both with the
+  rollback branch's version (`git checkout --theirs` while merging it into a branch made from
+  `main`): the result then changes only the files above and keeps the later changes (checked on 26
+  December, not merged). V1 ignores `TRUSTED_PROXY_HOPS`.
 
   It keeps `backend/`, the client and `.github/workflows/ci.yml`. So the required checks
   ("Backend (Python)", "Frontend") run and pass on its pull request, and branch protection is
