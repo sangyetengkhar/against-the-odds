@@ -15,6 +15,7 @@ not change: a test checks that it still creates exactly the baseline.
 | `migrations/versions/20261218_0001_baseline.py` | The baseline: the schema of `schema.sql` at v1.0.0, written out once. Immutable (a test pins its hash). |
 | `migrations/versions/20261226_0002_canonical_foundation.py` | New tables for the [football data foundation](../../docs/football-data-foundation.md). Adds tables only. |
 | `migrations/versions/20261226_0003_historical_fixtures.py` | Fixtures, versioned schedules and results, data issues and rule evidence. Adds tables, and columns to two canonical tables. |
+| `migrations/versions/20261226_0004_standings.py` | Points adjustments, rulings on results, groups, and the edition behind official rule evidence. Adds tables, two columns, and two allowed tie-breaker names. |
 | `migrations/catalog/<revision>.json` | What the database catalog must look like at each revision. Written from PostgreSQL by `tests/write_catalog_snapshot.py`, never by hand. |
 | `app/db/migrations.py` | Inspection, adoption and upgrade (see below), and the list of tables the migrations create. Reads no settings and opens no connection. |
 
@@ -123,7 +124,7 @@ All from `backend/`, with no Express database tests running at the same time:
 | Migration tests (rolled back, plus three with their own lifecycle) | `APP_ENV=test uv run pytest tests/test_migrations.py` |
 | Check the snapshots are current | `APP_ENV=test PYTHONPATH=. uv run --locked python tests/write_catalog_snapshot.py --check` |
 | Write the snapshots after adding a revision | `APP_ENV=test PYTHONPATH=. uv run --locked python tests/write_catalog_snapshot.py` |
-| Start a new revision file | `uv run alembic revision -m "short description" --rev-id 0003_short_name` |
+| Start a new revision file | `uv run alembic revision -m "short description" --rev-id 0005_short_name` |
 
 The snapshot writer works in one transaction that is always rolled back, so it leaves the test
 database as it found it.

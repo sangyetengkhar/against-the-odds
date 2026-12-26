@@ -9,7 +9,7 @@ on local databases.
 | --- | --- | --- |
 | 1 | Sources and permissions, competitions, seasons and their rules, team identity, participation, safe imports | exists |
 | 2 | Fixtures and results for the six competitions from openfootball, corrections, data issues, a check against the existing matches | exists |
-| 3 | Standings, two-legged ties, points deductions, rules checked against official regulations, results checked against independent sources | planned |
+| 3 | Standings, two-legged ties, points deductions, rules checked against official regulations, results checked against independent sources ([results](football-data-validation.md)) | exists |
 
 Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League
 (without qualifying rounds), seasons 2021-22 to 2025-26, plus 2020-21 as a warm-up season.
@@ -41,8 +41,12 @@ Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champi
 | `fixture_schedules` | Every version of its date, time, round and group |
 | `fixture_results` | Every version of its outcome and scores |
 | `data_issues` | Missing scores, cancellations, awards, corrections and conflicts, open until resolved |
+| `standings_adjustments` | Points taken from a team or given back, with the dates of decision, publication and effect |
+| `fixture_rulings` | Decisions that set, confirmed or annulled a match's result, with the score that counted before |
+| `stage_groups` | The groups of a season whose source lists its group matches without them |
 
-Revision `0002_canonical_foundation` adds the first seven rows, `0003_historical_fixtures` the others.
+Revision `0002_canonical_foundation` adds the first seven rows, `0003_historical_fixtures` the next
+five, `0004_standings` the last three. Tables, ties and aggregate scores are computed, never stored.
 
 ### Season rules
 
@@ -54,36 +58,39 @@ Rules are data, per season and stage, so a rule change never becomes a condition
 - Knockout stages: one or two legs, the away goals rule (last used in 2020-21), extra time,
   penalties, neutral venue.
 - Each stage names the page revision its rules were read from.
-- Not stored yet: which league positions led to European places (that depends on cup winners,
-  so storing it as a season rule would leak later knowledge) and points deductions (dated
-  events). Both belong to milestone 3.
+- Not stored: which league positions led to European places. That depends on cup winners, so as a
+  season rule it would leak later knowledge.
 
 Promotion and relegation are not stored: they are the difference between two seasons' teams
 (`app/canonical/participation.py`), and unknown when the earlier season is missing.
 
 ### How reliable the rules are
 
-**The rules are preliminary.** They were read on Wikipedia, at fixed page revisions, and none has been
-checked against a competition's own regulations. `stage_rule_evidence` records this for every rule of
-every stage:
+`stage_rule_evidence` records for every rule of every stage how it was checked:
 
-| Status | Meaning | Rules now |
+| Status | Meaning | Rules |
 | --- | --- | ---: |
-| `official` | Checked against the competition's regulations | 0 |
-| `secondary` | Read on another page, which is named with its revision | 293 |
-| `assumed` | The page does not say; the assumption is written down | 15 |
+| `official` | Read in the organiser's regulations for that season; the edition and the day are stored | 253 |
+| `secondary` | Read on another page, or likely from the neighbouring editions, with a note | 51 |
+| `assumed` | No text says so; the assumption is written down | 4 |
 
-Only `official` may be called verified. Open questions for milestone 3, to be settled with the official
-regulations where they can be obtained:
+Only `official` may be called verified. A computed table names its rules that are not
+(`unconfirmed_rules`). `app/canonical/regulations.py` lists every document. What is not official:
 
-- **When head-to-head starts to count** (all 15 assumptions): the Premier League in every season, the
-  Bundesliga until 2023-24 and Ligue 1 in 2020-21 are assumed to wait until both meetings are played;
-  the Champions League groups are assumed to use the same criteria before the group is finished.
-- **More than two teams level**: whether head-to-head is computed among all of them and restarted for
-  those still level.
-- **What the page order leaves out**: the last criteria of some competitions (play-off, draw, fair
-  play, coefficients), and for which positions a deciding match is played.
-- **The away goals rule** in 2020-21: whether it also applied in extra time.
+- **Champions League groups, 2020-21 to 2023-24 (the four assumptions):** the regulations only rank a
+  finished group. Before that, the table here uses the same criteria.
+- **Serie A:** the tie-breakers are official. The format, points, relegation places and the use of
+  head-to-head during the season come from Wikipedia.
+- **La Liga:** when head-to-head starts to count, in every season; and 2020-21's format, points and
+  relegation places.
+- **Ligue 1 2022-23:** that edition was not found. Those before and after have the same tie-breakers.
+- **Champions League 2020-21:** the group tie-breakers and the knockout format. The away goals rule,
+  also in extra time, is official.
+
+The check corrected rules that Wikipedia had led to: Ligue 1's tie-breakers in 2020-21 and from 2025-26,
+the deciding match in La Liga, and that Bundesliga teams are only separated by head-to-head once both
+matches are played. The regulations of La Liga leave open whether a table of several level teams starts again
+for those still level; here it does not.
 
 ## Permissions
 
@@ -134,13 +141,18 @@ still the same match.
 
 **Scores** are kept apart: half-time, full-time (after 90 minutes), extra time (after 120 minutes) and
 penalties (the shoot-out alone). Outcomes are `played`, `awarded`, `cancelled` and `not_reported`. An
-awarded score has no half-time score and is never read as played on the pitch. The source gives no
-half-time score for goalless matches; it stays empty although it could only have been 0-0.
+awarded score has no half-time score and is never read as played on the pitch.
+
+The source gives no half-time score for goalless matches, and the stored row stays that way. When
+fixtures are read, a match that was **played** normally and ended 0-0 gets the half-time score 0-0,
+marked `half_time_basis: goalless_match`; a score from the source is marked `stated`. Awarded,
+abandoned and cancelled matches never get one.
 
 **Kick-off precision** is stored with each schedule: `time`, `time_carried` (the Champions League files
 omit the time of a match that starts with the one before), `date` or `unknown`. The files name no
 time zone. The one used is recorded per competition with its basis, as an assumption; the date and
-time as written are kept next to the computed instant.
+time as written are kept next to the computed instant. That a missing time means "as the match before"
+is documented in the format's own guide (openfootball/awesome-football, "Football.TXT Quick Reference").
 
 **When a fact counts as known** (all `reconstructed`, or `unknown` where there is no usable basis):
 
@@ -149,6 +161,7 @@ time as written are kept next to the computed instant.
 | Schedule, teams of a knockout match | Start of the match day | The files have final dates, not the date of the announcement. Late rather than early, so a draw or a postponement never leaks |
 | Played result | Kick-off + 3 hours; without a time, 3 hours after the end of the day | An assumption, not a publication time |
 | Awarded, cancelled, not reported | Never | The date of the decision is not in the source |
+| Points decision, ruling | The end of the day it was published (`verified`) | The hour is rarely documented; a match of that day must not see it |
 | Correction by the same source | The import that first saw it (`verified`) | We observed it then |
 
 **Versions and disagreements.** Each version names its source revision. The accepted versions come from
@@ -156,6 +169,10 @@ one source; the newest accepted one is current. A changed value in a later revis
 new version and a `correction` issue. Another source never replaces a value: its version is stored as
 not accepted, and a difference is a `conflict` issue for a person. A revision that no longer contains a
 stored match or team is refused.
+
+A season's own second file (a *supplement*, listed in the manifest) may only supply results the first
+one lacks, and must agree with it on every other match. A match with an open conflict is `disputed`
+wherever it is read; that says something about our data today, not about what was known then.
 
 Every row comes from exactly one source, so the row's source is also the source of each of its fields.
 Combining sources within one row would need provenance per field, and is not done.
@@ -169,8 +186,13 @@ Combining sources within one row would need provenance per field, and is not don
 country code) that the files use, each with its evidence. 200 spellings come from openfootball's own
 club list, two were decided by hand:
 
-- `Olympiakos Piraeus` is the club the list calls Olympiacos Piraeus.
-- `Paphos FC` appears under one spelling only, so nothing was merged.
+- `Olympiakos Piraeus` is the club the list calls Olympiacos Piraeus. The same club: Wikidata
+  [Q19628](https://www.wikidata.org/wiki/Q19628) has both names, and UEFA describes the Olympiacos of
+  2025-26 as the club of the 2020-21 group stage.
+- `Paphos FC` is Wikidata's [Q17442894](https://www.wikidata.org/wiki/Q17442894), the Cypriot champion of
+  2025. It appears under one spelling only, so nothing was merged.
+
+Both Wikidata identifiers are stored with the date they were reviewed.
 
 AS Monaco has the country code FRA in Ligue 1 and MCO in the Champions League; both are one team. An
 import never creates or merges a team by itself: a name that is not in the list stops it.
@@ -184,6 +206,39 @@ ends with 2025-26, so none has a fixture yet. Of their 20 teams, 4 have exactly 
 differ only by an "FC" or "AFC" and need a reviewed spelling before they can be linked, and 2 (Coventry
 City and Hull City) played in none of the imported seasons. football-data.org's identifiers are not stored here,
 because its permission to store is `unknown`.
+
+## Standings and ties
+
+`app/canonical/standings.py` and `ties.py` compute both from the fixtures, rulings and points decisions
+known at a moment, with that season's rules. `standings_as_of` and `ties_as_of` take a moment and a mode;
+`current_standings` and `current_ties` use today's data and are never for a forecast of the past.
+
+**A table** is `final`, `in_progress`, or `incomplete` when a result that was due is missing, because its
+positions may then be wrong. An abandoned match waits for its ruling and is listed separately. Teams that
+the rules or the data cannot separate share a position and name the criterion that is missing: fair play
+points, coefficients, lots and deciding matches are not in the data. What a position leads to (relegation,
+the next round) appears only in a final table.
+
+**Rulings** are dated. Until the decision, a table uses the score that counted then: Union Berlin v Bochum
+in December 2024 was 1-1 until 9 January 2025 and 0-2 afterwards. A ruling entered by hand also says what was
+public before it (that a match was abandoned, or its score), so its later outcome is never visible earlier.
+
+**A match has up to three outcomes**, kept apart: after 90 minutes, after extra time, and who went through.
+A tie says how it was decided: normal time, extra time, away goals or penalties. A first leg never has a
+winner, and results that contradict each other are reported as a problem instead of naming one.
+
+**No look into the future** is tested on all 36 seasons: for nine moments, everything that became known
+later is removed (rulings are altered) and every table and tie must stay the same.
+
+`decisions.py` holds what was entered by hand, each with its reference: 12 points decisions, 7 rulings, the
+groups of 2023-24 from UEFA's draw, and 2 results on which UEFA contradicts the source. The points decisions
+agree with the final tables of all 30 league seasons. For rulings there is no complete list to compare with.
+
+### Limits for backtesting
+
+Backtests on this history are **reconstructed, not proven free of leakage**. Result times are assumed
+(kick-off + 3 hours), kick-off dates are the final ones, and a silent correction made by the source
+before our import cannot be seen. Strict mode, which accepts only verified times, returns nothing here.
 
 ## Imports
 
@@ -201,10 +256,11 @@ uv run --locked python -m app.canonical.load_reference            # dry run
 uv run --locked python -m app.canonical.load_reference --apply
 uv run --locked python -m app.canonical.import_openfootball --files <folder>            # dry run
 uv run --locked python -m app.canonical.import_openfootball --files <folder> --apply
+uv run --locked python -m app.canonical.load_decisions --apply    # after the import
 uv run --locked python -m app.canonical.report
 ```
 
-The folder keeps the 36 source files. Missing ones are downloaded from GitHub at the pinned revision,
+The folder keeps the 36 source files and the supplement. Missing ones are downloaded from GitHub at the pinned revision,
 without an account; the checksum decides. All files are one transaction: everything the manifest
 promises, or nothing.
 
@@ -230,8 +286,10 @@ test checks that each season's rules produce exactly its file's number of matche
 The totals fall and rise with the formats: Ligue 1 went from 20 to 18 teams in 2023-24, and the
 Champions League from 125 to 189 matches in 2024-25. The missing scores are ten matches of Serie A's
 last round in 2024-25, which the file lacks, and one cancelled Ligue 1 match in 2025-26. They are
-stored without a score. Three matches are marked as awarded, which must not be read as results
-played on the pitch.
+stored without a score, next to what later supplied it: the ten results come from the supplement,
+openfootball's own file for that season in its Italian repository (also CC0; it agrees on the other
+370 matches), and the cancelled match was given 0-0 by the league. Three matches are marked as awarded,
+which must not be read as results played on the pitch.
 
 ## Uniqueness
 
