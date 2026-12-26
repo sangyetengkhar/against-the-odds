@@ -1,0 +1,107 @@
+"""Which of our teams a source means.
+
+Order: the source's own identifier, if it is already linked; otherwise the exact name in the
+same country, as that source writes it. Anything else is left for a person to decide. Names are
+never matched approximately: a wrong merge silently mixes two clubs' results, while an
+unresolved name only stops an import.
+"""
+
+import unicodedata
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Final
+
+from sqlalchemy import Connection, text
+
+
+class LinkMethod(StrEnum):
+    SOURCE_ID = "source_id"  # the source itself states the identity
+    EXACT_NAME = "exact_name"
+    REVIEWED = "reviewed"  # decided by a person
+
+
+@dataclass(frozen=True)
+class TeamReference:
+    """A team as one source describes it."""
+
+    source: str
+    country_code: str
+    name: str
+    external_id: str | None = None
+
+
+class IdentityConflictError(RuntimeError):
+    """A source's name or identifier already belongs to another team."""
+
+
+_BY_ID: Final = text("""
+    SELECT x.team_id FROM team_external_ids x JOIN data_sources s ON s.id = x.source_id
+    WHERE s.key = :source AND x.external_id = :external_id
+""")
+_BY_NAME: Final = text("""
+    SELECT n.team_id FROM team_names n JOIN data_sources s ON s.id = n.source_id
+    WHERE s.key = :source AND n.country_code = :country_code AND n.name = :name
+""")
+_ADD_NAME: Final = text("""
+    INSERT INTO team_names (source_id, country_code, name, team_id)
+    SELECT id, :country_code, :name, :team_id FROM data_sources WHERE key = :source
+    ON CONFLICT (source_id, country_code, name) DO NOTHING
+""")
+_ADD_ID: Final = text("""
+    INSERT INTO team_external_ids (source_id, external_id, team_id, method)
+    SELECT id, :external_id, :team_id, :method FROM data_sources WHERE key = :source
+    ON CONFLICT (source_id, external_id) DO NOTHING
+""")
+
+
+def clean_name(name: str) -> str:
+    """One spelling per name: composed accents and single spaces. Letters and case are kept."""
+    return " ".join(unicodedata.normalize("NFC", name).split())
+
+
+def resolve_team(connection: Connection, reference: TeamReference) -> int | None:
+    """Our team id, or None when a person has to decide.
+
+    Raises IdentityConflictError when the identifier and the name belong to different teams.
+    """
+    by_name = connection.execute(
+        _BY_NAME,
+        {
+            "source": reference.source,
+            "country_code": reference.country_code,
+            "name": clean_name(reference.name),
+        },
+    ).scalar_one_or_none()
+    if reference.external_id is None:
+        return by_name
+    by_id = connection.execute(
+        _BY_ID, {"source": reference.source, "external_id": reference.external_id}
+    ).scalar_one_or_none()
+    if by_id is not None and by_name is not None and by_id != by_name:
+        raise IdentityConflictError(
+            f"{reference.source}: identifier {reference.external_id} is team {by_id}, "
+            f"but the name {clean_name(reference.name)!r} is team {by_name}"
+        )
+    return by_id if by_id is not None else by_name
+
+
+def link_team(connection: Connection, reference: TeamReference, team_id: int, method: LinkMethod) -> None:
+    """Records the reference's name, and identifier if any, as ours. Repeating it changes nothing;
+    a name or identifier that already belongs to another team is refused, never moved."""
+    name = clean_name(reference.name)
+    parameters = {"source": reference.source, "country_code": reference.country_code, "name": name, "team_id": team_id}
+    connection.execute(_ADD_NAME, parameters)
+    owner = connection.execute(_BY_NAME, parameters).scalar_one_or_none()
+    _check_owner(reference.source, f"name {name!r}", owner, team_id)
+    if reference.external_id is not None:
+        parameters |= {"external_id": reference.external_id, "method": method}
+        connection.execute(_ADD_ID, parameters)
+        owner = connection.execute(_BY_ID, parameters).scalar_one_or_none()
+        _check_owner(reference.source, f"identifier {reference.external_id}", owner, team_id)
+
+
+def _check_owner(source: str, what: str, owner: int | None, team_id: int) -> None:
+    if owner is None:
+        raise IdentityConflictError(f"{source} is not a registered source")
+    if owner != team_id:
+        raise IdentityConflictError(f"{source}: the {what} already belongs to team {owner}, not {team_id}")
