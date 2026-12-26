@@ -280,6 +280,19 @@ page could not be fetched). Transfermarkt and Understat are commonly scraped and
 public API as far as is known; Opta and Sportradar sell enterprise contracts. Treat all of this as
 assumption until checked.
 
+Owner decisions after the football data foundation (26 December 2026, replacing the timing above):
+- **Phase 1 continues with openly licensed data** (openfootball and Wikidata; OpenLigaDB for checks
+  only). football-data.org's permissions do not block the historical import, which uses none of
+  its data.
+- **Contacting football-data.org is postponed.** Its integration stays as it is and is not
+  extended. Synchronisation stays off.
+- **API-Football research and any paid provider are deferred.**
+- **Still unresolved**, and to be settled before football-data.org data is used for current-season
+  collection, model training or wider publication: long-term storage and storage after a
+  cancellation (R3), derived forecasts, model training, display beyond the attribution rule, a key
+  for development (R2), and changes to the terms (R4). In the project's own data these operations
+  are recorded as `unknown` and refused ([permissions](football-data-foundation.md#permissions)).
+
 ## Recommendation for Phase 1
 
 Nothing here is implemented, and paid plans need a separate decision.

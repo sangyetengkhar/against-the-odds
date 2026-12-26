@@ -84,8 +84,9 @@ At the end of the week, if nothing needed action:
 
 **Decision (owner, 26 December 2026):** football-data.org stays the provider for now, and its
 integration, the saved data and the research are kept. Contacting the provider is **deferred**
-until Phase 1 planning has compared the alternatives (issue #4). Synchronisation stays off until
-the usage rights are clear. Nothing is bought, and no data is deleted.
+and was postponed again the same day: Phase 1 continues with openly licensed data, and the questions
+below are settled before football-data.org data is used for current-season collection, model training
+or wider publication. Synchronisation stays off until the usage rights are clear. Nothing is bought, and no data is deleted.
 
 **Crests (R1): resolved.** Since 26 December 2026 the app shows team initials and no competition
 emblem, and requests no image from the provider. The API still returns the image addresses. If the
@@ -103,8 +104,7 @@ use of fixtures and results is what the free plan offers, attribution is complia
 forbids the cache while subscribed; crest images need the clubs' consent (terms 9.2), and storage,
 derived forecasts and a separate development key are not addressed by the terms.
 
-Next steps, once Phase 1 planning has chosen the sources and football-data.org is still one of them
-(owner; no paid plan):
+Next steps, when the owner takes this up again (no paid plan):
 
 1. **Key and plan.** Sign in at football-data.org (the sign-in asks for the API token itself, so
    only the owner can do this). Confirm the plan is the free one and the key is the one Render
