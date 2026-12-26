@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import CompetitionEmblem from '../components/CompetitionEmblem.jsx';
 import TeamCrest from '../components/TeamCrest.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import ProbabilityBar from '../components/ProbabilityBar.jsx';
@@ -48,7 +49,7 @@ function MatchHeader({ match }) {
   return (
     <header className="border-b border-line pb-7">
       <p className="meta flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
-        {match.competitionLogo && <img src={match.competitionLogo} alt="" className="h-4 w-4 rounded-sm bg-white object-contain p-px" />}
+        <CompetitionEmblem logo={match.competitionLogo} />
         <span className="text-muted">{match.competition}</span>
         {match.round && <span>· {roundLabel(match.round)}</span>}
         <span>· {formatDate(match.kickoffAt)}</span>

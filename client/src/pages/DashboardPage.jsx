@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useApi } from '../hooks/useApi.js';
+import CompetitionEmblem from '../components/CompetitionEmblem.jsx';
 import MatchRow from '../components/MatchRow.jsx';
 import DataSourceBadge from '../components/DataSourceBadge.jsx';
 import { EmptyState, ErrorState, RowSkeletonList } from '../components/States.jsx';
@@ -132,7 +133,7 @@ export default function DashboardPage() {
           <div>
             <h1 className="page-title">Matches</h1>
             <p className="meta mt-1 flex items-center gap-2">
-              {competitionLogo && <img src={competitionLogo} alt="" className="h-4 w-4 rounded-sm bg-white object-contain p-px" />}
+              <CompetitionEmblem logo={competitionLogo} />
               {competition || 'Premier League'}
               {meta?.season && ` · ${meta.season}/${String(meta.season + 1).slice(-2)}`}
             </p>
