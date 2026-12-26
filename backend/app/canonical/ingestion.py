@@ -6,6 +6,7 @@ in ingestion_runs in the same transaction; a failed one is rolled back and then 
 own, with a safe description only (never a row's values or raw database error text).
 """
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Final
@@ -31,7 +32,8 @@ class ImportResult:
     inserted: int = 0
     updated: int = 0
     unchanged: int = 0
-    changes: list[str] = field(default_factory=list)  # one line per updated row, for review
+    changes: list[str] = field(default_factory=list)  # one line per update, correction or conflict
+    inserted_by_table: Counter[str] = field(default_factory=Counter)
 
 
 _RECORD_RUN: Final = text("""

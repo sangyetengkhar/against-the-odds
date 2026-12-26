@@ -14,6 +14,7 @@ not change: a test checks that it still creates exactly the baseline.
 | `migrations/env.py` | Runs a migration only on a connection passed in by `app.db.migrations`. From the command line, `upgrade`, `downgrade`, `stamp`, `current`, `check`, `--sql` and `--autogenerate` stop with `MigrationTargetError`. |
 | `migrations/versions/20261218_0001_baseline.py` | The baseline: the schema of `schema.sql` at v1.0.0, written out once. Immutable (a test pins its hash). |
 | `migrations/versions/20261226_0002_canonical_foundation.py` | New tables for the [football data foundation](../../docs/football-data-foundation.md). Adds tables only. |
+| `migrations/versions/20261226_0003_historical_fixtures.py` | Fixtures, versioned schedules and results, data issues and rule evidence. Adds tables, and columns to two canonical tables. |
 | `migrations/catalog/<revision>.json` | What the database catalog must look like at each revision. Written from PostgreSQL by `tests/write_catalog_snapshot.py`, never by hand. |
 | `app/db/migrations.py` | Inspection, adoption and upgrade (see below), and the list of tables the migrations create. Reads no settings and opens no connection. |
 

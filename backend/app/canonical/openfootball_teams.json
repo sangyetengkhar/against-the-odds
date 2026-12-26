@@ -1,0 +1,563 @@
+{
+  "description": "Which spellings in the openfootball files mean the same club. source_list: openfootball's own club list gives the spellings for one club (evidence: the file). reviewed: decided by hand for the reason given. country is the association the club plays for.",
+  "source": "openfootball",
+  "clubList": {"repository": "clubs", "revision": "ae3800227c449447b3a337fc0aac79a8f02f4c8b", "licence": "CC0-1.0"},
+  "teams": [
+    {"name": "FC Red Bull Salzburg", "country": "AUT", "spellings": [
+      {"country": "AUT", "name": "FC Red Bull Salzburg", "method": "source_list", "evidence": "europe/austria/at.clubs.txt"},
+      {"country": "AUT", "name": "RB Salzburg", "method": "source_list", "evidence": "europe/austria/at.clubs.txt"}
+    ]},
+    {"name": "SK Sturm Graz", "country": "AUT", "spellings": [
+      {"country": "AUT", "name": "SK Sturm Graz", "method": "source_list", "evidence": "europe/austria/at.clubs.txt"}
+    ]},
+    {"name": "Qarabağ Ağdam FK", "country": "AZE", "spellings": [
+      {"country": "AZE", "name": "Qarabağ Ağdam FK", "method": "source_list", "evidence": "europe/azerbaijan/az.clubs.txt"}
+    ]},
+    {"name": "Club Brugge KV", "country": "BEL", "spellings": [
+      {"country": "BEL", "name": "Club Brugge KV", "method": "source_list", "evidence": "europe/belgium/be.clubs.txt"}
+    ]},
+    {"name": "Royal Antwerp FC", "country": "BEL", "spellings": [
+      {"country": "BEL", "name": "Royal Antwerp FC", "method": "source_list", "evidence": "europe/belgium/be.clubs.txt"}
+    ]},
+    {"name": "Royale Union Saint-Gilloise", "country": "BEL", "spellings": [
+      {"country": "BEL", "name": "Royale Union Saint-Gilloise", "method": "source_list", "evidence": "europe/belgium/be.clubs.txt"}
+    ]},
+    {"name": "GNK Dinamo Zagreb", "country": "CRO", "spellings": [
+      {"country": "CRO", "name": "GNK Dinamo Zagreb", "method": "source_list", "evidence": "europe/croatia/hr.clubs.txt"},
+      {"country": "CRO", "name": "Dinamo Zagreb", "method": "source_list", "evidence": "europe/croatia/hr.clubs.txt"}
+    ]},
+    {"name": "Paphos FC", "country": "CYP", "spellings": [
+      {"country": "CYP", "name": "Paphos FC", "method": "reviewed", "evidence": "The list spells it Pafos FC; it is the only club of that town in the list"}
+    ]},
+    {"name": "AC Sparta Praha", "country": "CZE", "spellings": [
+      {"country": "CZE", "name": "AC Sparta Praha", "method": "source_list", "evidence": "europe/czech-republic/cz.clubs.txt"}
+    ]},
+    {"name": "SK Slavia Praha", "country": "CZE", "spellings": [
+      {"country": "CZE", "name": "SK Slavia Praha", "method": "source_list", "evidence": "europe/czech-republic/cz.clubs.txt"}
+    ]},
+    {"name": "Viktoria Plzeň", "country": "CZE", "spellings": [
+      {"country": "CZE", "name": "Viktoria Plzeň", "method": "source_list", "evidence": "europe/czech-republic/cz.clubs.txt"}
+    ]},
+    {"name": "FC København", "country": "DEN", "spellings": [
+      {"country": "DEN", "name": "FC København", "method": "source_list", "evidence": "europe/denmark/dk.clubs.txt"}
+    ]},
+    {"name": "FC Midtjylland", "country": "DEN", "spellings": [
+      {"country": "DEN", "name": "FC Midtjylland", "method": "source_list", "evidence": "europe/denmark/dk.clubs.txt"}
+    ]},
+    {"name": "AFC Bournemouth", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "AFC Bournemouth", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Arsenal FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Arsenal FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Aston Villa FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Aston Villa FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Brentford FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Brentford FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Brighton & Hove Albion FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Brighton & Hove Albion FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Burnley FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Burnley FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Chelsea FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Chelsea FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Crystal Palace FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Crystal Palace FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Everton FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Everton FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Fulham FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Fulham FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Ipswich Town FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Ipswich Town FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Leeds United FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Leeds United FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Leicester City FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Leicester City FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Liverpool FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Liverpool FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Luton Town FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Luton Town FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Manchester City FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Manchester City FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"},
+      {"country": "ENG", "name": "Manchester City", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Manchester United FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Manchester United FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"},
+      {"country": "ENG", "name": "Manchester United", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Newcastle United FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Newcastle United FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Norwich City FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Norwich City FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Nottingham Forest FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Nottingham Forest FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Sheffield United FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Sheffield United FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Southampton FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Southampton FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Sunderland AFC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Sunderland AFC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Tottenham Hotspur FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Tottenham Hotspur FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"},
+      {"country": "ENG", "name": "Tottenham Hotspur", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Watford FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Watford FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "West Bromwich Albion FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "West Bromwich Albion FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "West Ham United FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "West Ham United FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Wolverhampton Wanderers FC", "country": "ENG", "spellings": [
+      {"country": "ENG", "name": "Wolverhampton Wanderers FC", "method": "source_list", "evidence": "europe/england/eng.clubs.txt"}
+    ]},
+    {"name": "Athletic Club", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Athletic Club", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "CA Osasuna", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "CA Osasuna", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "CD Leganés", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "CD Leganés", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Club Atlético de Madrid", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Club Atlético de Madrid", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"},
+      {"country": "ESP", "name": "Atlético Madrid", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Cádiz CF", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Cádiz CF", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Deportivo Alavés", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Deportivo Alavés", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Elche CF", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Elche CF", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "FC Barcelona", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "FC Barcelona", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Getafe CF", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Getafe CF", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Girona FC", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Girona FC", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Granada CF", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Granada CF", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Levante UD", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Levante UD", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "RC Celta de Vigo", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "RC Celta de Vigo", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "RCD Espanyol de Barcelona", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "RCD Espanyol de Barcelona", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "RCD Mallorca", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "RCD Mallorca", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Rayo Vallecano de Madrid", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Rayo Vallecano de Madrid", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Real Betis Balompié", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Real Betis Balompié", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Real Madrid CF", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Real Madrid CF", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"},
+      {"country": "ESP", "name": "Real Madrid", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Real Oviedo", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Real Oviedo", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Real Sociedad de Fútbol", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Real Sociedad de Fútbol", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Real Valladolid CF", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Real Valladolid CF", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "SD Eibar", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "SD Eibar", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "SD Huesca", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "SD Huesca", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Sevilla FC", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Sevilla FC", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "UD Almería", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "UD Almería", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "UD Las Palmas", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "UD Las Palmas", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Valencia CF", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Valencia CF", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "Villarreal CF", "country": "ESP", "spellings": [
+      {"country": "ESP", "name": "Villarreal CF", "method": "source_list", "evidence": "europe/spain/es.clubs.txt"}
+    ]},
+    {"name": "AC Ajaccio", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "AC Ajaccio", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "AJ Auxerre", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "AJ Auxerre", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "AS Monaco FC", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "AS Monaco FC", "method": "source_list", "evidence": "europe/monaco/mc.clubs.txt"},
+      {"country": "MCO", "name": "AS Monaco FC", "method": "source_list", "evidence": "europe/monaco/mc.clubs.txt"},
+      {"country": "FRA", "name": "AS Monaco", "method": "source_list", "evidence": "europe/monaco/mc.clubs.txt"}
+    ]},
+    {"name": "AS Saint-Étienne", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "AS Saint-Étienne", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Angers SCO", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Angers SCO", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Clermont Foot 63", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Clermont Foot 63", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Dijon FCO", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Dijon FCO", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "ESTAC Troyes", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "ESTAC Troyes", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "FC Lorient", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "FC Lorient", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "FC Metz", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "FC Metz", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "FC Nantes", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "FC Nantes", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Girondins Bordeaux", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Girondins Bordeaux", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Le Havre AC", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Le Havre AC", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Lille OSC", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Lille OSC", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Montpellier HSC", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Montpellier HSC", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Nîmes Olympique", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Nîmes Olympique", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "OGC Nice", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "OGC Nice", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Olympique Lyonnais", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Olympique Lyonnais", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Olympique de Marseille", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Olympique de Marseille", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"},
+      {"country": "FRA", "name": "Olympique Marseille", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Paris FC", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Paris FC", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Paris Saint-Germain FC", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Paris Saint-Germain FC", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"},
+      {"country": "FRA", "name": "Paris Saint-Germain", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "RC Strasbourg Alsace", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "RC Strasbourg Alsace", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"},
+      {"country": "FRA", "name": "RC Strasbourg", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Racing Club de Lens", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Racing Club de Lens", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"},
+      {"country": "FRA", "name": "RC Lens", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Stade Brestois 29", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Stade Brestois 29", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Stade Rennais FC 1901", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Stade Rennais FC 1901", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"},
+      {"country": "FRA", "name": "Stade Rennais", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Stade de Reims", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Stade de Reims", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "Toulouse FC", "country": "FRA", "spellings": [
+      {"country": "FRA", "name": "Toulouse FC", "method": "source_list", "evidence": "europe/france/fr.clubs.txt"}
+    ]},
+    {"name": "1. FC Heidenheim 1846", "country": "GER", "spellings": [
+      {"country": "GER", "name": "1. FC Heidenheim 1846", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "1. FC Köln", "country": "GER", "spellings": [
+      {"country": "GER", "name": "1. FC Köln", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "1. FC Union Berlin", "country": "GER", "spellings": [
+      {"country": "GER", "name": "1. FC Union Berlin", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "1. FSV Mainz 05", "country": "GER", "spellings": [
+      {"country": "GER", "name": "1. FSV Mainz 05", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "Arminia Bielefeld", "country": "GER", "spellings": [
+      {"country": "GER", "name": "Arminia Bielefeld", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "Bayer 04 Leverkusen", "country": "GER", "spellings": [
+      {"country": "GER", "name": "Bayer 04 Leverkusen", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"},
+      {"country": "GER", "name": "Bayer Leverkusen", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "Borussia Dortmund", "country": "GER", "spellings": [
+      {"country": "GER", "name": "Borussia Dortmund", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "Borussia Mönchengladbach", "country": "GER", "spellings": [
+      {"country": "GER", "name": "Borussia Mönchengladbach", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"},
+      {"country": "GER", "name": "Bor. Mönchengladbach", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "Eintracht Frankfurt", "country": "GER", "spellings": [
+      {"country": "GER", "name": "Eintracht Frankfurt", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "FC Augsburg", "country": "GER", "spellings": [
+      {"country": "GER", "name": "FC Augsburg", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "FC Bayern München", "country": "GER", "spellings": [
+      {"country": "GER", "name": "FC Bayern München", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"},
+      {"country": "GER", "name": "Bayern München", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "FC Schalke 04", "country": "GER", "spellings": [
+      {"country": "GER", "name": "FC Schalke 04", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "FC St. Pauli 1910", "country": "GER", "spellings": [
+      {"country": "GER", "name": "FC St. Pauli 1910", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "Hamburger SV", "country": "GER", "spellings": [
+      {"country": "GER", "name": "Hamburger SV", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "Hertha BSC", "country": "GER", "spellings": [
+      {"country": "GER", "name": "Hertha BSC", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "Holstein Kiel", "country": "GER", "spellings": [
+      {"country": "GER", "name": "Holstein Kiel", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "RB Leipzig", "country": "GER", "spellings": [
+      {"country": "GER", "name": "RB Leipzig", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "SC Freiburg", "country": "GER", "spellings": [
+      {"country": "GER", "name": "SC Freiburg", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "SV Darmstadt 98", "country": "GER", "spellings": [
+      {"country": "GER", "name": "SV Darmstadt 98", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "SV Werder Bremen", "country": "GER", "spellings": [
+      {"country": "GER", "name": "SV Werder Bremen", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "SpVgg Greuther Fürth 1903", "country": "GER", "spellings": [
+      {"country": "GER", "name": "SpVgg Greuther Fürth 1903", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "TSG 1899 Hoffenheim", "country": "GER", "spellings": [
+      {"country": "GER", "name": "TSG 1899 Hoffenheim", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "VfB Stuttgart", "country": "GER", "spellings": [
+      {"country": "GER", "name": "VfB Stuttgart", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "VfL Bochum 1848", "country": "GER", "spellings": [
+      {"country": "GER", "name": "VfL Bochum 1848", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "VfL Wolfsburg", "country": "GER", "spellings": [
+      {"country": "GER", "name": "VfL Wolfsburg", "method": "source_list", "evidence": "europe/germany/de.clubs.txt"}
+    ]},
+    {"name": "PAE Olympiakos SFP", "country": "GRE", "spellings": [
+      {"country": "GRE", "name": "PAE Olympiakos SFP", "method": "source_list", "evidence": "europe/greece/gr.clubs.txt"},
+      {"country": "GRE", "name": "Olympiakos Piraeus", "method": "reviewed", "evidence": "The list has the spellings Olympiacos Piraeus and Olympiakos, and no other Olympiakos in Piraeus"}
+    ]},
+    {"name": "Ferencvárosi TC", "country": "HUN", "spellings": [
+      {"country": "HUN", "name": "Ferencvárosi TC", "method": "source_list", "evidence": "europe/hungary/hu.clubs.txt"}
+    ]},
+    {"name": "Maccabi Haifa", "country": "ISR", "spellings": [
+      {"country": "ISR", "name": "Maccabi Haifa", "method": "source_list", "evidence": "middle-east/israel/il.clubs.txt"}
+    ]},
+    {"name": "AC Milan", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "AC Milan", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "AC Monza", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "AC Monza", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "AC Pisa 1909", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "AC Pisa 1909", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "ACF Fiorentina", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "ACF Fiorentina", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "AS Roma", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "AS Roma", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Atalanta BC", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Atalanta BC", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"},
+      {"country": "ITA", "name": "Atalanta", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Benevento Calcio", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Benevento Calcio", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Bologna FC 1909", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Bologna FC 1909", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Cagliari Calcio", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Cagliari Calcio", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Como 1907", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Como 1907", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Empoli FC", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Empoli FC", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "FC Crotone", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "FC Crotone", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "FC Internazionale Milano", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "FC Internazionale Milano", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"},
+      {"country": "ITA", "name": "Inter", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Frosinone Calcio", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Frosinone Calcio", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Genoa CFC", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Genoa CFC", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Hellas Verona FC", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Hellas Verona FC", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Juventus FC", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Juventus FC", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"},
+      {"country": "ITA", "name": "Juventus", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Parma Calcio 1913", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Parma Calcio 1913", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "SS Lazio", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "SS Lazio", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"},
+      {"country": "ITA", "name": "Lazio Roma", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "SSC Napoli", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "SSC Napoli", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Spezia Calcio", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Spezia Calcio", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Torino FC", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Torino FC", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "UC Sampdoria", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "UC Sampdoria", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "US Cremonese", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "US Cremonese", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "US Lecce", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "US Lecce", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "US Salernitana 1919", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "US Salernitana 1919", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "US Sassuolo Calcio", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "US Sassuolo Calcio", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Udinese Calcio", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Udinese Calcio", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "Venezia FC", "country": "ITA", "spellings": [
+      {"country": "ITA", "name": "Venezia FC", "method": "source_list", "evidence": "europe/italy/it.clubs.txt"}
+    ]},
+    {"name": "FK Kairat", "country": "KAZ", "spellings": [
+      {"country": "KAZ", "name": "FK Kairat", "method": "source_list", "evidence": "asia/kazakhstan/kz.clubs.txt"}
+    ]},
+    {"name": "FC Sheriff", "country": "MDA", "spellings": [
+      {"country": "MDA", "name": "FC Sheriff", "method": "source_list", "evidence": "europe/moldova/md.clubs.txt"}
+    ]},
+    {"name": "AFC Ajax", "country": "NED", "spellings": [
+      {"country": "NED", "name": "AFC Ajax", "method": "source_list", "evidence": "europe/netherlands/nl.clubs.txt"}
+    ]},
+    {"name": "Feyenoord Rotterdam", "country": "NED", "spellings": [
+      {"country": "NED", "name": "Feyenoord Rotterdam", "method": "source_list", "evidence": "europe/netherlands/nl.clubs.txt"}
+    ]},
+    {"name": "PSV", "country": "NED", "spellings": [
+      {"country": "NED", "name": "PSV", "method": "source_list", "evidence": "europe/netherlands/nl.clubs.txt"}
+    ]},
+    {"name": "FK Bodø/Glimt", "country": "NOR", "spellings": [
+      {"country": "NOR", "name": "FK Bodø/Glimt", "method": "source_list", "evidence": "europe/norway/no.clubs.txt"}
+    ]},
+    {"name": "FC Porto", "country": "POR", "spellings": [
+      {"country": "POR", "name": "FC Porto", "method": "source_list", "evidence": "europe/portugal/pt.clubs.txt"}
+    ]},
+    {"name": "Sport Lisboa e Benfica", "country": "POR", "spellings": [
+      {"country": "POR", "name": "Sport Lisboa e Benfica", "method": "source_list", "evidence": "europe/portugal/pt.clubs.txt"},
+      {"country": "POR", "name": "SL Benfica", "method": "source_list", "evidence": "europe/portugal/pt.clubs.txt"}
+    ]},
+    {"name": "Sporting Clube de Braga", "country": "POR", "spellings": [
+      {"country": "POR", "name": "Sporting Clube de Braga", "method": "source_list", "evidence": "europe/portugal/pt.clubs.txt"}
+    ]},
+    {"name": "Sporting Clube de Portugal", "country": "POR", "spellings": [
+      {"country": "POR", "name": "Sporting Clube de Portugal", "method": "source_list", "evidence": "europe/portugal/pt.clubs.txt"},
+      {"country": "POR", "name": "Sporting CP", "method": "source_list", "evidence": "europe/portugal/pt.clubs.txt"}
+    ]},
+    {"name": "FK Krasnodar", "country": "RUS", "spellings": [
+      {"country": "RUS", "name": "FK Krasnodar", "method": "source_list", "evidence": "europe/russia/ru.clubs.txt"}
+    ]},
+    {"name": "Lokomotiv Moskva", "country": "RUS", "spellings": [
+      {"country": "RUS", "name": "Lokomotiv Moskva", "method": "source_list", "evidence": "europe/russia/ru.clubs.txt"}
+    ]},
+    {"name": "Zenit St. Petersburg", "country": "RUS", "spellings": [
+      {"country": "RUS", "name": "Zenit St. Petersburg", "method": "source_list", "evidence": "europe/russia/ru.clubs.txt"}
+    ]},
+    {"name": "Celtic FC", "country": "SCO", "spellings": [
+      {"country": "SCO", "name": "Celtic FC", "method": "source_list", "evidence": "europe/scotland/sco.clubs.txt"}
+    ]},
+    {"name": "Rangers FC", "country": "SCO", "spellings": [
+      {"country": "SCO", "name": "Rangers FC", "method": "source_list", "evidence": "europe/scotland/sco.clubs.txt"}
+    ]},
+    {"name": "FK Crvena Zvezda", "country": "SRB", "spellings": [
+      {"country": "SRB", "name": "FK Crvena Zvezda", "method": "source_list", "evidence": "europe/serbia/rs.clubs.txt"}
+    ]},
+    {"name": "BSC Young Boys", "country": "SUI", "spellings": [
+      {"country": "SUI", "name": "BSC Young Boys", "method": "source_list", "evidence": "europe/switzerland/ch.clubs.txt"}
+    ]},
+    {"name": "ŠK Slovan Bratislava", "country": "SVK", "spellings": [
+      {"country": "SVK", "name": "ŠK Slovan Bratislava", "method": "source_list", "evidence": "europe/slovakia/sk.clubs.txt"}
+    ]},
+    {"name": "Malmö FF", "country": "SWE", "spellings": [
+      {"country": "SWE", "name": "Malmö FF", "method": "source_list", "evidence": "europe/sweden/se.clubs.txt"}
+    ]},
+    {"name": "Beşiktaş", "country": "TUR", "spellings": [
+      {"country": "TUR", "name": "Beşiktaş", "method": "source_list", "evidence": "europe/turkey/tr.clubs.txt"}
+    ]},
+    {"name": "Galatasaray SK", "country": "TUR", "spellings": [
+      {"country": "TUR", "name": "Galatasaray SK", "method": "source_list", "evidence": "europe/turkey/tr.clubs.txt"}
+    ]},
+    {"name": "İstanbul Başakşehir", "country": "TUR", "spellings": [
+      {"country": "TUR", "name": "İstanbul Başakşehir", "method": "source_list", "evidence": "europe/turkey/tr.clubs.txt"}
+    ]},
+    {"name": "Dinamo Kiev", "country": "UKR", "spellings": [
+      {"country": "UKR", "name": "Dinamo Kiev", "method": "source_list", "evidence": "europe/ukraine/ua.clubs.txt"}
+    ]},
+    {"name": "FK Shakhtar Donetsk", "country": "UKR", "spellings": [
+      {"country": "UKR", "name": "FK Shakhtar Donetsk", "method": "source_list", "evidence": "europe/ukraine/ua.clubs.txt"},
+      {"country": "UKR", "name": "Shakhtar Donetsk", "method": "source_list", "evidence": "europe/ukraine/ua.clubs.txt"}
+    ]}
+  ]
+}

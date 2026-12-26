@@ -1,8 +1,10 @@
 """Reference data written and reviewed by hand: sources and their permissions, the six
 competitions, and the format and rules of every imported season.
 
-Rules come from the season's own page, at a fixed revision (`reference_url`); nothing is copied
-from it except facts. A rule that changed between seasons is a different value here, never a
+Rules come from the season's Wikipedia page, at a fixed revision (`reference_url`); nothing is copied
+from it except facts. That makes them preliminary: `secondary` evidence, or `assumed` where the page
+says nothing (`assumptions`). None is `official` until it has been checked against the competition's
+own regulations. A rule that changed between seasons is a different value here, never a
 condition in code. app/canonical/load_reference.py writes this to the database.
 
 Not included, because they would need later knowledge: which league positions led to European
@@ -10,7 +12,7 @@ places (that depends on cup winners) and points deductions (they are dated event
 to the standings milestone.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Final
 
@@ -131,21 +133,26 @@ class Competition:
     country_code: str | None
     time_zone: str  # the zone in which the competition publishes its kick-off times
     external_ids: dict[str, str]  # source key -> identifier there
+    # Why openfootball's kick-off times, written without a zone, are read as this time zone.
+    openfootball_time_zone_basis: str
 
+
+_LEAGUE_TIMES = "Assumed: the league's local time. The usual kick-off times of each league fit it"
+_CHAMPIONS_LEAGUE_TIMES = "Assumed: Central European time. Matches in London and Istanbul are listed at 21:00"
 
 COMPETITIONS: Final = (
     Competition("premier-league", "Premier League", "domestic_league", "ENG", "Europe/London",
-                {"openfootball": "en.1", "football-data-org": "2021"}),
+                {"openfootball": "en.1", "football-data-org": "2021"}, _LEAGUE_TIMES),
     Competition("la-liga", "La Liga", "domestic_league", "ESP", "Europe/Madrid",
-                {"openfootball": "es.1", "football-data-org": "2014"}),
+                {"openfootball": "es.1", "football-data-org": "2014"}, _LEAGUE_TIMES),
     Competition("bundesliga", "Bundesliga", "domestic_league", "GER", "Europe/Berlin",
-                {"openfootball": "de.1", "football-data-org": "2002"}),
+                {"openfootball": "de.1", "football-data-org": "2002"}, _LEAGUE_TIMES),
     Competition("serie-a", "Serie A", "domestic_league", "ITA", "Europe/Rome",
-                {"openfootball": "it.1", "football-data-org": "2019"}),
+                {"openfootball": "it.1", "football-data-org": "2019"}, _LEAGUE_TIMES),
     Competition("ligue-1", "Ligue 1", "domestic_league", "FRA", "Europe/Paris",
-                {"openfootball": "fr.1", "football-data-org": "2015"}),
+                {"openfootball": "fr.1", "football-data-org": "2015"}, _LEAGUE_TIMES),
     Competition("champions-league", "UEFA Champions League", "international_cup", None, "Europe/Zurich",
-                {"openfootball": "cl", "football-data-org": "2001"}),
+                {"openfootball": "cl", "football-data-org": "2001"}, _CHAMPIONS_LEAGUE_TIMES),
 )  # fmt: skip
 
 
@@ -170,6 +177,21 @@ class Stage:
     legs: int | None = None
     away_goals_rule: bool | None = None
     outcomes: tuple[Outcome, ...] = ()
+    assumptions: dict[str, str] = field(default_factory=dict)  # rule -> what is assumed, and why
+
+    @property
+    def rules(self) -> tuple[str, ...]:
+        """The rules this stage has, each of which needs evidence."""
+        if not self.is_table:
+            return ("format", "legs", "away_goals", "extra_time_and_penalties", "neutral_venue")
+        uses_head_to_head = any(name.startswith("head_to_head") for name in self.tiebreakers or ())
+        return (
+            "format",
+            "points",
+            "tiebreakers",
+            *(("head_to_head_timing",) if uses_head_to_head else ()),
+            "outcomes",
+        )
 
     @property
     def is_table(self) -> bool:
@@ -197,8 +219,14 @@ def _page(revision: int) -> str:
 
 # ---- domestic leagues ----
 
-# Head-to-head counts only once the tied teams have met twice. The pages of the Premier League,
-# the Bundesliga (2020-2023) and Ligue 1 (2020) do not say so; the same is assumed for them.
+_LEAGUE_TIMING_ASSUMED = (
+    "The page does not say whether head-to-head counts before both meetings are played; assumed not, as in the "
+    "leagues whose pages do say it"
+)
+_GROUP_TIMING_ASSUMED = (
+    "The page does not say how teams level on points are ranked before their group is finished; assumed to be by the "
+    "same criteria"
+)
 # In order, after points. `only_if_decisive`: what follows applies only when the title, relegation
 # or a European place depends on it. `play_off_for_title_or_relegation`: a deciding match for
 # those places, before the criteria that follow it.
@@ -238,9 +266,12 @@ def _league(
     tiebreakers: tuple[str, ...],
     relegation: tuple[Outcome, ...],
     revision: int,
-    *,
-    after_all_meetings: bool = True,
 ) -> Season:
+    timing_not_stated = (
+        competition == "premier-league"
+        or (competition == "bundesliga" and start_year < 2024)
+        or (competition == "ligue-1" and start_year == 2020)
+    )
     stage = Stage(
         key="regular-season",
         name="Regular season",
@@ -249,8 +280,9 @@ def _league(
         reference_url=_page(revision),
         matches_per_team=2 * (teams - 1),
         tiebreakers=tiebreakers,
-        head_to_head_after_all_meetings=after_all_meetings,
+        head_to_head_after_all_meetings=True,
         outcomes=relegation,
+        assumptions={"head_to_head_timing": _LEAGUE_TIMING_ASSUMED} if timing_not_stated else {},
     )
     return Season(competition, start_year, *dates, (stage,))
 
@@ -358,6 +390,7 @@ def _group_era(start_year: int, dates: tuple[date, date], season_page: int, grou
             Outcome(range(1, 3), "advances", "round-of-16"),
             Outcome(range(3, 4), "other_competition"),  # the Europa League
         ),
+        assumptions={"head_to_head_timing": _GROUP_TIMING_ASSUMED},
     )
     knockout = _knockout(_page(season_page), away_goals=away_goals)
     return Season("champions-league", start_year, *dates, (groups, *knockout))

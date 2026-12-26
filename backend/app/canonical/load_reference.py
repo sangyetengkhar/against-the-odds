@@ -11,17 +11,18 @@ rows are never deleted, and a stored rule that the reference data no longer has 
 
 import argparse
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, time
 from typing import Any, Final, TextIO
 
 from sqlalchemy import Connection, text
 
 from app.canonical.availability import Availability
-from app.canonical.ingestion import ImportResult, IngestionError, describe_failure, run_import
+from app.canonical.command import run_command
+from app.canonical.ingestion import ImportResult, IngestionError, run_import
 from app.canonical.reference import ALL_SEASONS, COMPETITIONS, SOURCES, Season, Stage
 from app.config import Settings
-from app.db.engine import Database, open_application_database
+from app.db.engine import Database
 
 JOB: Final = "reference-data"
 SOURCE: Final = "project"
@@ -62,7 +63,13 @@ def _load(connection: Connection, result: ImportResult) -> None:
         competitions[competition.key] = competition_id
         for source_key, external_id in competition.external_ids.items():
             key = {"source_id": sources[source_key], "external_id": external_id}
-            _save(connection, result, "competition_external_ids", key, {"competition_id": competition_id})
+            own_times = source_key == "openfootball"  # football-data.org's times are UTC and not stored here
+            values = {
+                "competition_id": competition_id,
+                "time_zone": competition.time_zone if own_times else None,
+                "time_zone_basis": competition.openfootball_time_zone_basis if own_times else None,
+            }
+            _save(connection, result, "competition_external_ids", key, values)
 
     for season in ALL_SEASONS:
         _load_season(connection, result, competitions[season.competition], season)
@@ -93,6 +100,15 @@ def _load_season(connection: Connection, result: ImportResult, competition_id: i
     _refuse_unexpected(connection, "stages", "id", {"season_id": season_id}, set(stage_ids.values()))
     for stage in season.stages:
         stage_id = stage_ids[stage.key]
+        for rule in stage.rules:
+            assumption = stage.assumptions.get(rule)
+            evidence = {
+                "status": "secondary" if assumption is None else "assumed",
+                "reference_url": stage.reference_url if assumption is None else None,
+                "note": assumption,
+            }
+            _save(connection, result, "stage_rule_evidence", {"stage_id": stage_id, "rule": rule}, evidence)
+        _refuse_unexpected(connection, "stage_rule_evidence", "rule", {"stage_id": stage_id}, set(stage.rules))
         positions = set()
         for outcome in stage.outcomes:
             next_stage_id = None if outcome.next_stage is None else stage_ids[outcome.next_stage]
@@ -150,6 +166,7 @@ def _save(
             f"RETURNING {returned}"
         )
         result.inserted += 1
+        result.inserted_by_table[table] += 1
         return connection.execute(text(statement), {**key, **values}).scalar_one()
     changed = {column: value for column, value in values.items() if existing[column] != value}
     if changed:
@@ -180,33 +197,12 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None,
     parser = argparse.ArgumentParser(prog="python -m app.canonical.load_reference", description=__doc__.split("\n")[0])
     parser.add_argument("--apply", action="store_true", help="write the changes (default: show them and roll back)")
     arguments = parser.parse_args(argv)
-
-    def out(line: str) -> None:
-        print(line, file=stdout, flush=True)
-
-    current = settings or Settings()
-    if current.app_env != "development":
-        out("Refused: this command is only for APP_ENV=development.")
-        return 1
-    return _report(lambda database: load_reference(database, apply=arguments.apply), current, arguments.apply, out)
-
-
-def _report(
-    work: Callable[[Database], ImportResult], settings: Settings, apply: bool, out: Callable[[str], None]
-) -> int:
-    database = open_application_database(settings)
-    try:
-        result = work(database)
-    except Exception as error:  # shown as a safe description, never with values
-        out(f"failed, nothing changed: {describe_failure(error)}")
-        return 1
-    finally:
-        database.dispose()
-    for change in result.changes:
-        out(change)
-    out(f"inserted {result.inserted}, updated {result.updated}, unchanged {result.unchanged}")
-    out("committed" if apply else "dry run: nothing written (use --apply)")
-    return 0
+    return run_command(
+        lambda database: load_reference(database, apply=arguments.apply),
+        apply=arguments.apply,
+        settings=settings,
+        stdout=stdout,
+    )
 
 
 if __name__ == "__main__":

@@ -6,6 +6,10 @@
     "football.json": "d2e7f3a19cc33c927bc094a6206e6251475cfa20",
     "champions-league": "abfaeddc2ee3d14f99ecc163c9ddb46cb4d67cef"
   },
+  "committedAt": {
+    "football.json": "2026-12-22T17:39:01Z",
+    "champions-league": "2026-07-02T15:56:11Z"
+  },
   "files": [
     {
       "competition": "premier-league",

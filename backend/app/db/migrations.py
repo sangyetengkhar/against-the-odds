@@ -45,6 +45,11 @@ BASELINE: Final = "0001_baseline"
 APPLICATION_TABLES: Final = ("users", "matches", "predictions")
 # Every table the migrations create, in an order in which they can be listed or dropped together.
 CANONICAL_TABLES: Final = (
+    "data_issues",
+    "fixture_results",
+    "fixture_schedules",
+    "fixtures",
+    "stage_rule_evidence",
     "season_teams",
     "team_external_ids",
     "team_names",
