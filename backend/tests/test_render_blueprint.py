@@ -60,10 +60,10 @@ def test_secrets_and_production_values_are_never_overwritten_by_a_sync(key: str)
     assert _environment()[key] == "sync: false"
 
 
-def test_the_cutover_decisions_are_kept() -> None:
+def test_the_release_decisions_are_kept() -> None:
     environment = _environment()
     assert environment["APP_ENV"] == "production"
-    assert environment["TRUSTED_PROXY_HOPS"] == '"0"'  # D5
+    assert environment["TRUSTED_PROXY_HOPS"] == '"3"'  # D5, measured on Render
     assert environment["FOOTBALL_SYNC_ENABLED"] == '"false"'  # D4
     # A generated JWT_SECRET would sign every user out.
     assert not re.search(r"^\s*generateValue:", RENDER_YAML.read_text(encoding="utf-8"), re.MULTILINE)

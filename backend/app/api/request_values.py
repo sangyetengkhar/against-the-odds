@@ -76,24 +76,6 @@ def add_response_headers(request: Request, headers: list[tuple[str, str]]) -> No
     request.scope.setdefault("state", {}).setdefault(RESPONSE_HEADERS_KEY, []).extend(headers)
 
 
-def client_address(scope: Scope, trusted_proxy_hops: int) -> str:
-    """The client's IP address, as Express's req.ip with app.set('trust proxy', hops).
-
-    With 0 hops (the default) it is the connection's own peer address and X-Forwarded-For is
-    ignored, so a client cannot choose the address it is counted under. With n hops, the
-    connection and the last n-1 entries of X-Forwarded-For are trusted proxies: the address is
-    the entry before them (proxy-addr), or the leftmost one if the header is shorter. The
-    standard Forwarded header is never read (Express does not read it either).
-    """
-    client = scope.get("client")
-    peer = str(client[0]) if client else ""
-    if trusted_proxy_hops <= 0:
-        return peer
-    forwarded = node_header(scope, "x-forwarded-for")
-    chain = [peer, *(entry.strip(" ") for entry in reversed(forwarded.split(",")))] if forwarded else [peer]
-    return chain[min(trusted_proxy_hops, len(chain) - 1)]
-
-
 # node:querystring's default limit (Express 5's "simple" query parser): later pairs are ignored.
 _MAX_QUERY_KEYS: Final = 1000
 MAX_ROUTE_ID: Final = 2_147_483_647  # PostgreSQL integer
