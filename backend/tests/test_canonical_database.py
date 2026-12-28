@@ -121,6 +121,25 @@ def test_the_reference_data_is_loaded(reference: Database) -> None:
         "fixture_schedules": 0,
         "fixture_results": 0,
         "data_issues": 0,
+        # managers and grounds come from the Wikidata snapshot
+        **dict.fromkeys(
+            (
+                "managers",
+                "manager_external_ids",
+                "venues",
+                "venue_external_ids",
+                "appointments",
+                "appointment_versions",
+                "venue_details",
+                "venue_names",
+                "venue_capacities",
+                "team_venues",
+                "team_venue_versions",
+                "home_ground_checks",
+                "fixture_venues",
+            ),
+            0,
+        ),
     }
     with reference.connect() as connection:
         assert rows(
