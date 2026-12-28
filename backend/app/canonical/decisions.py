@@ -232,30 +232,9 @@ REPORTS: Final = (
 
 _PAGE: Final = "https://en.wikipedia.org/w/index.php?oldid="
 
-EVENTS: Final = (
-    # The source has only the second evening, 9 December at 18:55.
-    MatchEvents(
-        "champions-league", 2020, "group-stage", ("FRA", "Paris Saint-Germain"),
-        ("TUR", "\u0130stanbul Ba\u015fak\u015fehir"), _PAGE + "1371414121",
-        (
-            MatchEvent("planned_kickoff", date(2020, 12, 8), time(21, 0)),
-            MatchEvent("kickoff", date(2020, 12, 8), None, "The page does not state the actual minute"),
-            MatchEvent("abandoned", date(2020, 12, 8), None, "After 14 minutes, at 0-0"),
-            MatchEvent("resumed", date(2020, 12, 9), time(18, 55)),
-            MatchEvent("finished", date(2020, 12, 9)),
-        ),
-    ),
-    # The source has the planned time.
-    MatchEvents(
-        "champions-league", 2022, "group-stage", ("FRA", "Olympique Marseille"), ("POR", "Sporting CP"),
-        _PAGE + "1303952051",
-        (
-            MatchEvent("planned_kickoff", date(2022, 10, 4), time(18, 45)),
-            MatchEvent("kickoff", date(2022, 10, 4), time(19, 5), "The visitors arrived late"),
-            MatchEvent("finished", date(2022, 10, 4)),
-        ),
-    ),
-)  # fmt: skip
+# None yet. Two matches need it (see docs/football-data-validation.md), but only Wikipedia and press reports
+# give their times, and the press reports disagree with each other.
+EVENTS: Final[tuple[MatchEvents, ...]] = ()
 
 MISSING_MATCHES: Final = (
     MissingMatch(
@@ -263,8 +242,8 @@ MISSING_MATCHES: Final = (
         "Spezia v Hellas Verona, 11 June 2023: a deciding match on neutral ground for places 17 and 18, after the "
         "league season and not part of its table",
         _PAGE + "1385085691",
-        "Neither openfootball nor Wikidata has it. Not entered from a share-alike source without a licensing "
-        "decision, so both places stay undecided",
+        "Neither openfootball nor Wikidata has it. Wikipedia does, but only checks other sources (decision of 28 "
+        "December 2026), so nothing is entered and both places stay undecided",
         _REVIEWED,
     ),
 )  # fmt: skip

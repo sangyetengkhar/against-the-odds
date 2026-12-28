@@ -1,8 +1,8 @@
-"""Which competition regulations each rule in reference.py was checked against.
+"""The text each rule in reference.py rests on.
 
 `official`: the text of the organiser's own regulations for that season was read and says what
-reference.py says. A rule without an entry here keeps the weaker evidence of its stage (the season's
-Wikipedia page, or an assumption). Only facts are recorded, never the text itself.
+reference.py says. A rule without an entry here must be listed as an assumption there. Only facts are
+recorded, never the text itself.
 
 Where the exact edition could not be read, the note says so. If the neighbouring editions make the
 rule likely but do not prove it, the status is `secondary`.
@@ -13,6 +13,7 @@ from datetime import date
 from typing import Final
 
 CHECKED_ON: Final = date(2026, 12, 26)
+_LATER: Final = date(2026, 12, 28)  # when the rules without another basis than Wikipedia were looked up again
 _ARCHIVE: Final = "https://web.archive.org/web/"
 
 
@@ -22,6 +23,7 @@ class RuleEvidence:
     url: str
     edition: str
     note: str | None = None
+    checked_on: date = CHECKED_ON
 
 
 # (competition, start year, stage key) -> rule -> evidence
@@ -131,7 +133,20 @@ def _la_liga() -> _Evidence:
         )
         for year, (path, edition) in _LA_LIGA_RULES.items()
     }
-    found["la-liga", 2020, "regular-season"] = {
+    path, edition = _LA_LIGA_RULES[2021]
+    found["la-liga", 2020, "regular-season"] = _all(
+        RuleEvidence(
+            "secondary",
+            _RFEF + path,
+            edition,
+            "The 2020/21 text for this division was not found. The next season's has the same format, points and "
+            "relegation places, and the matches of 2020/21 fit the format",
+            _LATER,
+        ),
+        "format",
+        "points",
+        "outcomes",
+    ) | {
         "tiebreakers": RuleEvidence(
             "official",
             _RFEF + "pdf/normas_reguladoras_bases_competicion_segundab_tercera.pdf",
@@ -143,7 +158,16 @@ def _la_liga() -> _Evidence:
     return found
 
 
-# ---- Serie A: the federation's yearly decision on article 51 of its internal rules ----
+# ---- Serie A: the federation's internal rules, and its yearly decision on their article 51 ----
+
+_NOIF: Final = {
+    2019: ("https://figc.it/media/77514/tit3_noif_art_da47a70_01-02-2019.pdf", "1 February 2019"),
+    2024: ("https://figc.it/media/241848/tit3_noif_art_da47a70_-19062024.pdf", "19 June 2024"),
+}
+_NOIF_NOTE = (
+    "Standing rules, articles 49 and 51, not one text per season. The versions of 2019 and 2024 say the same: one "
+    "group of 20 teams, places 18 to 20 relegated, three points for a win and one for a draw"
+)
 
 _SERIE_A_DECISIONS: Final = {
     2020: (
@@ -179,10 +203,14 @@ _SERIE_A_NOTE = "The decision only defines the final table; the order during the
 
 
 def _serie_a() -> _Evidence:
-    return {
-        ("serie-a", year, "regular-season"): {"tiebreakers": RuleEvidence("official", url, edition, _SERIE_A_NOTE)}
-        for year, (url, edition) in _SERIE_A_DECISIONS.items()
-    }
+    found: _Evidence = {}
+    for year, (url, edition) in _SERIE_A_DECISIONS.items():
+        rules_url, version = _NOIF[2019 if year < 2022 else 2024]
+        standing = RuleEvidence("official", rules_url, f"FIGC NOIF, version of {version}", _NOIF_NOTE, _LATER)
+        found["serie-a", year, "regular-season"] = _all(standing, "format", "points", "outcomes") | {
+            "tiebreakers": RuleEvidence("official", url, edition, _SERIE_A_NOTE)
+        }
+    return found
 
 
 # ---- Ligue 1: articles 511 to 518 ter of the LFP's yearly competition regulations ----
@@ -225,11 +253,23 @@ def _ligue_1() -> _Evidence:
             "secondary",
             url,
             f"LFP competition regulations {edition}",
-            "The 2022/23 edition was not found. The editions of 2021/22 and 2023/24 have the same criteria",
+            "The 2022/23 edition was not found. The editions of 2021/22 and 2023/24 have the same criteria and "
+            "points, and the matches of 2022/23 fit the format",
+            _LATER,
         ),
+        "format",
+        "points",
         "tiebreakers",
         "head_to_head_timing",
-    )
+    ) | {
+        "outcomes": RuleEvidence(
+            "official",
+            "https://www.lfp.fr/assets/20210603_PV_AG_VDEF_950a98dc1e.pdf",
+            "Minutes of the LFP general assembly, 3 June 2021",
+            "Four clubs relegated after 2022/23 and none promoted through a play-off, to reach 18 clubs",
+            _LATER,
+        )
+    }
     return found
 
 
@@ -282,6 +322,22 @@ def _champions_league() -> _Evidence:
         "format",
         "points",
         "outcomes",
+    ) | {
+        "tiebreakers": RuleEvidence(
+            "secondary",
+            _UEFA_REGULATIONS[2021],
+            "Regulations of the UEFA Champions League 2021/22, article 17",
+            "The article of 2020/21 could not be read. The criteria are those of the next season, with the away goals "
+            "that UEFA removed from them in June 2021",
+            _LATER,
+        )
+    }
+    neighbour = RuleEvidence(
+        "secondary",
+        _UEFA_REGULATIONS[2021],
+        "Regulations of the UEFA Champions League 2021/22",
+        "The article of 2020/21 could not be read. The next season has the same rounds, and the matches of 2020/21 fit",
+        _LATER,
     )
     away_goals = RuleEvidence(
         "official",
@@ -290,7 +346,7 @@ def _champions_league() -> _Evidence:
         "The rule applied to two-legged ties up to 2020/21. The article itself could not be read",
     )
     for stage in ("round-of-16", "quarter-finals", "semi-finals"):
-        found["champions-league", 2020, stage] = {"away_goals": away_goals}
+        found["champions-league", 2020, stage] = _all(neighbour, *_KNOCKOUT_RULES) | {"away_goals": away_goals}
     found["champions-league", 2020, "final"] = _all(
         RuleEvidence(
             "official",

@@ -125,7 +125,7 @@ All from `backend/`, with no Express database tests running at the same time:
 | Migration tests (rolled back, plus three with their own lifecycle) | `APP_ENV=test uv run pytest tests/test_migrations.py` |
 | Check the snapshots are current | `APP_ENV=test PYTHONPATH=. uv run --locked python tests/write_catalog_snapshot.py --check` |
 | Write the snapshots after adding a revision | `APP_ENV=test PYTHONPATH=. uv run --locked python tests/write_catalog_snapshot.py` |
-| Start a new revision file | `uv run alembic revision -m "short description" --rev-id 0006_short_name` |
+| Start a new revision file | `uv run alembic revision -m "short description" --rev-id 0007_short_name` |
 
 The snapshot writer works in one transaction that is always rolled back, so it leaves the test
 database as it found it.

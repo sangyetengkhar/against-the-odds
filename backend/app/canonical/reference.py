@@ -1,9 +1,9 @@
 """Reference data written and reviewed by hand: sources and their permissions, the six
 competitions, and the format and rules of every imported season.
 
-Each rule has its own evidence. regulations.py names the official text it was checked against; a rule
-without an entry there comes from the season's Wikipedia page, at a fixed revision
-(`reference_url`), and stays `secondary`, or `assumed` where no source states it (`assumptions`).
+Each rule has its own evidence: regulations.py names the text it rests on, and `assumptions` says what is
+assumed where no text states it. `reference_url` is the season's Wikipedia page, at a fixed revision. It
+was read to check the rules and is not the basis of any of them (see the source "wikipedia").
 Nothing is copied from any source except facts. A rule that changed between seasons is a different
 value here, never a condition in code. app/canonical/load_reference.py writes this to the database.
 
@@ -40,6 +40,7 @@ def _all_allowed(basis: str) -> dict[Operation, tuple[Decision, str]]:
 
 
 _VALIDATION_ONLY = "Project decision: used only to check other sources, so share-alike never reaches published data"
+_CHECKS_ONLY = "Project decision of 28 December 2026: Wikipedia only confirms or contradicts, no value comes from it"
 _NOT_ADDRESSED = "The provider's terms do not address it; ask the provider"
 
 SOURCES: Final = (
@@ -100,6 +101,26 @@ SOURCES: Final = (
             Operation.DISPLAY: (Decision.DENIED, _VALIDATION_ONLY),
             Operation.DERIVE: (Decision.DENIED, _VALIDATION_ONLY),
             Operation.TRAIN: (Decision.DENIED, _VALIDATION_ONLY),
+        },
+    ),
+    # Read by hand to check the other sources. What is stored is the page and whether it agrees.
+    Source(
+        key="wikipedia",
+        name="Wikipedia (English)",
+        homepage_url="https://en.wikipedia.org",
+        licence_name="CC BY-SA 4.0",
+        licence_url="https://creativecommons.org/licenses/by-sa/4.0/",
+        attribution=None,
+        share_alike=True,
+        delete_on_termination=False,
+        origin_note="Not independent of Wikidata: each takes facts from the other",
+        terms_reviewed_on=date(2026, 12, 28),
+        permissions={
+            Operation.COLLECT: (Decision.ALLOWED, "Pages are read to check other sources; nothing is imported"),
+            Operation.STORE: (Decision.DENIED, _CHECKS_ONLY),
+            Operation.DISPLAY: (Decision.DENIED, _CHECKS_ONLY),
+            Operation.DERIVE: (Decision.DENIED, _CHECKS_ONLY),
+            Operation.TRAIN: (Decision.DENIED, _CHECKS_ONLY),
         },
     ),
     # Contradicts two results of openfootball. Its terms end what may be done with them: see decisions.REPORTS.
@@ -191,7 +212,7 @@ class Stage:
     name: str
     kind: str
     team_count: int
-    reference_url: str
+    reference_url: str  # the page the rules were compared with, not their basis
     group_count: int | None = None
     matches_per_team: int | None = None
     tiebreakers: tuple[str, ...] | None = None
@@ -243,6 +264,10 @@ def _page(revision: int) -> str:
 
 _GROUP_TIMING_ASSUMED = (
     "The regulations only rank teams once their group is finished; before that, assumed to be by the same criteria"
+)
+_LEAGUE_TIMING_ASSUMED = (
+    "The regulations only define the final table. During the season, assumed that head-to-head waits until the "
+    "clubs have met twice"
 )
 # In order, after points. `only_if_decisive`: what follows applies only when the title, relegation
 # or a European place depends on it. `play_off_for_title_or_relegation`: a deciding match for
@@ -299,6 +324,7 @@ def _league(
         tiebreakers=tiebreakers,
         head_to_head_after_all_meetings=True,
         outcomes=relegation,
+        assumptions={"head_to_head_timing": _LEAGUE_TIMING_ASSUMED} if competition in ("la-liga", "serie-a") else {},
     )
     return Season(competition, start_year, *dates, (stage,))
 

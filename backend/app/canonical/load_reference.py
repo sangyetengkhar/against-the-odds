@@ -21,7 +21,7 @@ from app.canonical.availability import Availability
 from app.canonical.command import run_command
 from app.canonical.ingestion import ImportResult, IngestionError, run_import
 from app.canonical.reference import ALL_SEASONS, COMPETITIONS, SOURCES, Season, Stage
-from app.canonical.regulations import CHECKED, CHECKED_ON
+from app.canonical.regulations import CHECKED
 from app.config import Settings
 from app.db.engine import Database
 
@@ -124,11 +124,13 @@ def _evidence(season: Season, stage: Stage, rule: str) -> dict[str, Any]:
             "reference_url": checked.url,
             "note": checked.note,
             "edition": checked.edition,
-            "checked_on": CHECKED_ON,
+            "checked_on": checked.checked_on,
         }
+    if assumption is None:
+        raise IngestionError(f"{season.competition} {season.start_year} {stage.key}: nothing supports the {rule}")
     return {
-        "status": "secondary" if assumption is None else "assumed",
-        "reference_url": stage.reference_url if assumption is None else None,
+        "status": "assumed",
+        "reference_url": None,
         "note": assumption,
         "edition": None,
         "checked_on": None,

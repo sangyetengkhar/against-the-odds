@@ -9,7 +9,8 @@ Two different questions:
 - **Consistent**: do the files agree with themselves and with the rules? `python -m app.canonical.report`
   answers this at any time.
 - **Accurate**: does someone else say the same? That was checked once, by hand and with throwaway scripts,
-  against the sources below. Nothing was copied from them into the matches the application would use.
+  against the sources below. No value in the canonical data comes from Wikipedia, OpenLigaDB or a match report;
+  [what is kept of these checks](#what-is-kept-of-the-checks) is listed below.
 
 This is not a complete independent verification: much of it compares openfootball with Wikipedia, which
 may go back to the same published results, and some facts were not checked at all
@@ -23,6 +24,24 @@ may go back to the same published results, and some facts were not checked at al
 | Official regulations, rulings and draw pages (leagues, UEFA, FIGC, CONI, DFB) | Rules, points decisions, rulings, groups | Primary |
 | UEFA match reports | Two disputed results | Primary |
 | OpenLigaDB (ODbL, validation only) | Bundesliga in all six seasons; Champions League from 2023-24 | **Not independent** for the Bundesliga: openfootball also keeps files copied from it |
+
+## What is kept of the checks
+
+Wikipedia only confirms or contradicts (decision of 28 December 2026: source `wikipedia`, no storing of values, no
+display, no forecasts, no training). The database keeps:
+
+- the address and revision of each season's page (`stages.reference_url`, 62 stages);
+- whether each club's article confirms our ground (`home_ground_checks`, 782 outcomes), and 12 single matches it
+  places elsewhere, as open issues. The note names the other ground; no ground record comes from it;
+- the open issue that Spezia v Verona is missing: a sentence with the clubs and the day, no fixture and no score.
+
+Until that date the database also held values from Wikipedia, which are now removed or have another basis:
+eight times in `fixture_events` for two matches, and 49 stage rules (Serie A's format, points and relegation
+places among them), whose values were right but had not been read elsewhere. The comparisons of tables, managers,
+positions and capacities were throwaway scripts; nothing of them was stored but the counts in this document.
+
+Wikidata itself took 70 of the appointments and 227 of the ground links here from a Wikipedia edition, by its own
+reference. Wikidata publishes them under CC0, so they are used, marked `wikipedia` in `evidence`.
 
 ## Result by season
 
@@ -83,20 +102,103 @@ scores are stated and 732 derived from goalless matches; the 5 matches decided b
 - 494 of 503 Champions League results in OpenLigaDB. The nine others are its errors or a different use of
   the final score (extra time included).
 
+### Usable results: 11,605 of 11,612
+
+| Matches | Status today | Training on the 90-minute result |
+| ---: | --- | --- |
+| 11,605 | Played, one undisputed score (10 of them from openfootball's second file, where the first has none) | usable |
+| 3 | Awarded: Verona-Roma 2020-21, Bochum-Mönchengladbach 2021-22, Union Berlin-Bochum 2024-25 | no: decided by a ruling |
+| 2 | Abandoned, the score at that point confirmed: Montpellier-Saint-Étienne 2024-25, Nantes-Toulouse 2025-26 (the file calls the second one cancelled) | no: not played to the end |
+| 2 | Disputed: PSV-Juventus and Inter-Barcelona 2024-25 | no: the 90-minute score is in doubt |
+
+No match lacks a result. Juventus-Napoli 2020-21 was awarded, but the award was annulled and the match played, so
+it counts. The seven left out are still usable as schedule information.
+
+## Managers and grounds
+
+Checked on 27 December 2026 against the English Wikipedia: the 30 league and 6 Champions League season
+articles, and 24 coaches' articles. Wikidata and Wikipedia are not fully independent, because each copies from
+the other.
+
+### Coverage
+
+One answer per team and match for managers, one per match for grounds, both as known at kick-off.
+
+| Competition | Exactly one manager | No manager | Ground known | Ground open |
+| --- | ---: | ---: | ---: | ---: |
+| Premier League | 4,527 (99.3 %) | 33 | 2,280 (100 %) | 0 |
+| La Liga | 4,349 (95.4 %) | 210, and 1 overlap | 2,239 (98.2 %) | 41 |
+| Bundesliga | 3,418 (93.1 %) | 254 | 1,819 (99.1 %) | 17 |
+| Serie A | 4,471 (98.0 %) | 89 | 2,261 (99.2 %) | 19 |
+| Ligue 1 | 4,012 (97.5 %) | 104 | 2,041 (99.2 %) | 17 |
+| Champions League | 1,741 (99.1 %) | 15 | 820 (93.4 %) | 58 |
+| **Total** | **22,518 (97.0 %)** | **705** | **11,460 (98.7 %)** | **152** |
+
+Covered does not mean correct; that is the next section. The largest gaps: Augsburg (all 204 league matches: its
+item names no coach), Cádiz (91), Angers (57), Getafe (38), Greuther Fürth (34) and Granada (27). Most of
+the short ones are caretakers of a few matches. `python -m app.canonical.coverage` lists every gap by club and
+season.
+
+### Managers
+
+- **Match by match**, for the five leagues: in 20,133 answers the season article also gives a person, and
+  20,010 (99.4 %) agree. 35 differ within two days of a change. Of the other 88, 72 are explained by the
+  article (it links another Dean Smith at Aston Villa, and names Brest's coach of the following season). 10 are Lyon's
+  matches in 2025 during Paulo Fonseca's touchline ban, when the article names his deputy. 6 are short
+  handovers at Marseille and Strasbourg. For 645 more matches the articles give nobody to compare with.
+- **Change by change**: 447 appointments in the articles. 297 have the same day on the club's page, 52 are
+  within a week, 44 within a month, 17 further apart, and 37 are missing. The large
+  differences are mostly the end of a contract against the day of the announcement.
+- **Outside the five leagues**: 24 of the 75 spells of the 40 clubs that appear only in the Champions League, chosen
+  at random. 23 agree with the years in the coach's own article; one article could not be read.
+- **Errors found in Wikidata** and left out: Nantes 2025-26 names an older coach called Luís Castro, and Diego
+  Simeone's page ends his time at Atlético in January 2024.
+
+### Grounds
+
+- 763 of the 782 team-seasons are confirmed, 4 partly, 15 contradicted. Contradicted ones include Real Madrid
+  in 2020-21 (Alfredo Di Stéfano), Betis and Paris FC in 2025-26 and Shakhtar Donetsk in every season.
+- Partly: the team moved during the season, or a match was played elsewhere. Barcelona's moves in 2025-26 are dated
+  in Wikidata; those of Freiburg (2021-22) and Spezia (2020-21) are not, so their grounds stay open for the
+  season.
+- 13 single matches are recorded as `venue_unknown`: moved matches, most because of travel rules in early
+  2021, and the final of 2021, whose item names only the city.
+- **Positions**: 164 of 178 home grounds could be compared with Wikipedia. All are within 500 metres.
+- **Capacities are not reliable enough to use.** 174 of 211 have no date. 137 grounds could be compared with the
+  season articles: 87 within 2 %, 29 more within 10 %, 21 further apart. Camp Nou had 105,000 from 2010, the size
+  planned for its rebuilding; that statement is left out.
+
+### Gaps looked into again
+
+A second, limited search on 28 December 2026 in openfootball and Wikidata (both CC0) found nothing usable:
+
+- **Augsburg's coaches:** the club's item names none, no season item has one, and openfootball has no
+  coaches. One coach's own page gives a start (March 2020) without an end; it would name him for years after he left.
+- **Real Madrid's home matches in 2020-21:** the item has one ground without dates. Of the season items only
+  2009-10 names a ground.
+- **Shakhtar Donetsk's grounds since 2014:** one ground without dates, and no season item with a ground.
+
+These stay open.
+
 ## Open discrepancies
 
 | Matter | State |
 | --- | --- |
 | PSV 3-1 Juventus (19 February 2025) and Inter 4-3 Barcelona (6 May 2025) | openfootball gives these as scores after 90 minutes. [UEFA](https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/) [reports](https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/) extra time: 2-1 and 3-3 after 90 minutes. UEFA is the better evidence, but [its terms](https://www.uefa.com/termsconditions/) (18 March 2025) allow private viewing only and forbid building a database or a model from its content. So nothing is corrected: openfootball's version stays as it is, UEFA's two results are kept beside it as evidence under their own source (`uefa`, no forecasts, no training), both conflicts stay open, and the outcome after 90 minutes of these matches is not given and not used for training. Who went through is not affected |
-| Serie A 2022-23, places 17 and 18 | Spezia and Verona finished level and played a deciding match, which the data does not contain. They share a place here. Neither openfootball nor Wikidata has the match; Wikipedia has it, under a share-alike licence that needs a decision first. Recorded as `missing_match`, not as a fixture |
-| Paris Saint-Germain v Istanbul Basaksehir, December 2020 | Started on 8 December, abandoned and completed the next day. The source has only the second evening. `fixture_events` keeps the planned kick-off, the abandonment and the resumption |
-| Marseille v Sporting, 4 October 2022 | The source has the planned kick-off, 18:45. The match started 20 minutes later. `fixture_events` keeps both times |
+| Serie A 2022-23, places 17 and 18 | Spezia and Verona finished level and played a deciding match, which the data does not contain. They share a place here. Neither openfootball nor Wikidata has the match; Wikipedia has it, but only checks other sources. Recorded as `missing_match`, not as a fixture |
+| Paris Saint-Germain v Istanbul Basaksehir, December 2020 | Started on 8 December, abandoned and completed the next day. The source has only the second evening, as if the match began then. The exact times are not stored: no source used here states them |
+| Marseille v Sporting, 4 October 2022 | The source has the planned kick-off, 18:45. The match started late; reports differ on the minute, so none is stored |
 
 ## Not verified
 
-- 55 of the 308 stage rules do not come from the regulations of that season
+- 36 of the 308 stage rules are not read in an official text
   ([which ones](football-data-foundation.md#how-reliable-the-rules-are)).
 - The list of rulings: no source lists them all. A match awarded without the source marking it, and whose
   score did not change, would go unnoticed.
 - League kick-off times and half-time scores, apart from the Bundesliga's in the seasons above.
 - When each result was really published. Every such time is reconstructed.
+- When a manager was announced: no source used here says it. Roles too: only 39 of the 979 appointments are marked
+  as caretaker or interim, which is certainly too few. Appointment dates may be the announcement, the first
+  day of the contract or the first match; the source does not say which.
+- Capacities: 174 of 211 have no date, so they count as unknown at every moment.
+- The history of the grounds' names: most names in Wikidata have no dates.
