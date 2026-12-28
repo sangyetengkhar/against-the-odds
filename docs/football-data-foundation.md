@@ -10,6 +10,7 @@ on local databases.
 | 1 | Sources and permissions, competitions, seasons and their rules, team identity, participation, safe imports | exists |
 | 2 | Fixtures and results for the six competitions from openfootball, corrections, data issues, a check against the existing matches | exists |
 | 3 | Standings, two-legged ties, points deductions, rules checked against official regulations, results checked against independent sources ([results](football-data-validation.md)) | exists |
+| 4 | Managers and grounds from Wikidata, with their history, positions and what was known when | exists |
 
 Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League
 (without qualifying rounds), seasons 2021-22 to 2025-26, plus 2020-21 as a warm-up season.
@@ -45,9 +46,16 @@ Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champi
 | `fixture_rulings` | Decisions that set, confirmed or annulled a match's result, with the score that counted before |
 | `stage_groups` | The groups of a season whose source lists its group matches without them |
 | `fixture_events` | Planned kick-off, kick-off, abandonment, resumption and end, for matches where one time hides a difference |
+| `managers`, `manager_external_ids` | People who were in charge of a team, and their Wikidata items |
+| `appointments`, `appointment_versions` | One spell of one manager at one team, and every statement and version of its dates and role |
+| `venues`, `venue_external_ids`, `venue_details` | Grounds, their Wikidata items, position and opening date |
+| `venue_names`, `venue_capacities` | Names and capacities, with the dates the source gives them |
+| `team_venues`, `team_venue_versions` | Which ground was a team's home, or its temporary home, and when |
+| `home_ground_checks` | For every team and season: does a second publication confirm the ground? |
+| `fixture_venues` | The ground of a single match, where it is not the home team's (the finals) |
 
 Revision `0002_canonical_foundation` adds the first seven rows, `0003_historical_fixtures` the next
-five, `0004_standings` three and `0005_match_events` the last one. Tables, ties and aggregate scores are computed, never stored.
+five, `0004_standings` three, `0005_match_events` one and `0006_managers_venues` the rest. Tables, ties and aggregate scores are computed, never stored.
 
 ### Season rules
 
@@ -103,7 +111,7 @@ contributing source to allow the operation.
 | Source | Collect | Store | Display | Derive | Train | Use |
 | --- | --- | --- | --- | --- | --- | --- |
 | openfootball (CC0) | yes | yes | yes | yes | yes | History |
-| Wikidata (CC0) | yes | yes | yes | yes | yes | Later: managers, venues |
+| Wikidata (CC0) | yes | yes | yes | yes | yes | Managers, grounds |
 | OpenLigaDB (ODbL) | yes | yes, separately | no | no | no | Checking other sources only |
 | UEFA.com (its own terms) | no | two results entered by hand | not decided | no | no | Evidence that two results are wrong ([validation](football-data-validation.md#open-discrepancies)) |
 | football-data.org | yes | unknown | unknown | unknown | unknown | Blocked for this data until the provider answers |
@@ -131,7 +139,7 @@ bulk was first observed at the import, so strict mode finds almost nothing in hi
 backtest in reconstructed mode has to say so. Season rules are recorded as reconstructed, known on
 the first day of the season.
 
-Facts that can change (schedules and results now; standings, deductions and managers later) are stored
+Facts that can change (schedules, results, points decisions, managers, grounds) are stored
 as versions, so a correction adds a version instead of rewriting what was known earlier. The same two
 modes apply to all of them.
 
@@ -246,6 +254,52 @@ Backtests on this history are **reconstructed, not proven free of leakage**. Res
 (kick-off + 3 hours), kick-off dates are the final ones, and a silent correction made by the source
 before our import cannot be seen. Strict mode, which accepts only verified times, returns nothing here.
 
+## Managers and grounds
+
+Both come from [Wikidata](https://www.wikidata.org) (CC0), from one snapshot file with a pinned checksum.
+Every row names the item and the item's revision. Wikidata states a link twice, on the club's page and on
+the person's or the ground's page, and the two can differ: both statements are stored, one is accepted.
+
+**Dates.** A date is stored as the days it can mean, so "2021" is 1 January to 31 December. Missing
+dates stay missing. Wikidata does not say whether a start is the announcement, the contract or the first day
+of work: `start_basis` is `not_stated` for every appointment, and `announced_on` is empty because no source
+gave one. Between seasons many dates are contract dates (30 June, 1 July).
+
+**When a spell counts as known** (all `reconstructed`): a start or an end from the end of the last day it can
+mean. An end that was not known yet is not shown. A spell without a start is `unknown` and never used for the
+past. What a later snapshot says about days before the previous one is a correction: it counts only from
+when it was seen, and no earlier answer changes.
+
+**Who was in charge** (`app/canonical/managers.py`) has four answers: `one`, `several` (statements overlap),
+`uncertain`, or `none`. Only `one` names a manager to rely on, and `none` means that the data has a gap, not
+that the team had nobody. The role is `caretaker` or `interim` only if the source says so; `not_stated`
+does not mean permanent. An unfinished spell stops counting when somebody else starts. `tenure` gives the days
+in charge only if the first day is known exactly.
+
+**Where a match was played** (`app/canonical/venues.py`), in this order:
+
+| Basis | Meaning |
+| --- | --- |
+| `match` | The match's own item names the ground (finals; marked neutral) |
+| `moved` | A second publication places this match elsewhere: unknown here, with a `venue_unknown` issue |
+| `dated` | Wikidata dates the team's stay at the ground |
+| `season_check` | Wikidata links the ground without dates, and the season's Wikipedia article confirms it |
+| `unknown` | Nothing usable, or that article names another ground |
+
+Most of Wikidata's links between a club and its ground have no dates, and a current ground must not become a
+historical one. So each of the 782 team-seasons was compared with its English Wikipedia article. Wikipedia's
+licence (CC BY-SA) requires sharing alike, so nothing is copied from it: it confirms a ground or shows that ours
+is wrong, and then the right one stays open.
+
+**What a person decided** is in `app/canonical/wikidata_review.json`, each with its reason: the item and the
+grounds of all 177 teams, coaches that only their own page links with a club (9 accepted, all
+others left out, because such pages also list assistants and are often never closed), and 3 wrong statements.
+People and grounds are never merged by name.
+
+**Later use.** Tenure, a new manager's first matches, travel distance (positions) and changes of ground can be
+computed from this. Capacities are too weak for a model: most have no date
+([check](football-data-validation.md#managers-and-grounds)).
+
 ## Imports
 
 `run_import` (`app/canonical/ingestion.py`) is the only way in: a dry run unless told otherwise, one
@@ -263,15 +317,21 @@ uv run --locked python -m app.canonical.load_reference --apply
 uv run --locked python -m app.canonical.import_openfootball --files <folder>            # dry run
 uv run --locked python -m app.canonical.import_openfootball --files <folder> --apply
 uv run --locked python -m app.canonical.load_decisions --apply    # after the import
+uv run --locked python -m app.canonical.import_wikidata --snapshot <file> --apply    # without --apply: dry run
 uv run --locked python -m app.canonical.report
+uv run --locked python -m app.canonical.coverage                  # managers and grounds, and the gaps
 ```
 
 The folder keeps the 36 source files and the supplement. Missing ones are downloaded from GitHub at the pinned revision,
 without an account; the checksum decides. All files are one transaction: everything the manifest
 promises, or nothing.
 
-The tests use small synthetic files. With `OPENFOOTBALL_FILES=<folder>`, the database tests also run the
-complete import on the protected test database.
+`python -m app.canonical.fetch_wikidata --to <new file>` downloads a new Wikidata snapshot in about ten
+minutes, within Wikimedia's request limit for unidentified clients. It is imported only after its checksum
+and the review list are updated. A statement that has disappeared stops the import until a person decides.
+
+The tests use small synthetic files. With `OPENFOOTBALL_FILES=<folder>` and `WIKIDATA_SNAPSHOT=<file>`, the
+database tests also run the complete imports on the protected test database.
 
 ## Import manifest
 

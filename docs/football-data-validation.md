@@ -83,6 +83,60 @@ scores are stated and 732 derived from goalless matches; the 5 matches decided b
 - 494 of 503 Champions League results in OpenLigaDB. The nine others are its errors or a different use of
   the final score (extra time included).
 
+## Managers and grounds
+
+Checked on 27 December 2026 against the English Wikipedia: the 30 league and 6 Champions League season
+articles, and 24 coaches' articles. Wikidata and Wikipedia are not fully independent, because each copies from
+the other.
+
+### Coverage
+
+One answer per team and match for managers, one per match for grounds, both as known at kick-off.
+
+| Competition | Exactly one manager | No manager | Ground known | Ground open |
+| --- | ---: | ---: | ---: | ---: |
+| Premier League | 4,527 (99.3 %) | 33 | 2,280 (100 %) | 0 |
+| La Liga | 4,349 (95.4 %) | 210, and 1 overlap | 2,239 (98.2 %) | 41 |
+| Bundesliga | 3,418 (93.1 %) | 254 | 1,819 (99.1 %) | 17 |
+| Serie A | 4,471 (98.0 %) | 89 | 2,261 (99.2 %) | 19 |
+| Ligue 1 | 4,012 (97.5 %) | 104 | 2,041 (99.2 %) | 17 |
+| Champions League | 1,741 (99.1 %) | 15 | 820 (93.4 %) | 58 |
+| **Total** | **22,518 (97.0 %)** | **705** | **11,460 (98.7 %)** | **152** |
+
+Covered does not mean correct; that is the next section. The largest gaps: Augsburg (all 204 league matches: its
+item names no coach), Cádiz (91), Angers (57), Getafe (38), Greuther Fürth (34) and Granada (27). Most of
+the short ones are caretakers of a few matches. `python -m app.canonical.coverage` lists every gap by club and
+season.
+
+### Managers
+
+- **Match by match**, for the five leagues: in 20,133 answers the season article also gives a person, and
+  20,010 (99.4 %) agree. 35 differ within two days of a change. Of the other 88, 72 are explained by the
+  article (it links another Dean Smith at Aston Villa, and names Brest's coach of the following season). 10 are Lyon's
+  matches in 2025 during Paulo Fonseca's touchline ban, when the article names his deputy. 6 are short
+  handovers at Marseille and Strasbourg. For 645 more matches the articles give nobody to compare with.
+- **Change by change**: 447 appointments in the articles. 297 have the same day on the club's page, 52 are
+  within a week, 44 within a month, 17 further apart, and 37 are missing. The large
+  differences are mostly the end of a contract against the day of the announcement.
+- **Outside the five leagues**: 24 of the 75 spells of the 40 clubs that appear only in the Champions League, chosen
+  at random. 23 agree with the years in the coach's own article; one article could not be read.
+- **Errors found in Wikidata** and left out: Nantes 2025-26 names an older coach called Luís Castro, and Diego
+  Simeone's page ends his time at Atlético in January 2024.
+
+### Grounds
+
+- 763 of the 782 team-seasons are confirmed, 4 partly, 15 contradicted. Contradicted ones include Real Madrid
+  in 2020-21 (Alfredo Di Stéfano), Betis and Paris FC in 2025-26 and Shakhtar Donetsk in every season.
+- Partly: the team moved during the season, or a match was played elsewhere. Barcelona's moves in 2025-26 are dated
+  in Wikidata; those of Freiburg (2021-22) and Spezia (2020-21) are not, so their grounds stay open for the
+  season.
+- 13 single matches are recorded as `venue_unknown`: moved matches, most because of travel rules in early
+  2021, and the final of 2021, whose item names only the city.
+- **Positions**: 164 of 178 home grounds could be compared with Wikipedia. All are within 500 metres.
+- **Capacities are not reliable enough to use.** 174 of 211 have no date. 137 grounds could be compared with the
+  season articles: 87 within 2 %, 29 more within 10 %, 21 further apart. Camp Nou had 105,000 from 2010, the size
+  planned for its rebuilding; that statement is left out.
+
 ## Open discrepancies
 
 | Matter | State |
@@ -100,3 +154,6 @@ scores are stated and 732 derived from goalless matches; the 5 matches decided b
   score did not change, would go unnoticed.
 - League kick-off times and half-time scores, apart from the Bundesliga's in the seasons above.
 - When each result was really published. Every such time is reconstructed.
+- When a manager was announced: no source used here says it. Roles too: only 39 of the 979 appointments are marked
+  as caretaker or interim, which is certainly too few.
+- The history of the grounds' names: most names in Wikidata have no dates.
