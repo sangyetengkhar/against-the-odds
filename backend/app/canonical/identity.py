@@ -56,6 +56,11 @@ _ADD_NAME: Final = text("""
     SELECT id, :country_code, :name, :team_id, :method, :evidence FROM data_sources WHERE key = :source
     ON CONFLICT (source_id, country_code, name) DO NOTHING
 """)
+_UPDATE_EVIDENCE: Final = text("""
+    UPDATE team_names n SET evidence = :evidence FROM data_sources s
+    WHERE s.id = n.source_id AND s.key = :source AND n.country_code = :country_code AND n.name = :name
+      AND n.team_id = :team_id AND n.method = :method AND n.evidence <> :evidence
+""")
 _ADD_ID: Final = text("""
     INSERT INTO team_external_ids (source_id, external_id, team_id, method)
     SELECT id, :external_id, :team_id, :method FROM data_sources WHERE key = :source
@@ -96,7 +101,7 @@ def resolve_team(connection: Connection, reference: TeamReference) -> int | None
 
 def add_name(connection: Connection, reference: TeamReference, team_id: int, method: NameMethod, evidence: str) -> bool:
     """Records the reference's name as the team's. False if it already was; a name that belongs to
-    another team is refused, never moved."""
+    another team is refused, never moved. A better reason for the same decision replaces the old one."""
     name = clean_name(reference.name)
     parameters = {
         "source": reference.source,
@@ -107,6 +112,8 @@ def add_name(connection: Connection, reference: TeamReference, team_id: int, met
         "evidence": evidence,
     }
     added = connection.execute(_ADD_NAME, parameters).rowcount == 1
+    if not added:
+        connection.execute(_UPDATE_EVIDENCE, parameters)
     owner = connection.execute(_BY_NAME, parameters).scalar_one_or_none()
     _check_owner(reference.source, f"name {name!r}", owner, team_id)
     return added

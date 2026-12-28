@@ -68,7 +68,7 @@ storage and transfer small) and Render's billing page (still $0, no card on file
 | 24 Dec | ok/ok | yes | release deploy only; no errors | ok | release day, acceptance test passed; docs merge 1817e3a caused no deploy (Render had no access to the repository's pushes, section 4); 11:52 UTC still the release process, one startup in the logs, no error lines |
 | 25 Dec | not checked | not checked | no deploys, no log lines at all | not checked | read on 26 Dec from Render's logs: the instance went to sleep cleanly on 24 Dec at 12:18 UTC and nobody woke it on 25 Dec |
 | 26 Dec | ok/ok | yes | one normal wake (05:41 UTC), one planned deploy (`685332f`, 05:51 UTC); no errors | ok | login limit per client verified (section 3); team initials live; Render's missing GitHub access found and restored by the owner, no deploy caused by it (section 4) |
-| 27 Dec | | | | | |
+| 27 Dec | ok/ok | yes (45 s apart) | no deploys; one normal wake (28 Dec 00:16 UTC, evening of the 27th in New York) after a clean spin-down on 26 Dec 08:30 UTC; no errors | ok | first request 23 s; sync off, 380 saved matches |
 | 28 Dec | | | | | |
 | 29 Dec | | | | | |
 | 30 Dec | | | | | |

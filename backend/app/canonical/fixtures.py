@@ -3,20 +3,25 @@
 Schedule and result are separate facts because they become known at different times. Each is a
 list of versions that only grows:
 
-- The first source to state a fact gives the accepted version, if the source may be shown and
-  used for forecasts. A different value in a later revision of that source is a correction: a new
-  version, known only from when we saw it, and a recorded issue.
-- Another source never replaces it. Its versions are kept beside it, not accepted, and a
-  difference is recorded as a conflict for a person to decide.
+- The first file to state a fact gives the accepted version, if its source may be shown and used
+  for forecasts. A different value in a later revision of that file is a correction: a new version,
+  known only from when we saw it, and a recorded issue.
+- Another file never replaces it, whether from the same source or not. Its versions are kept
+  beside it, not accepted, and a difference is recorded as a conflict for a person to decide.
+- One exception: a file may supply a score that the accepted version reports as missing.
+
+Reading them back (season_fixtures_as_of) also applies the rulings known at that moment. `disputed`
+marks a match with an open conflict. It says something about our data, not about what was known then.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from enum import StrEnum
 from typing import Any, Final, LiteralString
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, TextClause, text
 
 from app.canonical.availability import AVAILABLE_FACT, Availability, QueryMode, as_of_parameters
 from app.canonical.ingestion import ImportResult
@@ -62,6 +67,7 @@ class Revision:
     id: int
     source_id: int
     source_key: str
+    locator: str  # the file or endpoint
     retrieved_at: datetime
     may_be_accepted: bool  # the source's data may be displayed and used for forecasts
 
@@ -149,22 +155,25 @@ def record_facts(
     observations: Mapping[int, Observation],
 ) -> None:
     """Stores what the revision says about each fixture (id -> observation), as described above."""
-    latest: dict[int, dict[str, Any]] = {}  # this source's newest version of each fixture
+    latest: dict[int, dict[str, Any]] = {}  # this file's newest version of each fixture
     accepted: dict[int, dict[str, Any]] = {}
-    columns = ", ".join(table.columns)
+    accepted_from: dict[int, tuple[int, str]] = {}
+    this_file = (revision.source_id, revision.locator)
+    columns = ", ".join(f"v.{column}" for column in table.columns)
     existing = connection.execute(
         text(
-            f"SELECT fixture_id, source_id, accepted, {columns} FROM {table.name} "  # noqa: S608 - module constants
-            "WHERE fixture_id = ANY(:ids) ORDER BY id"
+            f"SELECT v.fixture_id, v.source_id, r.locator, v.accepted, {columns} FROM {table.name} v "  # noqa: S608
+            "JOIN source_revisions r ON r.id = v.source_revision_id WHERE v.fixture_id = ANY(:ids) ORDER BY v.id"
         ),
         {"ids": list(observations)},
     )
     for row in existing.mappings():
         values = {column: row[column] for column in table.columns}
-        if row["source_id"] == revision.source_id:
+        if (row["source_id"], row["locator"]) == this_file:
             latest[row["fixture_id"]] = {"accepted": row["accepted"], "values": values}
         if row["accepted"]:
             accepted[row["fixture_id"]] = values
+            accepted_from[row["fixture_id"]] = (row["source_id"], row["locator"])
 
     versions, issues = [], []
     for fixture_id, observation in observations.items():
@@ -173,8 +182,8 @@ def record_facts(
             result.unchanged += 1
             continue
         current = accepted.get(fixture_id)
-        first_statement = current is None and revision.may_be_accepted
-        is_accepted = first_statement if before is None else before["accepted"]
+        missing = current is None or current.get("outcome") == "not_reported"
+        is_accepted = accepted_from.get(fixture_id) == this_file or (missing and revision.may_be_accepted)
         version = observation
         if before is not None and before["values"].get("outcome") != "not_reported":
             changes = _differences(before["values"], observation.values)
@@ -200,7 +209,7 @@ def record_facts(
                 "availability_basis": version.basis,
             }
         )
-        if before is not None and before["values"].get("outcome") == "not_reported" and is_accepted:
+        if current is not None and missing and is_accepted:
             _resolve_missing_score(connection, result, fixture_id, revision)
     insert_rows(connection, result, table.name, versions)
     insert_rows(
@@ -270,16 +279,34 @@ def insert_rows(
 # ---- what was known at a moment ----
 
 _COLUMNS: Final = (
-    "f.id AS fixture_id, st.key AS stage, f.home_team_id, f.away_team_id, "
-    "s.kickoff_at, s.kickoff_date, r.outcome, r.half_time_home, r.half_time_away, r.full_time_home, r.full_time_away, "
-    "r.extra_time_home, r.extra_time_away, r.penalties_home, r.penalties_away"
+    "f.id AS fixture_id, st.id AS stage_id, st.key AS stage, f.home_team_id, f.away_team_id, "
+    "s.kickoff_at, s.kickoff_date, s.group_label, r.outcome, "
+    "r.half_time_home, r.half_time_away, r.full_time_home, r.full_time_away, "
+    "r.extra_time_home, r.extra_time_away, r.penalties_home, r.penalties_away, "
+    "EXISTS (SELECT 1 FROM data_issues i WHERE i.fixture_id = f.id AND i.kind = 'conflict' AND i.resolved_at IS NULL)"
+    " AS disputed"
 )
+_SCORES: Final = _RESULT_COLUMNS[1:]
+
+
+class ResultBasis(StrEnum):
+    """Why a match has its result at that moment."""
+
+    SOURCE = "source"  # as the data source states it
+    RULING = "ruling"  # set or confirmed by a decision
+    BEFORE_RULING = "before_ruling"  # the score that counted until a later decision
+    AWAITING_RULING = "awaiting_ruling"  # no result: abandoned, and the decision was not known yet
+
+
+class HalfTimeBasis(StrEnum):
+    STATED = "stated"
+    GOALLESS_MATCH = "goalless_match"  # derived: 0-0 after 90 minutes was 0-0 after 45
 
 
 def _newest(table: LiteralString, condition: LiteralString) -> str:
     return (
-        f"SELECT DISTINCT ON (fact.fixture_id) fact.* FROM {table} fact "  # noqa: S608 - module constants
-        f"WHERE fact.accepted AND {condition} ORDER BY fact.fixture_id, fact.id DESC"
+        f"LATERAL (SELECT * FROM {table} fact WHERE fact.fixture_id = f.id "  # noqa: S608 - module constants
+        f"AND fact.accepted AND {condition} ORDER BY fact.id DESC LIMIT 1)"
     )
 
 
@@ -289,26 +316,108 @@ def _season_query(condition: LiteralString) -> str:
         JOIN stages st ON st.id = f.stage_id
         JOIN seasons se ON se.id = f.season_id
         JOIN competitions c ON c.id = se.competition_id
-        JOIN ({_newest("fixture_schedules", condition)}) s ON s.fixture_id = f.id
-        LEFT JOIN ({_newest("fixture_results", condition)}) r ON r.fixture_id = f.id
+        LEFT JOIN {_newest("fixture_schedules", condition)} s ON TRUE
+        LEFT JOIN {_newest("fixture_results", condition)} r ON TRUE
         WHERE c.key = :competition AND se.start_year = :start_year
         ORDER BY s.kickoff_date, s.kickoff_at, f.id
     """  # noqa: S608 - module constants
 
 
-_AS_OF: Final = text(_season_query(AVAILABLE_FACT))
-_CURRENT: Final = text(_season_query("TRUE"))
+def _rulings_query(condition: LiteralString) -> str:
+    return f"""
+        SELECT fact.*, coalesce({condition}, FALSE) AS known FROM fixture_rulings fact
+        JOIN fixtures f ON f.id = fact.fixture_id
+        JOIN seasons se ON se.id = f.season_id
+        JOIN competitions c ON c.id = se.competition_id
+        WHERE c.key = :competition AND se.start_year = :start_year
+        ORDER BY fact.decided_on
+    """  # noqa: S608 - module constants
+
+
+_AS_OF: Final = (text(_season_query(AVAILABLE_FACT)), text(_rulings_query(AVAILABLE_FACT)))
+_CURRENT: Final = (text(_season_query("TRUE")), text(_rulings_query("TRUE")))
 
 
 def season_fixtures_as_of(
     connection: Connection, competition: str, start_year: int, *, as_of: datetime, mode: QueryMode
 ) -> list[dict[str, Any]]:
-    """The fixtures whose schedule was known at that moment, with their result if that was known too."""
+    """The fixtures whose schedule or result was known at that moment, with the result if it was."""
     parameters = {"competition": competition, "start_year": start_year} | as_of_parameters(as_of, mode)
-    return [dict(row) for row in connection.execute(_AS_OF, parameters).mappings()]
+    return _fixtures(connection, _AS_OF, parameters, may_use_reconstructed=mode is QueryMode.RECONSTRUCTED, as_of=as_of)
 
 
 def current_season_fixtures(connection: Connection, competition: str, start_year: int) -> list[dict[str, Any]]:
     """Today's accepted data, whatever is known about its timing. Never for a forecast of the past."""
     parameters = {"competition": competition, "start_year": start_year}
-    return [dict(row) for row in connection.execute(_CURRENT, parameters).mappings()]
+    return _fixtures(connection, _CURRENT, parameters, may_use_reconstructed=True, as_of=datetime.now(UTC))
+
+
+def _fixtures(
+    connection: Connection,
+    queries: tuple[TextClause, TextClause],
+    parameters: dict[str, Any],
+    *,
+    may_use_reconstructed: bool,
+    as_of: datetime,
+) -> list[dict[str, Any]]:
+    season, ruled = queries
+    rulings: dict[int, list[dict[str, Any]]] = {}
+    for ruling in connection.execute(ruled, parameters).mappings():
+        rulings.setdefault(ruling["fixture_id"], []).append(dict(ruling))
+    found = []
+    for row in connection.execute(season, parameters).mappings():
+        fixture = dict(row) | {"result_basis": None if row["outcome"] is None else ResultBasis.SOURCE}
+        if fixture["fixture_id"] in rulings:
+            played = may_use_reconstructed and result_due(fixture["kickoff_at"], fixture["kickoff_date"], as_of)
+            _apply_rulings(fixture, rulings[fixture["fixture_id"]], played=played)
+        if fixture["kickoff_date"] is None and fixture["outcome"] is None:
+            continue  # nothing about it was known yet
+        found.append(_with_half_time(fixture))
+    return found
+
+
+def result_due(kickoff_at: datetime | None, kickoff_date: date | None, as_of: datetime) -> bool:
+    """Whether a match with this schedule should have a result by then."""
+    if kickoff_at is not None:
+        return kickoff_at + RESULT_KNOWN_AFTER <= as_of
+    if kickoff_date is None:
+        return False
+    return datetime.combine(kickoff_date + timedelta(days=1), time(), tzinfo=UTC) + RESULT_KNOWN_AFTER <= as_of
+
+
+def _apply_rulings(fixture: dict[str, Any], rulings: Sequence[Mapping[str, Any]], *, played: bool) -> None:
+    """The newest known decision sets the result. Before the first one, only the score on the pitch
+    counts: the source's result already contains the decision."""
+    known = [ruling for ruling in rulings if ruling["known"]]
+    if known and known[-1]["decision"] == "annulled":
+        return  # the match is played as any other
+    if not known and rulings[-1]["decision"] == "annulled":
+        return  # decided and annulled later; neither was known, nor is the source's result affected
+    fixture.update(dict.fromkeys(_SCORES), outcome=None, result_basis=None)
+    if known:
+        score, outcome, basis = ("home_goals", "away_goals"), known[-1]["decision"], ResultBasis.RULING
+    else:
+        score, outcome, basis = ("before_home", "before_away"), "played", ResultBasis.BEFORE_RULING
+    values = (known or rulings)[-1]
+    if values[score[0]] is None and played:
+        fixture["result_basis"] = ResultBasis.AWAITING_RULING
+    elif known or played:
+        fixture.update(
+            outcome=outcome, result_basis=basis, full_time_home=values[score[0]], full_time_away=values[score[1]]
+        )
+
+
+def _with_half_time(fixture: dict[str, Any]) -> dict[str, Any]:
+    """The stored version keeps the half-time score exactly as the source states it, or not at all. Only
+    a normally played goalless match implies one, and the basis says that it was derived."""
+    basis = None
+    if fixture["half_time_home"] is not None:
+        basis = HalfTimeBasis.STATED
+    elif (
+        fixture["outcome"] == "played"
+        and fixture["result_basis"] is ResultBasis.SOURCE
+        and (fixture["full_time_home"], fixture["full_time_away"]) == (0, 0)
+    ):
+        fixture["half_time_home"] = fixture["half_time_away"] = 0
+        basis = HalfTimeBasis.GOALLESS_MATCH
+    return fixture | {"half_time_basis": basis}

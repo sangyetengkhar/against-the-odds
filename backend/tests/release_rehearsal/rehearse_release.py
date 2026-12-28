@@ -185,7 +185,8 @@ def seed(r: Rehearsal) -> None:
     hashes = v1_hashes(r.v1)
     for (name, email, _), password_hash in zip(V1_USERS, hashes, strict=True):
         r.sql("INSERT INTO users (name, email, password_hash) VALUES (%s, %s, %s)", (name, email, password_hash))
-    season = generate_development_season(2026, now=datetime(2026, 12, 24, 12, tzinfo=UTC))
+    # The API uses the real clock: with a fixed one, "upcoming" matches would sooner or later be locked.
+    season = generate_development_season(2026, now=datetime.now(UTC))
     with psycopg.connect(r.url) as connection:
         for match in season:
             connection.execute(

@@ -487,5 +487,21 @@
         "final": 1
       }
     }
+  ],
+  "supplements": [
+    {
+      "competition": "serie-a",
+      "startYear": 2024,
+      "repository": "italy",
+      "revision": "e21d2f8d288dae9c906d174ef49b16a62eda534b",
+      "committedAt": "2026-05-28T16:07:19Z",
+      "path": "2024-25/1-seriea.txt",
+      "sha256": "e8eaa0bfed869b661ee86df792c0d53b336ca4c9f2a9c27306fb6b4897b0fc0e",
+      "teams": 20,
+      "matches": 380,
+      "withScore": 380,
+      "supplies": 10,
+      "reason": "The season's JSON file lacks the ten results of the last round. This file, by the same publisher and with the same licence, has them"
+    }
   ]
 }
