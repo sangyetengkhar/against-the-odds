@@ -11,6 +11,7 @@ on local databases.
 | 2 | Fixtures and results for the six competitions from openfootball, corrections, data issues, a check against the existing matches | exists |
 | 3 | Standings, two-legged ties, points deductions, rules checked against official regulations, results checked against independent sources ([results](football-data-validation.md)) | exists |
 | 4 | Managers and grounds from Wikidata, with their history, positions and what was known when | exists |
+| 5 | One way to ask what was known before a match, rules for what may be used, dataset identity, quality report ([historical data access](historical-data-access.md)) | exists |
 
 Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League
 (without qualifying rounds), seasons 2021-22 to 2025-26, plus 2020-21 as a warm-up season.
@@ -147,6 +148,8 @@ the first day of the season.
 Facts that can change (schedules, results, points decisions, managers, grounds) are stored
 as versions, so a correction adds a version instead of rewriting what was known earlier. The same two
 modes apply to all of them.
+
+Models and experiments ask through `app/canonical/history.py`: see [historical data access](historical-data-access.md).
 
 ## Fixtures and results
 
@@ -331,6 +334,8 @@ uv run --locked python -m app.canonical.load_decisions --apply    # after the im
 uv run --locked python -m app.canonical.import_wikidata --snapshot <file> --apply    # without --apply: dry run
 uv run --locked python -m app.canonical.report
 uv run --locked python -m app.canonical.coverage                  # managers and grounds, and the gaps
+uv run --locked python -m app.canonical.quality                   # what is usable for forecasts
+uv run --locked python -m app.canonical.dataset                   # the identity of the data
 ```
 
 The folder keeps the 36 source files and the supplement. Missing ones are downloaded from GitHub at the pinned revision,
