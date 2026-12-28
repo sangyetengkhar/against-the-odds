@@ -1,4 +1,7 @@
-"""Which results may be used to train a model on the outcome after 90 minutes. No model exists yet.
+"""Match outcomes as labels: what a model would learn to predict. No model exists yet.
+
+This is the only place that gives a match its own outcome. What could be known before it comes from
+history.py, which never returns it.
 
 A wrong label is worse than a missing one, so a match is left out, with the reason, when
 
@@ -16,8 +19,10 @@ from typing import Any, Final
 
 from sqlalchemy import Connection, text
 
-from app.canonical.fixtures import ResultBasis, current_season_fixtures
+from app.canonical.eligibility import POLICY, Condition, Use, conditions
+from app.canonical.fixtures import current_season_fixtures
 from app.canonical.sources import Operation, require_permission
+from app.canonical.ties import Outcome, current_ties, outcome_of
 
 
 class Exclusion(StrEnum):
@@ -44,10 +49,7 @@ _SOURCES: Final = text("""
 
 def training_results(connection: Connection, competition: str, start_year: int) -> TrainingResults:
     """The season's results after 90 minutes that are certain enough to learn from."""
-    season = {"competition": competition, "start_year": start_year}
-    sources = connection.execute(_SOURCES, season).scalars().all()
-    if sources:  # a season without any result has nothing to allow
-        require_permission(connection, Operation.TRAIN, sources)
+    _require_training(connection, competition, start_year)
     found = TrainingResults()
     for fixture in current_season_fixtures(connection, competition, start_year):
         reason = _exclusion(fixture)
@@ -58,14 +60,51 @@ def training_results(connection: Connection, competition: str, start_year: int) 
     return found
 
 
+def _require_training(connection: Connection, competition: str, start_year: int) -> None:
+    season = {"competition": competition, "start_year": start_year}
+    sources = connection.execute(_SOURCES, season).scalars().all()
+    if sources:  # a season without any result has nothing to allow
+        require_permission(connection, Operation.TRAIN, sources)
+
+
 def _exclusion(fixture: dict[str, Any]) -> Exclusion | None:
-    if fixture["disputed"]:
+    found = conditions(fixture) & POLICY[Use.TRAINING_LABEL]
+    if not found:
+        return None
+    if Condition.DISPUTED in found:
         return Exclusion.DISPUTED
-    if fixture["result_basis"] in (ResultBasis.RULING, ResultBasis.AWAITING_RULING) or fixture["outcome"] in (
-        "awarded",
-        "cancelled",
-    ):
+    if found & {Condition.RULING, Condition.AWAITING_RULING, Condition.CANCELLED}:
         return Exclusion.NOT_DECIDED_BY_PLAY
-    if fixture["full_time_home"] is None:
-        return Exclusion.NO_RESULT
-    return None
+    return Exclusion.NO_RESULT
+
+
+@dataclass(frozen=True)
+class MatchLabel:
+    """Three different outcomes. None is never a draw: the outcome is not certain, or does not apply."""
+
+    fixture_id: int
+    after_90_minutes: Outcome | None
+    end_of_match: Outcome | None  # extra time included; a shoot-out leaves it a draw
+    qualified: int | None  # the team that went through, only on the match that decided the tie
+    excluded: Exclusion | None  # why the first two are missing
+
+
+def outcome_labels(connection: Connection, competition: str, start_year: int) -> dict[int, MatchLabel]:
+    """The labels of a season by fixture id."""
+    _require_training(connection, competition, start_year)
+    winners = {
+        tie.legs[-1].fixture_id: tie.winner
+        for ties in current_ties(connection, competition, start_year).values()
+        for tie in ties
+    }
+    labels = {}
+    for fixture in current_season_fixtures(connection, competition, start_year):
+        reason, number = _exclusion(fixture), fixture["fixture_id"]
+        after_90 = None if reason else outcome_of((fixture["full_time_home"], fixture["full_time_away"]))
+        extra = (
+            None
+            if reason or fixture["extra_time_home"] is None
+            else outcome_of((fixture["extra_time_home"], fixture["extra_time_away"]))
+        )
+        labels[number] = MatchLabel(number, after_90, extra or after_90, winners.get(number), reason)
+    return labels

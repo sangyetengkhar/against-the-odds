@@ -14,18 +14,18 @@ its `sources`: 4. needs both Wikidata and Wikipedia, and require_permission refu
 Coordinates belong to the ground and do not depend on the day.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Final
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, RowMapping, text
 
 from app.canonical.availability import AVAILABLE_FACT, QueryMode, as_of_parameters
 from app.canonical.fixtures import current_season_fixtures
 from app.canonical.managers import kickoff_moment
-from app.canonical.spells import TEAM_VENUES, SpellHistory, read_history
+from app.canonical.spells import TEAM_VENUES, read_history
 
 
 class VenueBasis(StrEnum):
@@ -65,47 +65,77 @@ _MOVED: Final = text("""
 """)
 
 
+class _Grounds:
+    """What is stored about some matches and teams of one season, read once and asked about any moment."""
+
+    def __init__(
+        self, connection: Connection, competition: str, start_year: int, fixtures: Sequence[int], teams: Sequence[int]
+    ) -> None:
+        ids = {"fixtures": list(fixtures)}
+        season = {"competition": competition, "start_year": start_year}
+        self._history = read_history(connection, TEAM_VENUES, teams)
+        self._stated = {row["fixture_id"]: row for row in connection.execute(text(_FIXTURE_VENUES), ids).mappings()}
+        self._checks = {row["team_id"]: row for row in connection.execute(_CHECKS, season).mappings()}
+        self._moved = set(connection.execute(_MOVED, ids).scalars())
+
+    def of_match(self, fixture_id: int, home_team_id: int, moment: datetime, mode: QueryMode) -> VenueAnswer:
+        own = self._stated.get(fixture_id)
+        if own is not None and _known(own, moment, mode):
+            return VenueAnswer(VenueBasis.MATCH, own["venue_id"], own["neutral"])
+        if fixture_id in self._moved:
+            return VenueAnswer(VenueBasis.MOVED)
+        return self.of_team(home_team_id, moment, mode)
+
+    def of_team(self, team_id: int, moment: datetime, mode: QueryMode) -> VenueAnswer:
+        check = self._checks.get(team_id)
+        if check is not None and check["result"] == "contradicted":  # a fault of our data, whenever it was found
+            return VenueAnswer(VenueBasis.UNKNOWN)
+        confirmed = check["venue_id"] if check is not None and _known(check, moment, mode) else None
+        day = moment.astimezone(UTC).date()
+        dated = {spell.subject_id for spell in self._history.as_of(team_id, moment, mode) if spell.covers(day)}
+        if len(dated) == 1 and (confirmed is None or confirmed in dated):
+            return VenueAnswer(VenueBasis.DATED, dated.pop())
+        if confirmed is not None:
+            return VenueAnswer(VenueBasis.SEASON_CHECK, confirmed)
+        return VenueAnswer(VenueBasis.UNKNOWN)
+
+
+def _known(row: RowMapping, moment: datetime, mode: QueryMode) -> bool:
+    parameters = as_of_parameters(moment, mode)
+    return row["availability"] in parameters["accepted"] and bool(row["available_at"] <= moment)
+
+
 def season_venues(connection: Connection, competition: str, start_year: int, mode: QueryMode) -> dict[int, VenueAnswer]:
     """The ground of every match (fixture id -> answer), as known at its kick-off."""
     fixtures = [f for f in current_season_fixtures(connection, competition, start_year) if f["kickoff_date"]]
-    ids = {"fixtures": [fixture["fixture_id"] for fixture in fixtures]}
-    history = read_history(connection, TEAM_VENUES, sorted({fixture["home_team_id"] for fixture in fixtures}))
-    stated = {row["fixture_id"]: row for row in connection.execute(text(_FIXTURE_VENUES), ids).mappings()}
-    season = {"competition": competition, "start_year": start_year}
-    checks = {row["team_id"]: row for row in connection.execute(_CHECKS, season).mappings()}
-    moved = set(connection.execute(_MOVED, ids).scalars())
-    answers = {}
-    for fixture in fixtures:
-        moment = kickoff_moment(fixture["kickoff_at"], fixture["kickoff_date"])
-        accepted = as_of_parameters(moment, mode)["accepted"]
-
-        def known(row: Any, moment: datetime = moment, accepted: Sequence[str] = accepted) -> bool:
-            return row is not None and row["availability"] in accepted and row["available_at"] <= moment
-
-        own, check = stated.get(fixture["fixture_id"]), checks.get(fixture["home_team_id"])
-        if known(own) and own is not None:
-            answers[fixture["fixture_id"]] = VenueAnswer(VenueBasis.MATCH, own["venue_id"], own["neutral"])
-        elif fixture["fixture_id"] in moved:
-            answers[fixture["fixture_id"]] = VenueAnswer(VenueBasis.MOVED)
-        elif check is not None and check["result"] == "contradicted":  # a fault of our data, whenever it was found
-            answers[fixture["fixture_id"]] = VenueAnswer(VenueBasis.UNKNOWN)
-        else:
-            answers[fixture["fixture_id"]] = _home_ground(
-                history, fixture["home_team_id"], moment, mode, check["venue_id"] if check and known(check) else None
-            )
-    return answers
+    ids = [fixture["fixture_id"] for fixture in fixtures]
+    teams = sorted({fixture["home_team_id"] for fixture in fixtures})
+    grounds = _Grounds(connection, competition, start_year, ids, teams)
+    return {
+        fixture["fixture_id"]: grounds.of_match(
+            fixture["fixture_id"],
+            fixture["home_team_id"],
+            kickoff_moment(fixture["kickoff_at"], fixture["kickoff_date"]),
+            mode,
+        )
+        for fixture in fixtures
+    }
 
 
-def _home_ground(
-    history: SpellHistory, team_id: int, moment: datetime, mode: QueryMode, confirmed: int | None
+def fixture_ground(
+    connection: Connection, fixture: Mapping[str, Any], moment: datetime, mode: QueryMode
 ) -> VenueAnswer:
-    day = moment.astimezone(UTC).date()
-    dated = {spell.subject_id for spell in history.as_of(team_id, moment, mode) if spell.covers(day)}
-    if len(dated) == 1 and (confirmed is None or confirmed in dated):
-        return VenueAnswer(VenueBasis.DATED, dated.pop())
-    if confirmed is not None:
-        return VenueAnswer(VenueBasis.SEASON_CHECK, confirmed)
-    return VenueAnswer(VenueBasis.UNKNOWN)
+    """The ground of one match (see fixtures.fixture_today), as known at that moment."""
+    match, home = fixture["fixture_id"], fixture["home_team_id"]
+    grounds = _Grounds(connection, fixture["competition"], fixture["start_year"], [match], [home])
+    return grounds.of_match(match, home, moment, mode)
+
+
+def home_ground(
+    connection: Connection, team_id: int, competition: str, start_year: int, moment: datetime, mode: QueryMode
+) -> VenueAnswer:
+    """The ground where the team played at home in that season, as known at that moment."""
+    return _Grounds(connection, competition, start_year, [], [team_id]).of_team(team_id, moment, mode)
 
 
 @dataclass(frozen=True)

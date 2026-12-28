@@ -279,8 +279,11 @@ def insert_rows(
 # ---- what was known at a moment ----
 
 _COLUMNS: Final = (
-    "f.id AS fixture_id, st.id AS stage_id, st.key AS stage, f.home_team_id, f.away_team_id, "
-    "s.kickoff_at, s.kickoff_date, s.group_label, r.outcome, "
+    "f.id AS fixture_id, c.key AS competition, se.start_year, st.id AS stage_id, st.key AS stage, "
+    "f.home_team_id, f.away_team_id, s.kickoff_at, s.kickoff_date, s.kickoff_precision, s.group_label, "
+    "s.availability AS schedule_availability, s.availability_basis AS schedule_basis, ds.key AS schedule_source, "
+    "r.availability AS result_availability, r.availability_basis AS result_known_basis, dr.key AS result_source, "
+    "r.outcome, "
     "r.half_time_home, r.half_time_away, r.full_time_home, r.full_time_away, "
     "r.extra_time_home, r.extra_time_away, r.penalties_home, r.penalties_away, "
     "EXISTS (SELECT 1 FROM data_issues i WHERE i.fixture_id = f.id AND i.kind = 'conflict' AND i.resolved_at IS NULL)"
@@ -310,7 +313,11 @@ def _newest(table: LiteralString, condition: LiteralString) -> str:
     )
 
 
-def _season_query(condition: LiteralString) -> str:
+_OF_SEASON: Final[LiteralString] = "c.key = :competition AND se.start_year = :start_year"
+_OF_TEAM: Final[LiteralString] = "(f.home_team_id = :team_id OR f.away_team_id = :team_id)"
+
+
+def _fixtures_query(condition: LiteralString, scope: LiteralString) -> str:
     return f"""
         SELECT {_COLUMNS} FROM fixtures f
         JOIN stages st ON st.id = f.stage_id
@@ -318,24 +325,41 @@ def _season_query(condition: LiteralString) -> str:
         JOIN competitions c ON c.id = se.competition_id
         LEFT JOIN {_newest("fixture_schedules", condition)} s ON TRUE
         LEFT JOIN {_newest("fixture_results", condition)} r ON TRUE
-        WHERE c.key = :competition AND se.start_year = :start_year
+        LEFT JOIN data_sources ds ON ds.id = s.source_id
+        LEFT JOIN data_sources dr ON dr.id = r.source_id
+        WHERE {scope}
         ORDER BY s.kickoff_date, s.kickoff_at, f.id
     """  # noqa: S608 - module constants
 
 
-def _rulings_query(condition: LiteralString) -> str:
+def _rulings_query(condition: LiteralString, scope: LiteralString) -> str:
     return f"""
         SELECT fact.*, coalesce({condition}, FALSE) AS known FROM fixture_rulings fact
         JOIN fixtures f ON f.id = fact.fixture_id
         JOIN seasons se ON se.id = f.season_id
         JOIN competitions c ON c.id = se.competition_id
-        WHERE c.key = :competition AND se.start_year = :start_year
+        WHERE {scope}
         ORDER BY fact.decided_on
     """  # noqa: S608 - module constants
 
 
-_AS_OF: Final = (text(_season_query(AVAILABLE_FACT)), text(_rulings_query(AVAILABLE_FACT)))
-_CURRENT: Final = (text(_season_query("TRUE")), text(_rulings_query("TRUE")))
+def _queries(condition: LiteralString, scope: LiteralString) -> tuple[TextClause, TextClause]:
+    return text(_fixtures_query(condition, scope)), text(_rulings_query(condition, scope))
+
+
+_AS_OF: Final = _queries(AVAILABLE_FACT, _OF_SEASON)
+_TEAM_AS_OF: Final = _queries(AVAILABLE_FACT, _OF_TEAM)
+_CURRENT: Final = _queries("TRUE", _OF_SEASON)
+_TODAY: Final = text(f"""
+    SELECT f.id AS fixture_id, c.key AS competition, se.start_year, st.id AS stage_id, st.key AS stage,
+           f.home_team_id, f.away_team_id, s.kickoff_at, s.kickoff_date
+    FROM fixtures f
+    JOIN stages st ON st.id = f.stage_id
+    JOIN seasons se ON se.id = f.season_id
+    JOIN competitions c ON c.id = se.competition_id
+    LEFT JOIN {_newest("fixture_schedules", "TRUE")} s ON TRUE
+    WHERE f.id = :fixture_id
+""")  # noqa: S608 - module constants
 
 
 def season_fixtures_as_of(
@@ -344,6 +368,22 @@ def season_fixtures_as_of(
     """The fixtures whose schedule or result was known at that moment, with the result if it was."""
     parameters = {"competition": competition, "start_year": start_year} | as_of_parameters(as_of, mode)
     return _fixtures(connection, _AS_OF, parameters, may_use_reconstructed=mode is QueryMode.RECONSTRUCTED, as_of=as_of)
+
+
+def team_fixtures_as_of(
+    connection: Connection, team_id: int, *, as_of: datetime, mode: QueryMode
+) -> list[dict[str, Any]]:
+    """The same for one team, in every competition and season, oldest first."""
+    parameters = {"team_id": team_id} | as_of_parameters(as_of, mode)
+    return _fixtures(
+        connection, _TEAM_AS_OF, parameters, may_use_reconstructed=mode is QueryMode.RECONSTRUCTED, as_of=as_of
+    )
+
+
+def fixture_today(connection: Connection, fixture_id: int) -> dict[str, Any]:
+    """Which match this is and when it was played, without its result. The date is the final one: it
+    identifies the match and refuses a cutoff after it, but was not necessarily known before."""
+    return dict(connection.execute(_TODAY, {"fixture_id": fixture_id}).mappings().one())
 
 
 def current_season_fixtures(connection: Connection, competition: str, start_year: int) -> list[dict[str, Any]]:
@@ -366,10 +406,13 @@ def _fixtures(
         rulings.setdefault(ruling["fixture_id"], []).append(dict(ruling))
     found = []
     for row in connection.execute(season, parameters).mappings():
-        fixture = dict(row) | {"result_basis": None if row["outcome"] is None else ResultBasis.SOURCE}
+        due = result_due(row["kickoff_at"], row["kickoff_date"], as_of)
+        fixture = dict(row) | {
+            "result_basis": None if row["outcome"] is None else ResultBasis.SOURCE,
+            "result_due": due,
+        }
         if fixture["fixture_id"] in rulings:
-            played = may_use_reconstructed and result_due(fixture["kickoff_at"], fixture["kickoff_date"], as_of)
-            _apply_rulings(fixture, rulings[fixture["fixture_id"]], played=played)
+            _apply_rulings(fixture, rulings[fixture["fixture_id"]], played=may_use_reconstructed and due)
         if fixture["kickoff_date"] is None and fixture["outcome"] is None:
             continue  # nothing about it was known yet
         found.append(_with_half_time(fixture))
@@ -385,6 +428,10 @@ def result_due(kickoff_at: datetime | None, kickoff_date: date | None, as_of: da
     return datetime.combine(kickoff_date + timedelta(days=1), time(), tzinfo=UTC) + RESULT_KNOWN_AFTER <= as_of
 
 
+# Rulings, and the score before one, are entered by hand (decisions.py).
+_ENTERED: Final = {"result_source": "project", "result_availability": Availability.RECONSTRUCTED.value}
+
+
 def _apply_rulings(fixture: dict[str, Any], rulings: Sequence[Mapping[str, Any]], *, played: bool) -> None:
     """The newest known decision sets the result. Before the first one, only the score on the pitch
     counts: the source's result already contains the decision."""
@@ -394,6 +441,7 @@ def _apply_rulings(fixture: dict[str, Any], rulings: Sequence[Mapping[str, Any]]
     if not known and rulings[-1]["decision"] == "annulled":
         return  # decided and annulled later; neither was known, nor is the source's result affected
     fixture.update(dict.fromkeys(_SCORES), outcome=None, result_basis=None)
+    fixture.update(result_availability=None, result_known_basis=None, result_source=None)
     if known:
         score, outcome, basis = ("home_goals", "away_goals"), known[-1]["decision"], ResultBasis.RULING
     else:
@@ -401,10 +449,14 @@ def _apply_rulings(fixture: dict[str, Any], rulings: Sequence[Mapping[str, Any]]
     values = (known or rulings)[-1]
     if values[score[0]] is None and played:
         fixture["result_basis"] = ResultBasis.AWAITING_RULING
+        fixture |= _ENTERED | {"result_known_basis": "kick-off + 3 h"}
     elif known or played:
         fixture.update(
             outcome=outcome, result_basis=basis, full_time_home=values[score[0]], full_time_away=values[score[1]]
         )
+        fixture |= _ENTERED | {"result_known_basis": "kick-off + 3 h"}
+        if known:
+            fixture.update(result_availability=values["availability"], result_known_basis=values["availability_basis"])
 
 
 def _with_half_time(fixture: dict[str, Any]) -> dict[str, Any]:
