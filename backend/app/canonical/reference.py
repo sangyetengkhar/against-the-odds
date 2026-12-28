@@ -102,6 +102,29 @@ SOURCES: Final = (
             Operation.TRAIN: (Decision.DENIED, _VALIDATION_ONLY),
         },
     ),
+    # Contradicts two results of openfootball. Its terms end what may be done with them: see decisions.REPORTS.
+    Source(
+        key="uefa",
+        name="UEFA.com",
+        homepage_url="https://www.uefa.com",
+        licence_name="UEFA.com terms of 18 March 2025",
+        licence_url="https://www.uefa.com/termsconditions/",
+        attribution=None,
+        share_alike=False,
+        delete_on_termination=False,
+        origin_note="Two results entered by hand as evidence of a conflict. Nothing is imported",
+        terms_reviewed_on=date(2026, 12, 27),
+        permissions={
+            Operation.COLLECT: (Decision.DENIED, "The terms forbid automated and systematic collection"),
+            Operation.STORE: (
+                Decision.ALLOWED,
+                "Project decision of 27 December 2026, for the two hand-entered results only",
+            ),
+            Operation.DISPLAY: (Decision.UNKNOWN, "No licence for reuse; the reference may be linked"),
+            Operation.DERIVE: (Decision.DENIED, "The terms allow private viewing only"),
+            Operation.TRAIN: (Decision.DENIED, "The terms forbid use for developing or training models"),
+        },
+    ),
     Source(
         key="football-data-org",
         name="football-data.org",

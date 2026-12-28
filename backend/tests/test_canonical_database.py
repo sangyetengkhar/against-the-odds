@@ -95,8 +95,9 @@ def enter(
 def test_the_reference_data_is_loaded(reference: Database) -> None:
     stored = counts(reference)
     assert stored == {
-        "data_sources": 5,
-        "source_permissions": 25,
+        "data_sources": 6,
+        "source_permissions": 30,
+        "fixture_events": 0,
         "source_revisions": 0,
         "ingestion_runs": 1,
         "competitions": 6,

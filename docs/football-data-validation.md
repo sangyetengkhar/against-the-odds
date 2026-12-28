@@ -1,7 +1,7 @@
 # Football data validation
 
 What was checked in the six imported seasons of the six competitions, against what, and what is still
-open. Checked on 26 December 2026. The data and its rules are described in
+open. Checked on 26 and 27 December 2026. The data and its rules are described in
 [football data foundation](football-data-foundation.md).
 
 Two different questions:
@@ -9,7 +9,11 @@ Two different questions:
 - **Consistent**: do the files agree with themselves and with the rules? `python -m app.canonical.report`
   answers this at any time.
 - **Accurate**: does someone else say the same? That was checked once, by hand and with throwaway scripts,
-  against the sources below. Nothing was copied from them into the database.
+  against the sources below. Nothing was copied from them into the matches the application would use.
+
+This is not a complete independent verification: much of it compares openfootball with Wikipedia, which
+may go back to the same published results, and some facts were not checked at all
+([not verified](#not-verified)).
 
 ## Sources used for comparison
 
@@ -83,10 +87,10 @@ scores are stated and 732 derived from goalless matches; the 5 matches decided b
 
 | Matter | State |
 | --- | --- |
-| PSV 3-1 Juventus (19 February 2025) and Inter 4-3 Barcelona (6 May 2025) | openfootball gives these as scores after 90 minutes. [UEFA](https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/) [reports](https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/) extra time: 2-1 and 3-3 after 90 minutes. Stored next to each other as an open conflict; the source's version is still the accepted one and both matches are marked as disputed. Who went through is not affected, the outcome after 90 minutes is |
-| Serie A 2022-23, places 17 and 18 | Spezia and Verona finished level and played a deciding match, which the data does not contain. They share a place here |
-| Paris Saint-Germain v Istanbul Basaksehir, December 2020 | Started on 8 December, abandoned and completed the next day. The source has only the second date |
-| Marseille v Sporting, 4 October 2022 | The source has the planned kick-off, 18:45. The match started 20 minutes later |
+| PSV 3-1 Juventus (19 February 2025) and Inter 4-3 Barcelona (6 May 2025) | openfootball gives these as scores after 90 minutes. [UEFA](https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/) [reports](https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/) extra time: 2-1 and 3-3 after 90 minutes. UEFA is the better evidence, but [its terms](https://www.uefa.com/termsconditions/) (18 March 2025) allow private viewing only and forbid building a database or a model from its content. So nothing is corrected: openfootball's version stays as it is, UEFA's two results are kept beside it as evidence under their own source (`uefa`, no forecasts, no training), both conflicts stay open, and the outcome after 90 minutes of these matches is not given and not used for training. Who went through is not affected |
+| Serie A 2022-23, places 17 and 18 | Spezia and Verona finished level and played a deciding match, which the data does not contain. They share a place here. Neither openfootball nor Wikidata has the match; Wikipedia has it, under a share-alike licence that needs a decision first. Recorded as `missing_match`, not as a fixture |
+| Paris Saint-Germain v Istanbul Basaksehir, December 2020 | Started on 8 December, abandoned and completed the next day. The source has only the second evening. `fixture_events` keeps the planned kick-off, the abandonment and the resumption |
+| Marseille v Sporting, 4 October 2022 | The source has the planned kick-off, 18:45. The match started 20 minutes later. `fixture_events` keeps both times |
 
 ## Not verified
 

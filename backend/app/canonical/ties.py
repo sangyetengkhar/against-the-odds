@@ -49,7 +49,8 @@ class Leg:
 
     @property
     def outcome_after_90_minutes(self) -> Outcome | None:
-        return _outcome(self.full_time)
+        """None while sources disagree: a wrong outcome is worse than a missing one."""
+        return None if self.disputed else _outcome(self.full_time)
 
     @property
     def outcome(self) -> Outcome | None:

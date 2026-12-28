@@ -7,7 +7,7 @@ moment and comparing the answers.
 
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, cast
 
 import psycopg
@@ -17,7 +17,17 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 from app.canonical.availability import QueryMode
-from app.canonical.decisions import Decisions, Groups, PointsDecision, Report, Ruling, Team
+from app.canonical.decisions import (
+    Decisions,
+    Groups,
+    MatchEvent,
+    MatchEvents,
+    MissingMatch,
+    PointsDecision,
+    Report,
+    Ruling,
+    Team,
+)
 from app.canonical.fixtures import HalfTimeBasis, ResultBasis, current_season_fixtures, season_fixtures_as_of
 from app.canonical.import_openfootball import import_openfootball
 from app.canonical.ingestion import IngestionError
@@ -25,8 +35,10 @@ from app.canonical.load_decisions import load_decisions
 from app.canonical.openfootball import Supplement
 from app.canonical.reference import ALL_SEASONS
 from app.canonical.report import check_season, write_report
+from app.canonical.sources import SourcePermissionError
 from app.canonical.standings import StandingsError, Table, TableStatus, current_standings, standings_as_of
 from app.canonical.ties import DecidedBy, Tie, current_ties, ties_as_of
+from app.canonical.training import Exclusion, training_results
 from app.db.engine import Database
 
 pytestmark = pytest.mark.database
@@ -388,19 +400,94 @@ def test_groups_come_from_the_draw_when_the_source_leaves_them_out(cup: Database
 def test_a_result_the_organiser_contradicts_is_kept_and_marked(reference: Database) -> None:
     text_ = GROUPS + FIRST_LEGS + SECOND_LEGS.replace(SHOOT_OUT, "2-0 (1-0)")
     import_openfootball(reference, [cup_file(text_, 2023)], apply=True)
-    report = Report(*CUP, "round-of-16", ("ENG", "Arsenal FC"), ("POR", "FC Porto"), (1, 0), (1, 0), (2, 0), PAGE)
+    report = Report(*CUP, "round-of-16", ("ENG", "Arsenal FC"), ("POR", "FC Porto"), (1, 0), (1, 0), (2, 0), PAGE,
+                    "Kept open", date(2026, 12, 27))  # fmt: skip
     assert load_decisions(reference, apply=True, decisions=Decisions(reports=(report,))).changes
     tie = ties_at(reference, None)["round-of-16"][1]
-    assert [leg.disputed for leg in tie.legs] == [False, True]
+    assert [(leg.disputed, leg.outcome_after_90_minutes is None) for leg in tie.legs] == [(False, False), (True, True)]
     assert (tie.aggregate, tie.decided_by) == ((1, 2), DecidedBy.NORMAL_TIME)  # still the source's version
     with reference.connect() as connection:
         found = rows(connection, "SELECT accepted, full_time_home, extra_time_home FROM fixture_results ORDER BY id")
         assert found[-1] == (False, 1, 2)
-        assert rows(connection, "SELECT kind, resolved_at FROM data_issues WHERE fixture_id IS NOT NULL") == [
-            ("conflict", None)
-        ]
+        issue = "SELECT kind, resolved_at, decision FROM data_issues WHERE fixture_id IS NOT NULL"
+        assert rows(connection, issue) == [("conflict", None, "Kept open")]
+        # The organiser's version is never presented as our own data or as public domain.
+        assert rows(
+            connection,
+            "SELECT d.key, r.licence_name FROM fixture_results f "
+            "JOIN source_revisions r ON r.id = f.source_revision_id "
+            "JOIN data_sources d ON d.id = f.source_id WHERE NOT f.accepted",
+        ) == [("uefa", "UEFA.com terms of 18 March 2025")]
+        training = training_results(connection, *CUP)
+    assert training.excluded == {Exclusion.DISPUTED: [tie.legs[1].fixture_id]}
+    assert len(training.usable) == 5
     again = load_decisions(reference, apply=True, decisions=Decisions(reports=(report,)))
     assert (again.inserted, again.updated, again.changes) == (0, 0, [])
+
+
+# ---- what may be used for training, the course of a match, and matches without a source ----
+
+
+def test_only_results_decided_by_play_are_used_for_training(small_season: Database) -> None:
+    unknown = entry("2025-01-18", ARSENAL[1], EVERTON[1], {}, round="Matchday 6")
+    import_openfootball(small_season, [league_file(*AWARDED[:5], unknown)], apply=True)
+    rulings = (ruling("awarded", (0, 2), (1, 1), date(2024, 10, 20)),)
+    load_decisions(small_season, apply=True, decisions=Decisions(rulings=rulings))
+    with small_season.connect() as connection:
+        fixtures = current_season_fixtures(connection, *LEAGUE)
+        training = training_results(connection, *LEAGUE)
+    assert training.excluded == {
+        Exclusion.NOT_DECIDED_BY_PLAY: [fixtures[2]["fixture_id"]],
+        Exclusion.NO_RESULT: [fixtures[5]["fixture_id"]],
+    }
+    assert training.usable == [fixtures[index] for index in (0, 1, 3, 4)]
+
+
+@pytest.mark.parametrize("decision", ["denied", "unknown"])
+def test_training_needs_the_permission_of_the_source(league: Database, decision: str) -> None:
+    with league.connect() as connection:
+        connection.execute(
+            text("UPDATE source_permissions SET decision = :decision WHERE operation = 'train'"), {"decision": decision}
+        )
+        with pytest.raises(SourcePermissionError, match="Not allowed to train"):
+            training_results(connection, *LEAGUE)
+
+
+def match_events(*events: MatchEvent) -> Decisions:
+    return Decisions(events=(MatchEvents(*LEAGUE, "regular-season", EVERTON, ARSENAL, PAGE, events),))
+
+
+def test_the_course_of_a_match_is_kept_beside_its_schedule(league: Database) -> None:
+    before = table_at(league, None)
+    decisions = match_events(
+        MatchEvent("planned_kickoff", date(2024, 10, 4), time(20)),
+        MatchEvent("abandoned", date(2024, 10, 4), None, "After 14 minutes"),
+        MatchEvent("finished", date(2024, 10, 5)),
+    )
+    load_decisions(league, apply=True, decisions=decisions)
+    with league.connect() as connection:
+        found = rows(connection, "SELECT event, event_date, event_at, available_at FROM fixture_events ORDER BY event")
+        assert found == [
+            ("abandoned", date(2024, 10, 4), None, at(2024, 10, 4, 23)),  # only the day is known: from its end
+            ("finished", date(2024, 10, 5), None, at(2024, 10, 5, 23)),
+            ("planned_kickoff", date(2024, 10, 4), at(2024, 10, 4, 19), at(2024, 10, 4, 19)),
+        ]
+    assert table_at(league, None) == before
+    again = load_decisions(league, apply=True, decisions=decisions)
+    assert (again.inserted, again.updated) == (0, 0)
+    with pytest.raises(IngestionError, match="fixture_events"):
+        load_decisions(league, apply=True, decisions=Decisions())
+
+
+def test_a_match_without_a_usable_source_is_recorded_as_a_gap(league: Database) -> None:
+    missing = MissingMatch(*LEAGUE, "A deciding match", PAGE, "Not entered", date(2026, 12, 27))
+    load_decisions(league, apply=True, decisions=Decisions(missing_matches=(missing,)))
+    with league.connect() as connection:
+        issue = "SELECT kind, detail, decision, resolved_at FROM data_issues"
+        assert rows(connection, issue) == [("missing_match", "A deciding match", "Not entered", None)]
+        assert rows(connection, "SELECT count(*) FROM fixtures") == [(len(MATCHES),)]  # and no match is invented
+    again = load_decisions(league, apply=True, decisions=Decisions(missing_matches=(missing,)))
+    assert (again.inserted, again.updated) == (0, 0)
 
 
 # ---- the six seasons of the six competitions ----
@@ -440,7 +527,17 @@ def test_every_season_is_complete_and_no_moment_sees_the_future(reference: Datab
             assert check.problems == [], (season.competition, season.start_year)
             champions.setdefault(season.competition, []).append(name[check.champion or 0])
         assert champions == CHAMPIONS
-        assert rows(connection, "SELECT kind FROM data_issues WHERE resolved_at IS NULL") == [("conflict",)] * 2
+        assert rows(connection, "SELECT kind FROM data_issues WHERE resolved_at IS NULL") == [
+            *[("conflict",)] * 2,
+            ("missing_match",),
+        ]
+        excluded: dict[Exclusion, int] = {}
+        for season in ALL_SEASONS:
+            training = training_results(connection, season.competition, season.start_year)
+            for reason, fixtures in training.excluded.items():
+                excluded[reason] = excluded.get(reason, 0) + len(fixtures)
+        assert excluded == {Exclusion.DISPUTED: 2, Exclusion.NOT_DECIDED_BY_PLAY: 5}
+        assert rows(connection, "SELECT count(DISTINCT fixture_id), count(*) FROM fixture_events") == [(2, 8)]
         lines: list[str] = []
         write_report(connection, lines.append)
         assert sum(line.endswith(": complete") for line in lines) == 36

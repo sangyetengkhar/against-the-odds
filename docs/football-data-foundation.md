@@ -40,13 +40,14 @@ Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champi
 | `fixtures` | A match's lasting identity: season, stage, home team, away team, occurrence |
 | `fixture_schedules` | Every version of its date, time, round and group |
 | `fixture_results` | Every version of its outcome and scores |
-| `data_issues` | Missing scores, cancellations, awards, corrections and conflicts, open until resolved |
+| `data_issues` | Missing scores and matches, cancellations, awards, corrections and conflicts, open until resolved, with the decision taken meanwhile |
 | `standings_adjustments` | Points taken from a team or given back, with the dates of decision, publication and effect |
 | `fixture_rulings` | Decisions that set, confirmed or annulled a match's result, with the score that counted before |
 | `stage_groups` | The groups of a season whose source lists its group matches without them |
+| `fixture_events` | Planned kick-off, kick-off, abandonment, resumption and end, for matches where one time hides a difference |
 
 Revision `0002_canonical_foundation` adds the first seven rows, `0003_historical_fixtures` the next
-five, `0004_standings` the last three. Tables, ties and aggregate scores are computed, never stored.
+five, `0004_standings` three and `0005_match_events` the last one. Tables, ties and aggregate scores are computed, never stored.
 
 ### Season rules
 
@@ -104,6 +105,7 @@ contributing source to allow the operation.
 | openfootball (CC0) | yes | yes | yes | yes | yes | History |
 | Wikidata (CC0) | yes | yes | yes | yes | yes | Later: managers, venues |
 | OpenLigaDB (ODbL) | yes | yes, separately | no | no | no | Checking other sources only |
+| UEFA.com (its own terms) | no | two results entered by hand | not decided | no | no | Evidence that two results are wrong ([validation](football-data-validation.md#open-discrepancies)) |
 | football-data.org | yes | unknown | unknown | unknown | unknown | Blocked for this data until the provider answers |
 
 openfootball also keeps files copied from OpenLigaDB. They are not imported, but agreement between
@@ -173,6 +175,10 @@ stored match or team is refused.
 A season's own second file (a *supplement*, listed in the manifest) may only supply results the first
 one lacks, and must agree with it on every other match. A match with an open conflict is `disputed`
 wherever it is read; that says something about our data today, not about what was known then.
+
+**Training.** No model exists yet. `training_results` in `app/canonical/training.py` is the way to get
+results for one: it requires the permission to train from every source involved, and leaves out disputed
+results, results set or confirmed by a decision, and matches without a result, each with the reason.
 
 Every row comes from exactly one source, so the row's source is also the source of each of its fields.
 Combining sources within one row would need provenance per field, and is not done.

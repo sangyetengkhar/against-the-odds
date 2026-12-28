@@ -1,7 +1,7 @@
 """Facts entered by hand: decisions by leagues and sports courts, and official reports that contradict
 our source.
 
-Four kinds, each with the page it was checked against:
+Six kinds, each with the page it was checked against:
 
 - POINTS: points taken from a team or given back.
 - RULINGS: the result of a match was set, confirmed or annulled by a decision. The match data of
@@ -9,7 +9,11 @@ Four kinds, each with the page it was checked against:
   would already use it.
 - GROUPS: the groups of a season whose source lists the matches without them.
 - REPORTS: results on which the organiser contradicts our source. They are stored beside the
-  source's version as an open conflict and mark the match as disputed; they replace nothing.
+  source's version as an open conflict and mark the match as disputed; they replace nothing. They
+  belong to the organiser (source "uefa"), whose terms allow neither forecasts nor training from them.
+- EVENTS: planned kick-off, kick-off, abandonment, resumption and end, where the one time in our source
+  hides a difference. Only what a page states is entered; a missing time stays missing.
+- MISSING_MATCHES: matches no usable source has. Only the gap is recorded, not a result.
 
 A decision counts from the end of the day it was published. app/canonical/load_decisions.py writes this to the database.
 
@@ -18,7 +22,7 @@ tables of all 30 league seasons; for rulings there is no complete list to compar
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, time
 from typing import Final
 
 Team = tuple[str, str]  # country code and name, as openfootball writes them
@@ -76,6 +80,38 @@ class Report:
     full_time: tuple[int, int]  # after 90 minutes
     extra_time: tuple[int, int]
     reference_url: str
+    decision: str
+    decided_on: date
+
+
+@dataclass(frozen=True)
+class MatchEvent:
+    event: str
+    day: date
+    clock: time | None = None  # in the competition's time zone; None: only the day is stated
+    note: str | None = None
+
+
+@dataclass(frozen=True)
+class MatchEvents:
+    competition: str
+    start_year: int
+    stage: str
+    home: Team
+    away: Team
+    reference_url: str
+    events: tuple[MatchEvent, ...]
+    status: str = "secondary"
+
+
+@dataclass(frozen=True)
+class MissingMatch:
+    competition: str
+    start_year: int
+    detail: str
+    reference_url: str
+    decision: str
+    decided_on: date
 
 
 _EVERTON: Final = ("ENG", "Everton FC")
@@ -179,11 +215,58 @@ GROUPS: Final = (
 )  # fmt: skip
 
 # Our source gives the score at the end of extra time as the score after 90 minutes.
+_UEFA_DECISION: Final = (
+    "The organiser's report is the better evidence, but its terms do not allow using it. The conflict stays "
+    "open and the match is left out of training data"
+)
+_REVIEWED: Final = date(2026, 12, 27)
+
 REPORTS: Final = (
     Report("champions-league", 2024, "knockout-play-offs", ("NED", "PSV"), ("ITA", "Juventus FC"), (0, 0), (2, 1),
-           (3, 1), "https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/"),
+           (3, 1), "https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/", _UEFA_DECISION,
+           _REVIEWED),
     Report("champions-league", 2024, "semi-finals", ("ITA", "FC Internazionale Milano"), ("ESP", "FC Barcelona"),
-           (2, 0), (3, 3), (4, 3), "https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/"),
+           (2, 0), (3, 3), (4, 3), "https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/",
+           _UEFA_DECISION, _REVIEWED),
+)  # fmt: skip
+
+_PAGE: Final = "https://en.wikipedia.org/w/index.php?oldid="
+
+EVENTS: Final = (
+    # The source has only the second evening, 9 December at 18:55.
+    MatchEvents(
+        "champions-league", 2020, "group-stage", ("FRA", "Paris Saint-Germain"),
+        ("TUR", "\u0130stanbul Ba\u015fak\u015fehir"), _PAGE + "1371414121",
+        (
+            MatchEvent("planned_kickoff", date(2020, 12, 8), time(21, 0)),
+            MatchEvent("kickoff", date(2020, 12, 8), None, "The page does not state the actual minute"),
+            MatchEvent("abandoned", date(2020, 12, 8), None, "After 14 minutes, at 0-0"),
+            MatchEvent("resumed", date(2020, 12, 9), time(18, 55)),
+            MatchEvent("finished", date(2020, 12, 9)),
+        ),
+    ),
+    # The source has the planned time.
+    MatchEvents(
+        "champions-league", 2022, "group-stage", ("FRA", "Olympique Marseille"), ("POR", "Sporting CP"),
+        _PAGE + "1303952051",
+        (
+            MatchEvent("planned_kickoff", date(2022, 10, 4), time(18, 45)),
+            MatchEvent("kickoff", date(2022, 10, 4), time(19, 5), "The visitors arrived late"),
+            MatchEvent("finished", date(2022, 10, 4)),
+        ),
+    ),
+)  # fmt: skip
+
+MISSING_MATCHES: Final = (
+    MissingMatch(
+        "serie-a", 2022,
+        "Spezia v Hellas Verona, 11 June 2023: a deciding match on neutral ground for places 17 and 18, after the "
+        "league season and not part of its table",
+        _PAGE + "1385085691",
+        "Neither openfootball nor Wikidata has it. Not entered from a share-alike source without a licensing "
+        "decision, so both places stay undecided",
+        _REVIEWED,
+    ),
 )  # fmt: skip
 
 
@@ -193,6 +276,8 @@ class Decisions:
     rulings: tuple[Ruling, ...] = ()
     groups: tuple[Groups, ...] = ()
     reports: tuple[Report, ...] = ()
+    events: tuple[MatchEvents, ...] = ()
+    missing_matches: tuple[MissingMatch, ...] = ()
 
 
-ALL_DECISIONS: Final = Decisions(POINTS, RULINGS, GROUPS, REPORTS)
+ALL_DECISIONS: Final = Decisions(POINTS, RULINGS, GROUPS, REPORTS, EVENTS, MISSING_MATCHES)

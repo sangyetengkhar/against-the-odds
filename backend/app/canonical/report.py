@@ -24,6 +24,7 @@ from app.canonical.fixtures import HalfTimeBasis, ResultBasis, current_season_fi
 from app.canonical.openfootball import read_manifest, read_supplements
 from app.canonical.standings import StandingsError, Table, TableStatus, current_standings
 from app.canonical.ties import DecidedBy, current_ties
+from app.canonical.training import Exclusion, training_results
 from app.config import Settings
 from app.db.engine import open_application_database
 from app.db.migrations import CANONICAL_TABLES
@@ -241,6 +242,12 @@ def write_report(connection: Connection, out: Callable[[str], None]) -> int:
     for check in checks:
         out(f"  {_season_line(check, names)}")
         problems += check.problems
+    training = [training_results(connection, file.competition, file.start_year) for file in read_manifest()]
+    excluded = Counter(
+        {reason: sum(len(season.excluded.get(reason, ())) for season in training) for reason in Exclusion}
+    )
+    reasons = ", ".join(f"{reason.value} {count}" for reason, count in excluded.items())
+    out(f"usable to train on the 90-minute result: {sum(len(s.usable) for s in training)}; excluded: {reasons}")
     for title, query in _BREAKDOWNS:
         counts = ", ".join(f"{name} {count}" for name, count in connection.execute(query)) or "none"
         out(f"{title}: {counts}")

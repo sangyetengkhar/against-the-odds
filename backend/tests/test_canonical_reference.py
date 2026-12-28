@@ -134,7 +134,7 @@ def test_every_source_states_a_decision_for_every_operation() -> None:
     for source in SOURCES:
         assert set(source.permissions) == set(Operation), source.key
         assert all(basis for _decision, basis in source.permissions.values())
-        assert source.terms_reviewed_on <= date(2026, 12, 26)
+        assert source.terms_reviewed_on <= date(2026, 12, 27)
     # The approved policy: history from public domain data; OpenLigaDB checks it and nothing more;
     # football-data.org stays blocked until its provider answers.
     assert {decision for decision, _ in sources["openfootball"].permissions.values()} == {Decision.ALLOWED}
@@ -142,6 +142,10 @@ def test_every_source_states_a_decision_for_every_operation() -> None:
         assert sources["openligadb"].permissions[operation][0] is Decision.DENIED
         assert sources["football-data-org"].permissions[operation][0] is Decision.UNKNOWN
     assert sources["football-data-org"].permissions[Operation.STORE][0] is Decision.UNKNOWN
+    # Two results are kept as evidence of a conflict; nothing may be collected or computed from UEFA's pages.
+    for operation in (Operation.COLLECT, Operation.DERIVE, Operation.TRAIN):
+        assert sources["uefa"].permissions[operation][0] is Decision.DENIED
+    assert "CC0" not in sources["uefa"].licence_name
 
 
 def test_strict_mode_never_accepts_a_reconstructed_time() -> None:
