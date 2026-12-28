@@ -45,7 +45,7 @@ Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champi
 | `standings_adjustments` | Points taken from a team or given back, with the dates of decision, publication and effect |
 | `fixture_rulings` | Decisions that set, confirmed or annulled a match's result, with the score that counted before |
 | `stage_groups` | The groups of a season whose source lists its group matches without them |
-| `fixture_events` | Planned kick-off, kick-off, abandonment, resumption and end, for matches where one time hides a difference |
+| `fixture_events` | Planned kick-off, kick-off, abandonment, resumption and end, for matches where one time hides a difference. Empty: no usable source yet |
 | `managers`, `manager_external_ids` | People who were in charge of a team, and their Wikidata items |
 | `appointments`, `appointment_versions` | One spell of one manager at one team, and every statement and version of its dates and role |
 | `venues`, `venue_external_ids`, `venue_details` | Grounds, their Wikidata items, position and opening date |
@@ -79,24 +79,28 @@ Promotion and relegation are not stored: they are the difference between two sea
 
 | Status | Meaning | Rules |
 | --- | --- | ---: |
-| `official` | Read in the organiser's regulations for that season; the edition and the day are stored | 253 |
-| `secondary` | Read on another page, or likely from the neighbouring editions, with a note | 51 |
-| `assumed` | No text says so; the assumption is written down | 4 |
+| `official` | Read in the organiser's regulations or decision; the edition and the day are stored | 272 |
+| `secondary` | Likely from the neighbouring editions, with a note | 20 |
+| `assumed` | No text says so; the assumption is written down | 16 |
 
 Only `official` may be called verified. A computed table names its rules that are not
 (`unconfirmed_rules`). `app/canonical/regulations.py` lists every document. What is not official:
 
-- **Champions League groups, 2020-21 to 2023-24 (the four assumptions):** the regulations only rank a
-  finished group. Before that, the table here uses the same criteria.
-- **Serie A:** the tie-breakers are official. The format, points, relegation places and the use of
-  head-to-head during the season come from Wikipedia.
-- **La Liga:** when head-to-head starts to count, in every season; and 2020-21's format, points and
-  relegation places.
-- **Ligue 1 2022-23:** that edition was not found. Those before and after have the same tie-breakers.
-- **Champions League 2020-21:** the group tie-breakers and the knockout format. The away goals rule,
-  also in extra time, is official.
+- **Champions League groups, 2020-21 to 2023-24 :** the regulations only rank a
+  finished group. Before that, the table here uses the same criteria (assumed).
+- **La Liga and Serie A:** the regulations only rank a finished season. Before that, head-to-head waits here
+  until the clubs have met twice (assumed, in every season).
+- **La Liga 2020-21, Ligue 1 2022-23 and Champions League 2020-21:** those editions were not found or could not be
+  read. The rules are those of the neighbouring editions, and the matches played fit them. Ligue 1's four
+  relegation places and the Champions League's away goals rule are official.
 
-The check corrected rules that Wikipedia had led to: Ligue 1's tie-breakers in 2020-21 and from 2025-26,
+Serie A's format, points and relegation places come from the federation's standing rules (NOIF, articles 49 and
+51), read in the versions of 2019 and 2024, not in one text per season.
+
+**No rule rests on Wikipedia.** Each stage keeps the address of its season page there (`reference_url`), because
+the rules were compared with it.
+
+Reading the regulations corrected rules first taken from Wikipedia: Ligue 1's tie-breakers in 2020-21 and from 2025-26,
 the deciding match in La Liga, and that Bundesliga teams are only separated by head-to-head once both
 matches are played. The regulations of La Liga leave open whether a table of several level teams starts again
 for those still level; here it does not.
@@ -113,6 +117,7 @@ contributing source to allow the operation.
 | openfootball (CC0) | yes | yes | yes | yes | yes | History |
 | Wikidata (CC0) | yes | yes | yes | yes | yes | Managers, grounds |
 | OpenLigaDB (ODbL) | yes | yes, separately | no | no | no | Checking other sources only |
+| Wikipedia (CC BY-SA) | read by hand | no | no | no | no | Checking other sources; only the page and the outcome are kept |
 | UEFA.com (its own terms) | no | two results entered by hand | not decided | no | no | Evidence that two results are wrong ([validation](football-data-validation.md#open-discrepancies)) |
 | football-data.org | yes | unknown | unknown | unknown | unknown | Blocked for this data until the provider answers |
 
@@ -291,6 +296,11 @@ historical one. So each of the 782 team-seasons was compared with its English Wi
 licence (CC BY-SA) requires sharing alike, so nothing is copied from it: it confirms a ground or shows that ours
 is wrong, and then the right one stays open.
 
+Still, a ground on the basis `season_check` depends on Wikipedia: without the article, nothing here says that the
+club played there that season. The decision of 28 December 2026 keeps Wikipedia out of model inputs, so
+`VenueAnswer.sources` names both sources and `require_permission` refuses these grounds for forecasts and
+training. The `dated` and `match` grounds need Wikidata alone.
+
 **What a person decided** is in `app/canonical/wikidata_review.json`, each with its reason: the item and the
 grounds of all 177 teams, coaches that only their own page links with a club (9 accepted, all
 others left out, because such pages also list assistants and are often never closed), and 3 wrong statements.
@@ -298,7 +308,8 @@ People and grounds are never merged by name.
 
 **Later use.** Tenure, a new manager's first matches, travel distance (positions) and changes of ground can be
 computed from this. Capacities are too weak for a model: most have no date
-([check](football-data-validation.md#managers-and-grounds)).
+([check](football-data-validation.md#managers-and-grounds)). Grounds for a model are limited to the 2,141 matches
+whose ground does not need Wikipedia.
 
 ## Imports
 

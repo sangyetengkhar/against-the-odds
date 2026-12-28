@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from app.canonical import reference
+from app.canonical import decisions, reference
 from app.canonical.availability import ACCEPTED, Availability, QueryMode, as_of_parameters
 from app.canonical.identity import clean_name
 from app.canonical.reference import ALL_SEASONS, COMPETITIONS, SEASONS, SOURCES, Season
@@ -134,7 +134,7 @@ def test_every_source_states_a_decision_for_every_operation() -> None:
     for source in SOURCES:
         assert set(source.permissions) == set(Operation), source.key
         assert all(basis for _decision, basis in source.permissions.values())
-        assert source.terms_reviewed_on <= date(2026, 12, 27)
+        assert source.terms_reviewed_on <= date(2026, 12, 28)
     # The approved policy: history from public domain data; OpenLigaDB checks it and nothing more;
     # football-data.org stays blocked until its provider answers.
     assert {decision for decision, _ in sources["openfootball"].permissions.values()} == {Decision.ALLOWED}
@@ -146,6 +146,24 @@ def test_every_source_states_a_decision_for_every_operation() -> None:
     for operation in (Operation.COLLECT, Operation.DERIVE, Operation.TRAIN):
         assert sources["uefa"].permissions[operation][0] is Decision.DENIED
     assert "CC0" not in sources["uefa"].licence_name
+    # Wikipedia only confirms or contradicts: no value comes from it, and nothing may be computed from it.
+    for operation in (Operation.STORE, Operation.DISPLAY, Operation.DERIVE, Operation.TRAIN):
+        assert sources["wikipedia"].permissions[operation][0] is Decision.DENIED
+
+
+def test_no_value_rests_on_wikipedia() -> None:
+    urls = [entry.reference_url for entry in decisions.POINTS]
+    urls += [entry.reference_url for entry in decisions.RULINGS]
+    urls += [entry.reference_url for entry in decisions.GROUPS]
+    urls += [entry.reference_url for entry in decisions.REPORTS]
+    urls += [entry.reference_url for entry in decisions.EVENTS]
+    assert urls
+    assert not [url for url in urls if "wikipedia" in url]
+    assert not [url for rules in CHECKED.values() for url in (e.url for e in rules.values()) if "wikipedia" in url]
+    for season in ALL_SEASONS:
+        for stage in season.stages:
+            checked = CHECKED.get((season.competition, season.start_year, stage.key), {})
+            assert set(stage.rules) <= set(checked) | set(stage.assumptions), (season.competition, stage.key)
 
 
 def test_strict_mode_never_accepts_a_reconstructed_time() -> None:

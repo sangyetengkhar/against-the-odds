@@ -155,6 +155,8 @@ def write_coverage(connection: Connection, out: Callable[[str], None]) -> None:
     all_venues = sum((season.venues for season in seasons), Counter[VenueBasis]())
     out(f"  all: {', '.join(f'{status.value} {all_managers[status]}' for status in InCharge)}")
     out(f"  all grounds: {', '.join(f'{basis.value} {all_venues[basis]}' for basis in VenueBasis)}")
+    without_check = all_venues[VenueBasis.MATCH] + all_venues[VenueBasis.DATED]
+    out(f"  grounds that do not need a check by Wikipedia: {without_check}")
 
     out("teams without exactly one manager, by competition season (matches, first and last day)")
     for season in seasons:

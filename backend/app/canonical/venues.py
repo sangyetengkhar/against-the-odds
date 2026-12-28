@@ -9,6 +9,8 @@ in this order:
 4. the ground that a second publication confirmed for that team and season.
 
 Anything else stays unknown, and so does a season for which that publication names another ground.
+The publication is Wikipedia, which may check our data but not feed a forecast or a model. So an answer names
+its `sources`: 4. needs both Wikidata and Wikipedia, and require_permission refuses it for those uses.
 Coordinates belong to the ground and do not depend on the day.
 """
 
@@ -39,6 +41,13 @@ class VenueAnswer:
     basis: VenueBasis
     venue_id: int | None = None
     neutral: bool = False
+
+    @property
+    def sources(self) -> tuple[str, ...]:
+        """Every source the answer depends on, for require_permission."""
+        if self.venue_id is None:
+            return ()
+        return ("wikidata", "wikipedia") if self.basis is VenueBasis.SEASON_CHECK else ("wikidata",)
 
 
 _FIXTURE_VENUES: Final = """

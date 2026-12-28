@@ -537,7 +537,7 @@ def test_every_season_is_complete_and_no_moment_sees_the_future(reference: Datab
             for reason, fixtures in training.excluded.items():
                 excluded[reason] = excluded.get(reason, 0) + len(fixtures)
         assert excluded == {Exclusion.DISPUTED: 2, Exclusion.NOT_DECIDED_BY_PLAY: 5}
-        assert rows(connection, "SELECT count(DISTINCT fixture_id), count(*) FROM fixture_events") == [(2, 8)]
+        assert rows(connection, "SELECT count(*) FROM fixture_events") == [(0,)]
         lines: list[str] = []
         write_report(connection, lines.append)
         assert sum(line.endswith(": complete") for line in lines) == 36

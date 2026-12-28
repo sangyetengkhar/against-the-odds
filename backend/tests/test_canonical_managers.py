@@ -23,7 +23,8 @@ from app.canonical.import_wikidata import import_wikidata
 from app.canonical.ingestion import ImportResult, IngestionError
 from app.canonical.managers import InCharge, ManagerAnswer, kickoff_moment, managers_as_of, season_managers
 from app.canonical.reference import ALL_SEASONS
-from app.canonical.venues import VenueBasis, season_venues, venue_as_of
+from app.canonical.sources import Operation, SourcePermissionError, require_permission
+from app.canonical.venues import VenueAnswer, VenueBasis, season_venues, venue_as_of
 from app.canonical.wikidata import (
     CAPACITY,
     COORDINATES,
@@ -408,6 +409,13 @@ def test_an_undated_ground_counts_only_for_a_confirmed_season(league: Database) 
         ("unknown", None, False),
     ]
     assert {basis for basis, _name, _neutral in venues(league, mode=QueryMode.STRICT)} == {"unknown"}
+    # A season check needs Wikipedia, which may confirm our data but not feed a model.
+    with league.connect() as connection:
+        answers = list(season_venues(connection, *LEAGUE, RECONSTRUCTED).values())
+        assert [answer.sources for answer in answers] == [("wikidata", "wikipedia")] * 2 + [()]
+        with pytest.raises(SourcePermissionError, match="wikipedia"):
+            require_permission(connection, Operation.DERIVE, answers[0].sources)
+        assert VenueAnswer(VenueBasis.DATED, 1).sources == ("wikidata",)
 
 
 def test_a_move_during_the_season_follows_the_stated_dates(league: Database) -> None:

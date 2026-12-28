@@ -95,8 +95,8 @@ def enter(
 def test_the_reference_data_is_loaded(reference: Database) -> None:
     stored = counts(reference)
     assert stored == {
-        "data_sources": 6,
-        "source_permissions": 30,
+        "data_sources": 7,
+        "source_permissions": 35,
         "fixture_events": 0,
         "source_revisions": 0,
         "ingestion_runs": 1,
@@ -171,7 +171,7 @@ def content(database: Database) -> dict[str, list[tuple[Any, ...]]]:
 
 def test_every_rule_says_how_well_it_is_known(connection: Connection) -> None:
     status = "SELECT status, count(*) FROM stage_rule_evidence GROUP BY 1 ORDER BY 1"
-    assert rows(connection, status) == [("assumed", 4), ("official", 253), ("secondary", 51)]
+    assert rows(connection, status) == [("assumed", 16), ("official", 272), ("secondary", 20)]
     # Official: the edition that was read, on the organiser's site or an archived copy of it.
     hosts = rows(
         connection,
@@ -192,21 +192,22 @@ def test_every_rule_says_how_well_it_is_known(connection: Connection) -> None:
         ("premier-league", "pulselive.com"),
         ("serie-a", "figc.it"),
     ]
-    # Assumed: only the order within a Champions League group that is not finished.
+    # Assumed: only when head-to-head starts to count before a group or season is finished.
     assumed = rows(
         connection,
         """
-        SELECT s.start_year, st.key, e.rule, e.reference_url FROM stage_rule_evidence e
+        SELECT c.key, count(*), min(e.rule), max(e.rule), max(e.reference_url) FROM stage_rule_evidence e
         JOIN stages st ON st.id = e.stage_id JOIN seasons s ON s.id = st.season_id
-        WHERE e.status = 'assumed' ORDER BY 1
+        JOIN competitions c ON c.id = s.competition_id WHERE e.status = 'assumed' GROUP BY 1 ORDER BY 1
         """,
     )
-    assert assumed == [(year, "group-stage", "head_to_head_timing", None) for year in range(2020, 2024)]
-    # Every other rule names the season's page and its revision, or a neighbouring edition with a note.
+    timing = ("head_to_head_timing", "head_to_head_timing", None)
+    assert assumed == [("champions-league", 4, *timing), ("la-liga", 6, *timing), ("serie-a", 6, *timing)]
+    # Every other rule names a neighbouring edition, with a note. Wikipedia is the basis of none.
     [(without,)] = rows(
         connection,
         """SELECT count(*) FROM stage_rule_evidence
-           WHERE status = 'secondary' AND reference_url NOT LIKE '%oldid=%' AND note IS NULL""",
+           WHERE reference_url LIKE '%wikipedia%' OR (status <> 'official' AND note IS NULL)""",
     )
     assert without == 0
 
