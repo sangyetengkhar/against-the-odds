@@ -1,5 +1,5 @@
-"""What the database holds, compared with the manifest, whether each season is complete and agrees with
-itself, and how the existing matches would map.
+"""What the database holds, compared with the manifest, and whether each season is complete and agrees
+with itself.
 
     uv run --locked python -m app.canonical.report
 
@@ -170,68 +170,6 @@ def _table_problems(tables: Sequence[Table], fixtures: Sequence[Mapping[str, Any
     return problems + ([f"{len(across)} matches between teams of different groups"] if across else [])
 
 
-@dataclass
-class ExistingMatchMapping:
-    """How the application's matches relate to the canonical fixtures. Only computed, never stored."""
-
-    linked: dict[int, int] = field(default_factory=dict)  # match id -> fixture id
-    not_linked: Counter[str] = field(default_factory=Counter)
-    unknown_teams: set[str] = field(default_factory=set)
-    known_teams: set[str] = field(default_factory=set)
-    different_kickoff: list[int] = field(default_factory=list)
-
-
-def map_existing_matches(connection: Connection) -> ExistingMatchMapping:
-    """Links a match by competition, season and the exact names of both teams, or not at all."""
-    mapping = ExistingMatchMapping()
-    names: dict[tuple[str | None, str], set[int]] = {}
-    for country, name, team_id in connection.execute(text("SELECT country_code, name, team_id FROM team_names")):
-        names.setdefault((country, name), set()).add(team_id)
-    fixtures: dict[tuple[int, int, int], list[tuple[int, Any]]] = {}
-    for row in connection.execute(
-        text("""
-            SELECT f.id, f.season_id, f.home_team_id, f.away_team_id, s.kickoff_at FROM fixtures f
-            LEFT JOIN LATERAL (
-              SELECT kickoff_at FROM fixture_schedules v WHERE v.fixture_id = f.id AND v.accepted
-              ORDER BY v.id DESC LIMIT 1
-            ) s ON TRUE
-        """)
-    ):
-        fixtures.setdefault((row.season_id, row.home_team_id, row.away_team_id), []).append((row.id, row.kickoff_at))
-    matches = connection.execute(
-        text("""
-            SELECT m.id, m.home_team, m.away_team, m.kickoff_at,
-                   c.country_code, c.id AS competition_id, s.id AS season_id
-            FROM matches m
-            LEFT JOIN data_sources d ON d.key = 'football-data-org' AND m.provider = 'football-data'
-            LEFT JOIN competition_external_ids x ON x.source_id = d.id AND x.external_id = m.league_id::text
-            LEFT JOIN competitions c ON c.id = x.competition_id
-            LEFT JOIN seasons s ON s.competition_id = c.id AND s.start_year = m.season
-            ORDER BY m.id
-        """)
-    )
-    for match in matches:
-        if match.competition_id is None:
-            mapping.not_linked["competition not in the canonical data"] += 1
-            continue
-        found = [names.get((match.country_code, name), set()) for name in (match.home_team, match.away_team)]
-        for name, team_ids in zip((match.home_team, match.away_team), found, strict=True):
-            (mapping.known_teams if len(team_ids) == 1 else mapping.unknown_teams).add(name)
-        if match.season_id is None:
-            mapping.not_linked["season not imported"] += 1
-        elif any(len(team_ids) != 1 for team_ids in found):
-            mapping.not_linked["team name not known exactly"] += 1
-        else:
-            candidates = fixtures.get((match.season_id, *(next(iter(team_ids)) for team_ids in found)), [])
-            if len(candidates) != 1:
-                mapping.not_linked[f"{len(candidates)} fixtures fit"] += 1
-                continue
-            mapping.linked[match.id] = candidates[0][0]
-            if candidates[0][1] != match.kickoff_at:
-                mapping.different_kickoff.append(match.id)
-    return mapping
-
-
 def write_report(connection: Connection, out: Callable[[str], None]) -> int:
     problems = season_differences(connection)
     out(f"seasons: {len(read_manifest())} in the manifest, {len(problems)} differences")
@@ -251,14 +189,6 @@ def write_report(connection: Connection, out: Callable[[str], None]) -> int:
     for title, query in _BREAKDOWNS:
         counts = ", ".join(f"{name} {count}" for name, count in connection.execute(query)) or "none"
         out(f"{title}: {counts}")
-
-    mapping = map_existing_matches(connection)
-    out(f"existing matches: {len(mapping.linked)} have a canonical fixture")
-    for reason, count in sorted(mapping.not_linked.items()):
-        out(f"  {count}: {reason}")
-    out(f"  their teams: {len(mapping.known_teams)} known by exact name, {len(mapping.unknown_teams)} not")
-    for name in sorted(mapping.unknown_teams):
-        out(f"    not known: {name}")
 
     total = [0, 0]
     for table in reversed(CANONICAL_TABLES):
