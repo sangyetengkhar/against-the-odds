@@ -29,7 +29,7 @@ JOB: Final = "reference-data"
 SOURCE: Final = "project"
 
 
-def load_reference(database: Database, *, apply: bool) -> ImportResult:
+def load_reference(database: Database | Connection, *, apply: bool) -> ImportResult:
     return run_import(database, _load, source=SOURCE, job=JOB, scope="all", apply=apply)
 
 

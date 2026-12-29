@@ -68,7 +68,9 @@ JOB: Final = "managers-venues"
 SNAPSHOT: Final = "snapshot"  # the locator of the snapshot itself among the source revisions
 
 
-def import_wikidata(database: Database, snapshot: Snapshot, review: Review, *, apply: bool) -> ImportResult:
+def import_wikidata(
+    database: Database | Connection, snapshot: Snapshot, review: Review, *, apply: bool
+) -> ImportResult:
     def work(connection: Connection, result: ImportResult) -> None:
         require_permission(connection, Operation.STORE, [SOURCE])
         _Import(connection, result, snapshot, review).run()

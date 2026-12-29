@@ -4,11 +4,15 @@ run_import opens the only transaction, takes the import lock and runs the work. 
 everything and rolls back, so what it reports is what would happen. A successful run is recorded
 in ingestion_runs in the same transaction; a failed one is rolled back and then recorded on its
 own, with a safe description only (never a row's values or raw database error text).
+
+Given a connection instead of the database, the import is one step of the caller's transaction, which
+decides whether anything stays (app.canonical.release loads everything in one).
 """
 
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Final
 
 from sqlalchemy import Connection, text
@@ -45,7 +49,7 @@ _RECORD_RUN: Final = text("""
 
 
 def run_import(
-    database: Database,
+    database: Database | Connection,
     work: Callable[[Connection, ImportResult], None],
     *,
     source: str,
@@ -55,19 +59,17 @@ def run_import(
 ) -> ImportResult:
     result = ImportResult()
     run = {"source": source, "job": job, "scope": scope}
+    if isinstance(database, Connection):
+        _run_step(database, work, result, run | {"started_at": _now(database)}, record=apply)
+        return result
     with database.connect() as clock:
-        started_at = clock.execute(text("SELECT clock_timestamp()")).scalar_one()
+        started_at = _now(clock)
     try:
         with database.connect() as connection:
             transaction = connection.begin()
             try:
-                _prepare(connection)
-                work(connection, result)
+                _run_step(connection, work, result, run | {"started_at": started_at}, record=apply)
                 if apply:
-                    counts = {"inserted": result.inserted, "updated": result.updated, "unchanged": result.unchanged}
-                    row = run | counts | {"status": "succeeded", "started_at": started_at, "error": None}
-                    if connection.execute(_RECORD_RUN, row).rowcount != 1:
-                        raise IngestionError(f"{source} is not a registered source")
                     transaction.commit()
             finally:
                 if transaction.is_active:
@@ -77,6 +79,28 @@ def run_import(
             _record_failure(database, run | {"started_at": started_at, "error": describe_failure(error)})
         raise
     return result
+
+
+def _now(connection: Connection) -> datetime:
+    moment: datetime = connection.execute(text("SELECT clock_timestamp()")).scalar_one()
+    return moment
+
+
+def _run_step(
+    connection: Connection,
+    work: Callable[[Connection, ImportResult], None],
+    result: ImportResult,
+    run: dict[str, object],
+    *,
+    record: bool,
+) -> None:
+    _prepare(connection)
+    work(connection, result)
+    if record:
+        counts = {"inserted": result.inserted, "updated": result.updated, "unchanged": result.unchanged}
+        row = run | counts | {"status": "succeeded", "error": None}
+        if connection.execute(_RECORD_RUN, row).rowcount != 1:
+            raise IngestionError(f"{run['source']} is not a registered source")
 
 
 def describe_failure(error: Exception) -> str:

@@ -44,7 +44,9 @@ _STAGE: Final = text("""
 """)
 
 
-def load_decisions(database: Database, *, apply: bool, decisions: Decisions = ALL_DECISIONS) -> ImportResult:
+def load_decisions(
+    database: Database | Connection, *, apply: bool, decisions: Decisions = ALL_DECISIONS
+) -> ImportResult:
     def work(connection: Connection, result: ImportResult) -> None:
         _load(connection, result, decisions)
 
