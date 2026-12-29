@@ -11,6 +11,7 @@ on local databases.
 | 2 | Fixtures and results for the six competitions from openfootball, corrections, data issues, a check against the existing matches | exists |
 | 3 | Standings, two-legged ties, points deductions, rules checked against official regulations, results checked against independent sources ([results](football-data-validation.md)) | exists |
 | 4 | Managers and grounds from Wikidata, with their history, positions and what was known when | exists |
+| 5 | One way to ask what was known before a match, rules for what may be used, dataset identity, quality report ([historical data access](historical-data-access.md)) | exists |
 
 Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League
 (without qualifying rounds), seasons 2021-22 to 2025-26, plus 2020-21 as a warm-up season.
@@ -55,7 +56,9 @@ Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champi
 | `fixture_venues` | The ground of a single match, where it is not the home team's (the finals) |
 
 Revision `0002_canonical_foundation` adds the first seven rows, `0003_historical_fixtures` the next
-five, `0004_standings` three, `0005_match_events` one and `0006_managers_venues` the rest. Tables, ties and aggregate scores are computed, never stored.
+five, `0004_standings` three, `0005_match_events` one and `0006_managers_venues` the rest. `0007_statement_origin` adds
+columns only: where Wikidata says that a position, opening date, name, capacity or single match's ground comes from.
+Tables, ties and aggregate scores are computed, never stored.
 
 ### Season rules
 
@@ -147,6 +150,8 @@ the first day of the season.
 Facts that can change (schedules, results, points decisions, managers, grounds) are stored
 as versions, so a correction adds a version instead of rewriting what was known earlier. The same two
 modes apply to all of them.
+
+Models and experiments ask through `app/canonical/history.py`: see [historical data access](historical-data-access.md).
 
 ## Fixtures and results
 
@@ -288,7 +293,7 @@ in charge only if the first day is known exactly.
 | `match` | The match's own item names the ground (finals; marked neutral) |
 | `moved` | A second publication places this match elsewhere: unknown here, with a `venue_unknown` issue |
 | `dated` | Wikidata dates the team's stay at the ground |
-| `season_check` | Wikidata links the ground without dates, and the season's Wikipedia article confirms it |
+| `season_check` | Wikidata links the ground, without dates that settle the season, and the season's Wikipedia article confirms it |
 | `unknown` | Nothing usable, or that article names another ground |
 
 Most of Wikidata's links between a club and its ground have no dates, and a current ground must not become a
@@ -296,10 +301,28 @@ historical one. So each of the 782 team-seasons was compared with its English Wi
 licence (CC BY-SA) requires sharing alike, so nothing is copied from it: it confirms a ground or shows that ours
 is wrong, and then the right one stays open.
 
-Still, a ground on the basis `season_check` depends on Wikipedia: without the article, nothing here says that the
-club played there that season. The decision of 28 December 2026 keeps Wikipedia out of model inputs, so
-`VenueAnswer.sources` names both sources and `require_permission` refuses these grounds for forecasts and
-training. The `dated` and `match` grounds need Wikidata alone.
+**What a model may use.** Being confirmed by Wikipedia neither qualifies nor disqualifies a statement. Every ground
+and manager is Wikidata's, and five questions are answered separately:
+
+| Question | Answered by | Result |
+| --- | --- | --- |
+| Does the source's licence allow the use? | `source_permissions` | Wikidata: yes. Wikipedia: no, and no value here is Wikipedia's |
+| Where does the statement itself come from? | `evidence` | A reference or no origin named: used. Only Wikipedia named: left out |
+| Is it right? | the season's check, open issues | Contradicted seasons and moved matches have no ground at all |
+| Did it hold at the time? | Wikidata's own dates | An undated link is left out, also when a check confirms it |
+| Was it known by then? | `available_at` | As for every other fact ([modes](historical-data-access.md)) |
+
+Two of these need an explanation:
+
+- *Undated links.* The check says that a club played at a ground in a season. If Wikidata has no date, that season
+  is known from Wikipedia alone, so using it would bring in a value of Wikipedia's. If Wikidata has a start and no end,
+  the check only confirms what Wikidata already says.
+- *Origin.* Wikidata's CC0 covers what its editors were free to give away. Whether that holds for facts taken from a
+  Wikipedia edition, one by one or as a collection, is not settled here. Those statements stay in the database, marked,
+  and feed no model until it is.
+
+`app/canonical/eligibility.py` holds these rules, and the [counts](football-data-validation.md#usable-managers-and-grounds)
+are part of the quality report.
 
 **What a person decided** is in `app/canonical/wikidata_review.json`, each with its reason: the item and the
 grounds of all 177 teams, coaches that only their own page links with a club (9 accepted, all
@@ -308,8 +331,8 @@ People and grounds are never merged by name.
 
 **Later use.** Tenure, a new manager's first matches, travel distance (positions) and changes of ground can be
 computed from this. Capacities are too weak for a model: most have no date
-([check](football-data-validation.md#managers-and-grounds)). Grounds for a model are limited to the 2,141 matches
-whose ground does not need Wikipedia.
+([check](football-data-validation.md#managers-and-grounds)). Grounds for a model are limited to 2,816 matches, and
+their positions to about half of those.
 
 ## Imports
 
@@ -331,6 +354,8 @@ uv run --locked python -m app.canonical.load_decisions --apply    # after the im
 uv run --locked python -m app.canonical.import_wikidata --snapshot <file> --apply    # without --apply: dry run
 uv run --locked python -m app.canonical.report
 uv run --locked python -m app.canonical.coverage                  # managers and grounds, and the gaps
+uv run --locked python -m app.canonical.quality                   # what is usable for forecasts
+uv run --locked python -m app.canonical.dataset                   # the identity of the data
 ```
 
 The folder keeps the 36 source files and the supplement. Missing ones are downloaded from GitHub at the pinned revision,

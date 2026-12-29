@@ -50,11 +50,11 @@ class Leg:
     @property
     def outcome_after_90_minutes(self) -> Outcome | None:
         """None while sources disagree: a wrong outcome is worse than a missing one."""
-        return None if self.disputed else _outcome(self.full_time)
+        return None if self.disputed else outcome_of(self.full_time)
 
     @property
     def outcome(self) -> Outcome | None:
-        return _outcome(self.extra_time or self.full_time)
+        return outcome_of(self.extra_time or self.full_time)
 
 
 @dataclass(frozen=True)
@@ -78,7 +78,7 @@ class TieRules:
     away_goals: bool
 
 
-def _outcome(score: Score | None) -> Outcome | None:
+def outcome_of(score: Score | None) -> Outcome | None:
     if score is None:
         return None
     home, away = score
@@ -89,7 +89,7 @@ def settle(legs: Sequence[Leg], rules: TieRules) -> Tie:
     """The state of a tie after these legs, given in the order they are played."""
     first, second = legs[0].home, legs[0].away
     known = [leg for leg in legs if leg.full_time is not None]
-    aggregate = _aggregate(known, first, extra_time=True) if known else None
+    aggregate = aggregate_score(known, first, extra_time=True) if known else None
     undecided = Tie(first, second, tuple(legs), rules.legs, aggregate)
 
     def problem(text_: str) -> Tie:
@@ -107,8 +107,8 @@ def settle(legs: Sequence[Leg], rules: TieRules) -> Tie:
         return undecided
 
     last = legs[-1]
-    after_90 = _aggregate(known, first, extra_time=False)
-    away_after_90 = _away_goals(known, first, extra_time=False)
+    after_90 = aggregate_score(known, first, extra_time=False)
+    away_after_90 = away_goals(known, first, extra_time=False)
     level = after_90[0] == after_90[1] and not (rules.away_goals and away_after_90[0] != away_after_90[1])
     if not level:
         if last.extra_time or last.penalties:
@@ -119,8 +119,8 @@ def settle(legs: Sequence[Leg], rules: TieRules) -> Tie:
     if last.extra_time is None:
         return problem("level after 90 minutes, but no extra time")
 
-    after_extra = _aggregate(known, first, extra_time=True)
-    away_after_extra = _away_goals(known, first, extra_time=True)
+    after_extra = aggregate_score(known, first, extra_time=True)
+    away_after_extra = away_goals(known, first, extra_time=True)
     settled = after_extra[0] != after_extra[1] or (rules.away_goals and away_after_extra[0] != away_after_extra[1])
     if settled:
         if last.penalties:
@@ -143,12 +143,13 @@ def _final_score(leg: Leg, *, extra_time: bool) -> Score:
     return score
 
 
-def _aggregate(legs: Sequence[Leg], first: int, *, extra_time: bool) -> Score:
+def aggregate_score(legs: Sequence[Leg], first: int, *, extra_time: bool) -> Score:
+    """Goals of `first` and of the other team. Every leg needs a result."""
     scores = [_of_first(leg, _final_score(leg, extra_time=extra_time), first) for leg in legs]
     return sum(score[0] for score in scores), sum(score[1] for score in scores)
 
 
-def _away_goals(legs: Sequence[Leg], first: int, *, extra_time: bool) -> Score:
+def away_goals(legs: Sequence[Leg], first: int, *, extra_time: bool) -> Score:
     """Goals each team scored away, extra time of the last leg included when asked."""
     goals = [0, 0]
     for leg in legs:

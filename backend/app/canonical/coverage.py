@@ -20,6 +20,7 @@ from typing import Final, TextIO
 from sqlalchemy import Connection, text
 
 from app.canonical.availability import QueryMode
+from app.canonical.eligibility import USABLE_GROUND, GroundDoubt, ground_doubts, usable_evidence
 from app.canonical.fixtures import current_season_fixtures
 from app.canonical.managers import InCharge, season_managers
 from app.canonical.venues import VenueBasis, season_venues
@@ -37,6 +38,10 @@ class SeasonCoverage:
     doubtful: defaultdict[tuple[int, InCharge], list[date]] = field(default_factory=lambda: defaultdict(list))
     without_ground: Counter[int] = field(default_factory=Counter)  # home team id -> matches
 
+    # Known answers that eligibility.py leaves out of forecasts and models, and why.
+    managers_left_out: int = 0
+    grounds_left_out: Counter[tuple[GroundDoubt, ...]] = field(default_factory=Counter)
+
     @property
     def matches(self) -> int:
         return self.venues.total()
@@ -51,10 +56,14 @@ def season_coverage(connection: Connection, competition: str, start_year: int) -
             coverage.managers[answer.status] += 1
             if answer.status is not InCharge.ONE:
                 coverage.doubtful[fixture[side], answer.status].append(fixture["kickoff_date"])
+            if answer.spell is not None and not usable_evidence(answer.spell.evidence):
+                coverage.managers_left_out += 1
     for fixture_id, venue in season_venues(connection, competition, start_year, QueryMode.RECONSTRUCTED).items():
         coverage.venues[venue.basis] += 1
         if venue.venue_id is None:
             coverage.without_ground[fixtures[fixture_id]["home_team_id"]] += 1
+        if venue.basis in USABLE_GROUND and (doubts := ground_doubts(venue)):
+            coverage.grounds_left_out[doubts] += 1
     return coverage
 
 
@@ -112,6 +121,9 @@ _COUNTS: Final = (
         "ground names",
         "SELECT kind || ', ' || availability, count(*) FROM venue_names GROUP BY 1 ORDER BY 1",
     ),
+    ("ground evidence", "SELECT evidence, count(*) FROM team_venue_versions WHERE accepted GROUP BY 1 ORDER BY 1"),
+    ("position evidence", "SELECT position_evidence, count(*) FROM venue_details GROUP BY 1 ORDER BY 1"),
+    ("capacity evidence", "SELECT evidence, count(*) FROM venue_capacities GROUP BY 1 ORDER BY 1"),
     ("grounds without a position", "SELECT 'grounds', count(*) FROM venue_details WHERE latitude IS NULL"),
     (
         "same name, different items",
