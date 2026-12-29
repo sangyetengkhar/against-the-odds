@@ -42,7 +42,8 @@ Goal: reliable, well-licensed football data in PostgreSQL that later phases can 
 - In progress: the [football data foundation](football-data-foundation.md). Sources, permissions, season
   rules, team identity, historical fixtures, standings, ties, managers and grounds exist on local databases and were
   [validated](football-data-validation.md), and [historical data access](historical-data-access.md) answers what was
-  known before a match. The application does not use them yet.
+  known before a match. The application can read all of it internally; its pages and forecasts still use the saved
+  matches ([how that changes](application-integration.md)).
 - Build on openly licensed data first. Contacting football-data.org about its usage rights, API-Football
   and paid plans are postponed ([provider review](football-data-providers.md)). football-data.org stays
   the app's provider, unextended.

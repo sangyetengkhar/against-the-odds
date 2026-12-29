@@ -46,6 +46,8 @@ Python 3.14 (managed by uv), FastAPI and Uvicorn, Pydantic settings (`backend/`)
 | `app/predictions/` | Personal predictions: validation, service, repository |
 | `app/football/` | Provider registry, football-data.org client, fictional fixtures, rate limiter, caching and synchronisation service |
 | `app/prediction/` | The prediction engine |
+| `app/canonical/` | The project's own football data: sources, imports, rules, what was known when |
+| `app/historical/` | The application's internal, read-only way to that data, and how the saved matches relate to it |
 | `app/db/` | Engine and connection safety, health check, migrations |
 
 A request goes route → dependencies → validation → service → repository. Routes contain no SQL,
@@ -122,9 +124,10 @@ at startup. See
   operation (name lookup, connect, TLS handshake, every read and write) to the time left.
 - Provider options for later phases are compared in
   [football-data-providers.md](football-data-providers.md).
-- The project's own data model for several competitions, seasons and sources is being built in
-  `app/canonical/`. The application does not use it yet. See
-  [football-data-foundation.md](football-data-foundation.md).
+- The project's own data for several competitions, seasons and sources is in `app/canonical/`
+  ([football-data-foundation.md](football-data-foundation.md)). The application can read it internally through
+  `app/historical/`, but no endpoint, prediction or forecast uses it, and production does not have it. The planned
+  way there is in [application-integration.md](application-integration.md).
 
 ## Prediction engine
 
