@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 from api_support import START_MS, RawResponse, RecordingTransport, api_settings, load_contract_seed, raw_request
+from canonical_support import entry, league_file
 from express_parity import start_protected_lifecycle
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
@@ -30,6 +31,8 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.responses import weak_etag
 from app.api.routes import auth, matches, predictions, system
+from app.canonical.import_openfootball import import_openfootball
+from app.canonical.load_reference import load_reference
 from app.config import Settings
 from app.db.engine import Database
 from app.main import create_app
@@ -197,11 +200,22 @@ def test_every_difference_is_documented_and_changes_the_express_record() -> None
         assert expected_for_python(records[step_id]) != records[step_id], f"{step_id}: the entry changes nothing"
 
 
-def test_python_responses_match_the_express_contract(database_settings: Settings) -> None:
+@pytest.mark.parametrize("schema", ["first revision", "latest", "latest with history"])
+def test_python_responses_match_the_express_contract(database_settings: Settings, schema: str) -> None:
+    """On the schema that production has, on the latest one, and with historical data beside the matches: no response
+    may show a difference."""
     lifecycle = start_protected_lifecycle(database_settings)
     try:
-        lifecycle.reset_schema()
+        if schema == "first revision":
+            lifecycle.reset_with_schema_sql()  # identical to it: test_migrations.py
+        else:
+            lifecycle.reset_schema()
         load_contract_seed(lifecycle.database)
+        if schema == "latest with history":
+            load_reference(lifecycle.database, apply=True)
+            for year in (2024, 2025):
+                match = entry(f"{year}-08-17", "Arsenal FC", "Chelsea FC", [2, 1])
+                import_openfootball(lifecycle.database, [league_file(match, year=year)], apply=True)
         mismatches, provider_requests = run_scenario(lifecycle.database)
     finally:
         lifecycle.stop()

@@ -26,6 +26,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from database_lifecycle import ProtectedTestDatabase, apply_schema_sql
+from express_parity import start_protected_lifecycle
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from write_catalog_snapshot import read_snapshots
@@ -656,8 +657,7 @@ def committed_state(database: Database, config: Config) -> dict[str, Any]:
 
 @contextmanager
 def own_lifecycle(settings: Settings) -> Iterator[ProtectedTestDatabase]:
-    lifecycle = ProtectedTestDatabase(settings)
-    lifecycle.start()
+    lifecycle = start_protected_lifecycle(settings)
     try:
         yield lifecycle
     finally:

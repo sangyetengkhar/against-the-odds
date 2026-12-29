@@ -30,7 +30,7 @@ from app.canonical.fixtures import (
 from app.canonical.import_openfootball import import_openfootball, read_teams
 from app.canonical.ingestion import ImportResult, IngestionError
 from app.canonical.openfootball import SourceFile
-from app.canonical.report import map_existing_matches, season_differences, write_report
+from app.canonical.report import season_differences, write_report
 from app.canonical.sources import SourcePermissionError
 from app.db.engine import Database
 from app.db.migrations import CANONICAL_TABLES
@@ -513,59 +513,7 @@ def test_a_replay_is_a_second_occurrence(reference: Database) -> None:
         assert rows(connection, "SELECT count(*) FROM fixtures") == [(6,)]
 
 
-# ---- the application's matches ----
-
-
-def test_existing_matches_are_mapped_but_never_changed(reference: Database) -> None:
-    import_openfootball(reference, [league_file(*SEASON)], apply=True)
-    matches = [
-        # provider, league, season, home, away, kick-off, expected
-        ("football-data", 2021, 2024, ARSENAL, CHELSEA, "2024-08-17T14:00:00Z", "linked"),
-        ("football-data", 2021, 2024, CHELSEA, EVERTON, "2024-12-14T17:30:00Z", "linked, other kick-off"),
-        ("football-data", 2021, 2024, EVERTON, CHELSEA, "2024-12-01T15:00:00Z", "0 fixtures fit"),
-        (
-            "football-data",
-            2021,
-            2024,
-            "Arsenal Reserves",
-            CHELSEA,
-            "2024-12-01T15:00:00Z",
-            "team name not known exactly",
-        ),
-        ("football-data", 2021, 2026, ARSENAL, CHELSEA, "2026-08-21T19:00:00Z", "season not imported"),
-        ("fixtures", 2021, 2024, ARSENAL, CHELSEA, "2024-08-17T14:00:00Z", "competition not in the canonical data"),
-    ]
-    with reference.connect() as connection:  # rolled back
-        ids = [
-            connection.execute(
-                text("""
-                    INSERT INTO matches (provider, external_match_id, league_id, competition, season, home_team_id,
-                      home_team, away_team_id, away_team, kickoff_at, status)
-                    VALUES (:provider, :external_id, :league, 'x', :season, 1, :home, 2, :away, :kickoff, 'NS')
-                    RETURNING id
-                """),
-                {
-                    "provider": provider, "external_id": 990_000 + number, "league": league, "season": season,
-                    "home": home, "away": away, "kickoff": kickoff,
-                },
-            ).scalar_one()
-            for number, (provider, league, season, home, away, kickoff, _expected) in enumerate(matches)
-        ]  # fmt: skip
-        before = rows(connection, "SELECT m::text FROM matches m ORDER BY id")
-        mapping = map_existing_matches(connection)
-        assert list(mapping.linked) == ids[:2]
-        assert mapping.different_kickoff == [ids[1]]
-        assert mapping.not_linked == {expected: 1 for *_rest, expected in matches[2:]}
-        assert mapping.unknown_teams == {"Arsenal Reserves"}
-        assert rows(connection, "SELECT m::text FROM matches m ORDER BY id") == before
-        # Two fixtures fit: no link, because choosing one would be a guess.
-        connection.execute(
-            text("""
-                INSERT INTO fixtures (season_id, stage_id, home_team_id, away_team_id, occurrence)
-                SELECT season_id, stage_id, home_team_id, away_team_id, 2 FROM fixtures ORDER BY id LIMIT 1
-            """)
-        )
-        assert map_existing_matches(connection).not_linked["2 fixtures fit"] == 1
+# ---- the report ----
 
 
 def test_the_report_names_seasons_that_differ_from_the_manifest(reference: Database) -> None:
