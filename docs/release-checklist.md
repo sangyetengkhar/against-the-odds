@@ -1,6 +1,7 @@
 # Version 2 production release checklist
 
-The first release of the Python backend (v2.0.0).
+The first release of the Python backend (v2.0.0). The next one is prepared in
+[Releasing Phase 1](phase-1-release.md).
 
 **State (24 December 2026, after the second attempt):**
 

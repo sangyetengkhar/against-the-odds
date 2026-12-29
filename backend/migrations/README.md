@@ -94,8 +94,9 @@ it in `backend/.env`, which the command does not read:
   plan, never a stamp. Running either again when there is nothing to do changes nothing (exit 0).
 - One transaction: the migration lock is taken first (a second run waits, then sees the result),
   `lock_timeout` 5 s (a session holding a conflicting lock makes it fail instead of hang),
-  `statement_timeout` 120 s, and row counts and sequence values are compared before and after;
-  any difference rolls everything back.
+  `statement_timeout` 120 s, an abandoned transaction ends after five minutes, and row counts and
+  sequence values are compared before and after; any difference rolls everything back.
+- Use the newest version's command: an older one reports a newer schema as `incompatible`.
 - Output: database, host, port, role, PostgreSQL version, session time zone, schema state and
   differences, row counts and sequence values. Never the URL, the password or raw error text
   (database errors show only their class and SQLSTATE). Exit status 0 done, 1 refused or
@@ -158,7 +159,9 @@ database) and run the tests again.
   one whose result differs from its snapshot).
 - A committed upgrade is not undone with `downgrade()` on a database whose data matters:
   downgrades can drop data. Recover with a backup taken just before, or with a new forward
-  revision.
+  revision. Undoing all revisions down to the baseline fails while historical data is stored, and
+  changes nothing. The application never needs it: version 2.0.0 and version 1 run on the newest
+  schema ([rehearsed](../../docs/phase-1-release.md)).
 - Sequences keep their values through adoption and upgrades (tested), so new ids continue
   after the existing ones.
 

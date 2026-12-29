@@ -2,8 +2,8 @@
 
 The design of the project's own football data (Phase 1): several competitions and seasons, from
 several sources, kept so that a forecast for a past match can only use what was known before it.
-It is being built in milestones. **The live application does not use any of it yet**, and it runs only
-on local databases.
+It was built in milestones ([summary](phase-1-summary.md)). **The live application does not use any of it yet**, and it
+exists only on local databases.
 
 | Milestone | Content | State |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ on local databases.
 | 4 | Managers and grounds from Wikidata, with their history, positions and what was known when | exists |
 | 5 | One way to ask what was known before a match, rules for what may be used, dataset identity, quality report ([historical data access](historical-data-access.md)) | exists |
 | 6 | The application's saved matches related to this data, and an internal way to read it ([application integration](application-integration.md)) | exists |
+| 7 | One safe load into production, rehearsed, and how to go back ([release](phase-1-release.md)) | prepared, not released |
 
 Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League
 (without qualifying rounds), seasons 2021-22 to 2025-26, plus 2020-21 as a warm-up season.
@@ -340,7 +341,8 @@ revision. A repeated import changes nothing. A failure leaves the data untouched
 safe description, never the refused values.
 
 Reference data (sources, permissions, competitions, seasons, rules) is written by hand in
-`app/canonical/reference.py`. From `backend/`, on the development database only:
+`app/canonical/reference.py`. From `backend/`, on the development database only (production has
+[one command for everything](phase-1-release.md#how-the-data-gets-there)):
 
 ```bash
 uv run --locked python -m app.db.development inspect

@@ -127,7 +127,8 @@ at startup. See
 - The project's own data for several competitions, seasons and sources is in `app/canonical/`
   ([football-data-foundation.md](football-data-foundation.md)). The application can read it internally through
   `app/historical/`, but no endpoint, prediction or forecast uses it, and production does not have it. The planned
-  way there is in [application-integration.md](application-integration.md).
+  way there is in [application-integration.md](application-integration.md), and its release in
+  [phase-1-release.md](phase-1-release.md).
 
 ## Prediction engine
 

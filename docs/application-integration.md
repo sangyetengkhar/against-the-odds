@@ -130,6 +130,6 @@ follow later, because many of their dates are uncertain.
 
 ## Before a release
 
-The code runs unchanged on production's present schema (`0001_baseline`), which the contract test also covers. Releasing the data itself needs
-separate approvals: a backup, the migrations `0002` to `0007`, a way to load the data (the import commands run only on the
-development database), about 20 MB of the free database plan, and the decision which sources may be shown publicly.
+The code runs unchanged on production's present schema (`0001_baseline`), which the contract test also covers. How the tables and the data
+can get there, and why that should wait, is in [Releasing Phase 1](phase-1-release.md). Which sources may be shown publicly is a
+separate decision.

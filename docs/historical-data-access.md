@@ -144,6 +144,8 @@ answers differently must raise `QUERY_VERSION`, which is up to the author. The c
 
 The dataset of 28 December 2026: `ab995235b47a630f2dfcaef936df6d049d8f731496f894ecb7c006b93db3afee`, 43,836 rows, 681
 source revisions, policy 2, query version 2. Policy 1 was never used for an experiment.
+`app/canonical/expected_dataset.json` holds this identity and the rows of each table: a [release](phase-1-release.md)
+loads exactly this, and a test keeps it current.
 
 ## Quality report
 
