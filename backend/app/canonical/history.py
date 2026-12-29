@@ -32,7 +32,17 @@ from typing import Any, Final
 from sqlalchemy import Connection, text
 
 from app.canonical.availability import AVAILABLE_FACT, Availability, QueryMode, as_of_parameters
-from app.canonical.eligibility import POLICY, USABLE_GROUND, USABLE_MANAGER, Condition, Use, conditions
+from app.canonical.eligibility import (
+    POLICY,
+    USABLE_GROUND,
+    USABLE_MANAGER,
+    Condition,
+    GroundDoubt,
+    Use,
+    conditions,
+    ground_doubts,
+    usable_evidence,
+)
 from app.canonical.fixtures import fixture_today, season_fixtures_as_of, team_fixtures_as_of
 from app.canonical.managers import InCharge, kickoff_moment, managers_as_of
 from app.canonical.participation import season_team_ids
@@ -43,7 +53,7 @@ from app.canonical.venues import VenueAnswer, VenueBasis, fixture_ground, home_g
 from app.canonical.wikidata import DateRange
 
 # Raise it when the same data and query give another answer than before (experiments record it).
-QUERY_VERSION: Final = 1
+QUERY_VERSION: Final = 2
 
 
 class CutoffError(ValueError):
@@ -70,6 +80,10 @@ class Reason(StrEnum):
     START_IMPRECISE = "start_imprecise"  # the day the manager started is not known
     GROUND_UNKNOWN = "ground_unknown"
     GROUND_MOVED = "ground_moved"
+    GROUND_UNDATED = "ground_undated"  # confirmed for the season, but the source does not say since when
+    ORIGIN_UNCLEAR = "origin_unclear"  # the source names only Wikipedia as the statement's origin
+    POSITION_LEFT_OUT = "position_left_out"  # the same, for the coordinates only
+    CAPACITY_LEFT_OUT = "capacity_left_out"
     SOURCE_NOT_ALLOWED = "source_not_allowed"
 
 
@@ -250,7 +264,11 @@ _MANAGER_REASONS: Final = {
 _GROUND_TIMES: Final = {
     VenueBasis.MATCH: "start of the match day",
     VenueBasis.DATED: "end of the stated day",
-    VenueBasis.SEASON_CHECK: "first day of the season",
+    VenueBasis.SEASON_CHECK: "in use since the stated start, as a check of the season confirms",
+}
+_GROUND_DOUBTS: Final = {
+    GroundDoubt.UNDATED: Reason.GROUND_UNDATED,
+    GroundDoubt.ORIGIN: Reason.ORIGIN_UNCLEAR,
 }
 _NEEDS_RESULT: Final = frozenset({Condition.NO_RESULT, Condition.AWAITING_RULING})
 
@@ -447,6 +465,8 @@ class History:
             nothing = found.status is InCharge.NONE and self._mode is QueryMode.STRICT
             return _insufficient(Reason.NO_FACTS if nothing else _MANAGER_REASONS[found.status])
         spell = found.spell
+        if not usable_evidence(spell.evidence):
+            return _insufficient(Reason.ORIGIN_UNCLEAR)
         tenure = found.tenure(self._moment.date())
         value = Manager(spell.subject_id, spell.name, spell.own["role"], spell.start, tenure)
         reasons = [Reason.START_IMPRECISE] if tenure is None else []
@@ -472,11 +492,19 @@ class History:
             )
         if not self._may_use(found.sources):
             return _insufficient(Reason.SOURCE_NOT_ALLOWED)
+        if doubts := ground_doubts(found):
+            return _insufficient(*(_GROUND_DOUBTS[doubt] for doubt in doubts))
         venue = venue_as_of(self._connection, found.venue_id, self._moment, self._mode)
-        value = Ground(
-            venue.id, venue.name, found.basis, found.neutral, venue.latitude, venue.longitude, venue.capacity
-        )
-        return self._answer(value, [], sources=found.sources, assumptions=[_GROUND_TIMES[found.basis]])
+        reasons = []
+        latitude, longitude, capacity = venue.latitude, venue.longitude, venue.capacity
+        if latitude is not None and not usable_evidence(venue.position_evidence):
+            latitude = longitude = None
+            reasons.append(Reason.POSITION_LEFT_OUT)
+        if capacity is not None and not usable_evidence(venue.capacity_evidence):
+            capacity = None
+            reasons.append(Reason.CAPACITY_LEFT_OUT)
+        value = Ground(venue.id, venue.name, found.basis, found.neutral, latitude, longitude, capacity)
+        return self._answer(value, reasons, sources=found.sources, assumptions=[_GROUND_TIMES[found.basis]])
 
     # ---- everything before one match ----
 

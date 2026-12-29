@@ -298,6 +298,7 @@ class Spell:
     end: DateRange | None
     end_state: str
     stated_by: str
+    evidence: str  # referenced, wikipedia (the only origin the source names) or none
     own: Mapping[str, Any]
 
     def may_cover(self, day: date) -> bool:
@@ -374,6 +375,7 @@ def _version(row: Mapping[str, Any], table: SpellTable) -> _Version:
         end=end,
         end_state=row["end_state"],
         stated_by=row["stated_by"],
+        evidence=row["evidence"],
         own={name: row[name] for name in table.own_columns},
     )
     return _Version(

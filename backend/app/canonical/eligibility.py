@@ -7,6 +7,15 @@ what is left out: a missing value is never zero, false or unchanged.
 Conditions describe our data as it is today (a dispute found later also marks the match in an earlier
 answer). They can only take a value away, never add one that was not known.
 
+Managers and grounds have three more questions, each with its own answer: does the source's licence allow the
+use (sources.py), is there reason to doubt the statement, and does the source itself date it?
+- Wikipedia is used to check what Wikidata says. Being confirmed by it neither qualifies nor disqualifies a
+  statement.
+- A check can confirm that a team played at a ground in a season. It cannot supply the date that Wikidata does
+  not have: that date would be Wikipedia's. So an undated link stays out, confirmed or not.
+- Wikidata's CC0 covers what its editors may give away. If the only origin a statement names is Wikipedia, that
+  is not settled, so it stays out too. With no origin named, only the check speaks for a statement.
+
 Raise POLICY_VERSION with every change here: experiments record it (see dataset.py).
 """
 
@@ -18,9 +27,9 @@ from typing import Any, Final
 
 from app.canonical.fixtures import RESULT_KNOWN_AFTER, ResultBasis
 from app.canonical.managers import InCharge
-from app.canonical.venues import VenueBasis
+from app.canonical.venues import VenueAnswer, VenueBasis
 
-POLICY_VERSION: Final = 1
+POLICY_VERSION: Final = 2
 
 
 class Condition(StrEnum):
@@ -63,6 +72,29 @@ USABLE_MANAGER: Final = frozenset({InCharge.ONE})
 USABLE_GROUND: Final = frozenset({VenueBasis.MATCH, VenueBasis.DATED, VenueBasis.SEASON_CHECK})
 
 
+# Where Wikidata may say that a statement comes from. None: not looked up, which is not the same as "none".
+USABLE_EVIDENCE: Final = frozenset({"referenced", "none"})
+
+
+class GroundDoubt(StrEnum):
+    """Why a known ground is not used. The first that applies is the one to report."""
+
+    UNDATED = "undated"  # Wikidata does not say since when; only the check places the team there
+    ORIGIN = "origin"  # the only origin named is Wikipedia, or it was not looked up
+
+
+def ground_doubts(answer: VenueAnswer) -> tuple[GroundDoubt, ...]:
+    if answer.dated:
+        return () if usable_evidence(answer.evidence) else (GroundDoubt.ORIGIN,)
+    if answer.evidence is None or usable_evidence(answer.evidence):
+        return (GroundDoubt.UNDATED,)
+    return (GroundDoubt.UNDATED, GroundDoubt.ORIGIN)
+
+
+def usable_evidence(evidence: str | None) -> bool:
+    return evidence in USABLE_EVIDENCE
+
+
 def conditions(fixture: Mapping[str, Any]) -> frozenset[Condition]:
     """The conditions of a match as fixtures.py returns it, for the moment it was asked about."""
     found = set()
@@ -92,6 +124,8 @@ def policy_document() -> dict[str, Any]:
         "excluded": {use.value: sorted(excluded) for use, excluded in POLICY.items()},
         "managers": sorted(USABLE_MANAGER),
         "grounds": sorted(USABLE_GROUND),
+        "groundsLeftOut": sorted(GroundDoubt),
+        "evidence": sorted(USABLE_EVIDENCE),
         "result_known_after_hours": RESULT_KNOWN_AFTER.total_seconds() / 3600,
         "cutoff": "a fact counts if it was available before the cutoff, not at it",
     }

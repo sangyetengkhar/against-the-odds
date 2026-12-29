@@ -9,14 +9,15 @@ in this order:
 4. the ground that a second publication confirmed for that team and season.
 
 Anything else stays unknown, and so does a season for which that publication names another ground.
-The publication is Wikipedia, which may check our data but not feed a forecast or a model. So an answer names
-its `sources`: 4. needs both Wikidata and Wikipedia, and require_permission refuses it for those uses.
+Every ground is Wikidata's. The publication, Wikipedia, only confirms it or shows that it is wrong. So an answer
+also says what Wikidata itself supports: whether it dates the team's stay (`dated`), and where it says the
+statement comes from (`evidence`). eligibility.py decides from both what a ground may be used for.
 Coordinates belong to the ground and do not depend on the day.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any, Final
 
@@ -25,7 +26,7 @@ from sqlalchemy import Connection, RowMapping, text
 from app.canonical.availability import AVAILABLE_FACT, QueryMode, as_of_parameters
 from app.canonical.fixtures import current_season_fixtures
 from app.canonical.managers import kickoff_moment
-from app.canonical.spells import TEAM_VENUES, read_history
+from app.canonical.spells import TEAM_VENUES, Spell, read_history
 
 
 class VenueBasis(StrEnum):
@@ -41,23 +42,30 @@ class VenueAnswer:
     basis: VenueBasis
     venue_id: int | None = None
     neutral: bool = False
+    # Wikidata's own dates put the match or the team there. False: only the season's check does.
+    dated: bool = False
+    # referenced, wikipedia (the only origin Wikidata names) or none. None: not recorded, or not public yet.
+    evidence: str | None = None
 
     @property
     def sources(self) -> tuple[str, ...]:
-        """Every source the answer depends on, for require_permission."""
-        if self.venue_id is None:
-            return ()
-        return ("wikidata", "wikipedia") if self.basis is VenueBasis.SEASON_CHECK else ("wikidata",)
+        """Where the ground comes from, for require_permission. What confirmed it is `basis`."""
+        return () if self.venue_id is None else ("wikidata",)
 
 
 _FIXTURE_VENUES: Final = """
-    SELECT fact.fixture_id, fact.venue_id, fact.neutral, fact.availability, fact.available_at
+    SELECT fact.fixture_id, fact.venue_id, fact.neutral, fact.evidence, fact.availability, fact.available_at
     FROM fixture_venues fact WHERE fact.fixture_id = ANY(:fixtures) AND fact.available_at IS NOT NULL
 """
 _CHECKS: Final = text("""
     SELECT h.team_id, h.result, h.venue_id, h.availability, h.available_at
     FROM home_ground_checks h JOIN seasons s ON s.id = h.season_id JOIN competitions c ON c.id = s.competition_id
     WHERE c.key = :competition AND s.start_year = :start_year AND h.available_at IS NOT NULL
+""")
+_LINKS: Final = text("""
+    SELECT t.team_id, t.venue_id, fact.evidence
+    FROM team_venues t JOIN team_venue_versions fact ON fact.team_venue_id = t.id
+    WHERE t.team_id = ANY(:teams) AND fact.accepted AND fact.start_earliest IS NULL ORDER BY fact.id
 """)
 _MOVED: Final = text("""
     SELECT fixture_id FROM data_issues
@@ -76,12 +84,15 @@ class _Grounds:
         self._history = read_history(connection, TEAM_VENUES, teams)
         self._stated = {row["fixture_id"]: row for row in connection.execute(text(_FIXTURE_VENUES), ids).mappings()}
         self._checks = {row["team_id"]: row for row in connection.execute(_CHECKS, season).mappings()}
+        # Where the undated links come from. They have no time, so this only describes the ones a check confirmed.
+        links = connection.execute(_LINKS, {"teams": list(teams)})
+        self._origin = {(row.team_id, row.venue_id): row.evidence for row in links}
         self._moved = set(connection.execute(_MOVED, ids).scalars())
 
     def of_match(self, fixture_id: int, home_team_id: int, moment: datetime, mode: QueryMode) -> VenueAnswer:
         own = self._stated.get(fixture_id)
         if own is not None and _known(own, moment, mode):
-            return VenueAnswer(VenueBasis.MATCH, own["venue_id"], own["neutral"])
+            return VenueAnswer(VenueBasis.MATCH, own["venue_id"], own["neutral"], True, own["evidence"])
         if fixture_id in self._moved:
             return VenueAnswer(VenueBasis.MOVED)
         return self.of_team(home_team_id, moment, mode)
@@ -92,12 +103,21 @@ class _Grounds:
             return VenueAnswer(VenueBasis.UNKNOWN)
         confirmed = check["venue_id"] if check is not None and _known(check, moment, mode) else None
         day = moment.astimezone(UTC).date()
-        dated = {spell.subject_id for spell in self._history.as_of(team_id, moment, mode) if spell.covers(day)}
+        known = self._history.as_of(team_id, moment, mode)
+        dated = {spell.subject_id: spell for spell in known if spell.covers(day)}
         if len(dated) == 1 and (confirmed is None or confirmed in dated):
-            return VenueAnswer(VenueBasis.DATED, dated.pop())
-        if confirmed is not None:
-            return VenueAnswer(VenueBasis.SEASON_CHECK, confirmed)
-        return VenueAnswer(VenueBasis.UNKNOWN)
+            venue_id, spell = dated.popitem()
+            return VenueAnswer(VenueBasis.DATED, venue_id, dated=True, evidence=spell.evidence)
+        if confirmed is None:
+            return VenueAnswer(VenueBasis.UNKNOWN)
+        begun = [spell for spell in known if spell.subject_id == confirmed and _begun(spell, day)]
+        evidence = begun[-1].evidence if begun else self._origin.get((team_id, confirmed))
+        return VenueAnswer(VenueBasis.SEASON_CHECK, confirmed, dated=bool(begun), evidence=evidence)
+
+
+def _begun(spell: Spell, day: date) -> bool:
+    """The stay had certainly begun and the source knows of no end. Whether it went on is for the check to say."""
+    return spell.start.latest <= day and spell.end is None and spell.end_state == "not_stated"
 
 
 def _known(row: RowMapping, moment: datetime, mode: QueryMode) -> bool:
@@ -146,22 +166,27 @@ class Venue:
     latitude: float | None
     longitude: float | None
     capacity: int | None  # None unless the source dates one that covers the day
+    position_evidence: str | None  # the origins that Wikidata names, see VenueAnswer
+    capacity_evidence: str | None
 
 
 _VENUE: Final = f"""
-    SELECT v.id, v.name AS current_name, d.latitude, d.longitude,
+    SELECT v.id, v.name AS current_name, d.latitude, d.longitude, d.position_evidence,
+      size.capacity, size.evidence AS capacity_evidence,
       (SELECT fact.name FROM venue_names fact
        WHERE fact.venue_id = v.id AND fact.kind = 'official' AND {AVAILABLE_FACT}
          AND fact.start_latest <= :day AND (fact.end_earliest IS NULL OR fact.end_earliest > :day)
-       ORDER BY fact.start_latest DESC, fact.id DESC LIMIT 1) AS name_then,
-      (SELECT fact.capacity FROM venue_capacities fact
-       WHERE fact.venue_id = v.id AND {AVAILABLE_FACT}
-         AND fact.start_latest <= :day AND (fact.end_earliest IS NULL OR fact.end_earliest > :day)
-       ORDER BY fact.start_latest DESC, fact.id DESC LIMIT 1) AS capacity
+       ORDER BY fact.start_latest DESC, fact.id DESC LIMIT 1) AS name_then
     FROM venues v
     LEFT JOIN LATERAL (
       SELECT * FROM venue_details x WHERE x.venue_id = v.id ORDER BY x.source_revision_id DESC LIMIT 1
     ) d ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT fact.capacity, fact.evidence FROM venue_capacities fact
+      WHERE fact.venue_id = v.id AND {AVAILABLE_FACT}
+        AND fact.start_latest <= :day AND (fact.end_earliest IS NULL OR fact.end_earliest > :day)
+      ORDER BY fact.start_latest DESC, fact.id DESC LIMIT 1
+    ) size ON TRUE
     WHERE v.id = :venue_id
 """  # noqa: S608 - module constants
 
@@ -176,4 +201,6 @@ def venue_as_of(connection: Connection, venue_id: int, moment: datetime, mode: Q
         latitude=row["latitude"],
         longitude=row["longitude"],
         capacity=row["capacity"],
+        position_evidence=row["position_evidence"],
+        capacity_evidence=row["capacity_evidence"],
     )

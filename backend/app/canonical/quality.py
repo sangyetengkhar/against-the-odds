@@ -22,12 +22,19 @@ from sqlalchemy import Connection, text
 from app.canonical.availability import QueryMode
 from app.canonical.coverage import SeasonCoverage, season_coverage
 from app.canonical.dataset import dataset_identity
-from app.canonical.eligibility import POLICY, POLICY_VERSION, Condition, Use, conditions, policy_fingerprint
+from app.canonical.eligibility import (
+    POLICY,
+    POLICY_VERSION,
+    USABLE_GROUND,
+    Condition,
+    Use,
+    conditions,
+    policy_fingerprint,
+)
 from app.canonical.fixtures import current_season_fixtures
 from app.canonical.history import QUERY_VERSION, History, PreMatch, Query, Sufficiency
 from app.canonical.managers import InCharge, kickoff_moment
-from app.canonical.sources import Operation, is_allowed
-from app.canonical.venues import VenueAnswer, VenueBasis
+from app.canonical.venues import VenueBasis
 from app.config import Settings
 from app.db.engine import open_application_database
 
@@ -78,7 +85,7 @@ _LIMITS: Final = (
     "limit, and form covers these six competitions only.",
     "History starts with 2020-21. Teams new to the data (promoted, or in the Champions League only) have little of it.",
     "Manager dates may be the announcement, the contract or the first day. Few caretakers are marked as such.",
-    "Most grounds were confirmed by a source that may not feed a model, so a model can use only a part.",
+    "Most links between a team and its ground have no date in the source, so a model can use only a part.",
     "Capacities are mostly undated and then count as unknown.",
     "A silent correction the source made before our import cannot be seen.",
     "One main source for results: agreement with other publications was tested for samples only.",
@@ -93,7 +100,18 @@ class SeasonQuality:
     conditions: Counter[Condition] = field(default_factory=Counter)
     left_out: list[tuple[int, int, list[str]]] = field(default_factory=list)  # labels: home, away, conditions
     half_times: int = 0
-    grounds_for_models: int = 0
+
+    @property
+    def grounds(self) -> int:
+        return sum(count for basis, count in self.coverage.venues.items() if basis in USABLE_GROUND)
+
+    @property
+    def grounds_for_models(self) -> int:
+        return self.grounds - self.coverage.grounds_left_out.total()
+
+    @property
+    def managers_for_models(self) -> int:
+        return self.coverage.managers[InCharge.ONE] - self.coverage.managers_left_out
 
 
 def season_quality(connection: Connection, competition: str, start_year: int) -> SeasonQuality:
@@ -106,12 +124,6 @@ def season_quality(connection: Connection, competition: str, start_year: int) ->
         quality.half_times += fixture["half_time_home"] is not None
         if why := found & POLICY[Use.TRAINING_LABEL]:
             quality.left_out.append((fixture["home_team_id"], fixture["away_team_id"], sorted(why)))
-    quality.grounds_for_models = sum(
-        count
-        for basis, count in quality.coverage.venues.items()
-        if (sources := VenueAnswer(basis, 0).sources) and basis not in (VenueBasis.MOVED, VenueBasis.UNKNOWN)
-        and all(is_allowed(connection, Operation.TRAIN, source) for source in sources)
-    )  # fmt: skip
     return quality
 
 
@@ -154,18 +166,17 @@ def write_quality(connection: Connection, out: Callable[[str], None], *, sample:
 
     out("")
     out("seasons: matches | usable as label, past performance, in a table, for rest, exact kick-off | half-time scores")
-    out("         | exactly one manager (of two per match) | ground known, usable for models")
+    out("         | managers (two per match): exactly one, usable for models | ground: known, usable for models")
     for key, season in [*seasons.items(), (("all", 0), _total(list(seasons.values())))]:
         uses = ", ".join(
             str(season.usable[use])
             for use in (Use.TRAINING_LABEL, Use.PAST_PERFORMANCE, Use.TABLE, Use.PLAYED, Use.KICKOFF_TIME)
         )
-        known = season.matches - season.coverage.venues[VenueBasis.MOVED] - season.coverage.venues[VenueBasis.UNKNOWN]
-        managers = f"{season.coverage.managers[InCharge.ONE]} of {2 * season.matches}"
+        managers = f"{season.coverage.managers[InCharge.ONE]}, {season.managers_for_models} of {2 * season.matches}"
         label = key[0] if key[0] == "all" else f"{key[0]} {key[1]}"
         out(
             f"  {label}: {season.matches} | {uses} | {season.half_times} | {managers} "
-            f"| {known}, {season.grounds_for_models}"
+            f"| {season.grounds}, {season.grounds_for_models}"
         )
 
     out("")
@@ -175,6 +186,13 @@ def write_quality(connection: Connection, out: Callable[[str], None], *, sample:
             out(f"  {competition} {year} {names[home]} v {names[away]}: {', '.join(why)}")
     total = _total(list(seasons.values()))
     out("matches by condition: " + ", ".join(f"{one.value} {total.conditions[one]}" for one in Condition))
+
+    out("")
+    out("grounds by what they rest on: " + ", ".join(f"{one.value} {total.coverage.venues[one]}" for one in VenueBasis))
+    out("known grounds that no model may use, by reason")
+    for doubts, count in sorted(total.coverage.grounds_left_out.items()):
+        out(f"  {' and '.join(doubts)}: {count}")
+    out(f"known managers that no model may use, because of their origin: {total.coverage.managers_left_out}")
 
     out("")
     out(
@@ -252,9 +270,10 @@ def _total(seasons: Sequence[SeasonQuality]) -> SeasonQuality:
         total.usable += season.usable
         total.conditions += season.conditions
         total.half_times += season.half_times
-        total.grounds_for_models += season.grounds_for_models
         total.coverage.managers += season.coverage.managers
         total.coverage.venues += season.coverage.venues
+        total.coverage.managers_left_out += season.coverage.managers_left_out
+        total.coverage.grounds_left_out += season.coverage.grounds_left_out
     return total
 
 

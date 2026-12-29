@@ -278,12 +278,17 @@ class _Import:
             text("SELECT 1 FROM venue_details WHERE venue_id = :venue_id AND source_revision_id = :source_revision_id"),
             source | {"venue_id": venue_id},
         ).first()
-        if stored is not None:
-            self.result.unchanged += 1  # the same revision says the same about names and capacities
-            return
         position = next(iter(values(item, COORDINATES)), None)
-        opened = [found for claim in values(item, OPENED) if (found := date_range(claim["value"])) is not None]
-        first = min(opened, key=lambda found: found.earliest, default=None)
+        opened = [
+            (found, claim["evidence"])
+            for claim in values(item, OPENED)
+            if (found := date_range(claim["value"])) is not None
+        ]
+        first, first_evidence = min(opened, key=lambda found: found[0].earliest, default=(None, None))
+        evidence = {
+            "position_evidence": None if position is None else position["evidence"],
+            "opened_evidence": first_evidence,
+        }
         details = {
             "venue_id": venue_id,
             "latitude": None if position is None else position["value"]["latitude"],
@@ -291,16 +296,23 @@ class _Import:
             "opened_earliest": None if first is None else first.earliest,
             "opened_latest": None if first is None else first.latest,
         }
-        insert_rows(self.connection, self.result, "venue_details", [details | source])
-        stated_names = [("label", "en", item.label, Period(None, None, "not_stated"))]
-        stated_names += [("alias", "en", name, Period(None, None, "not_stated")) for name in item.aliases]
+        if stored is None:
+            insert_rows(self.connection, self.result, "venue_details", [details | evidence | source])
+        else:
+            self.result.unchanged += 1
+            for column, value in evidence.items():
+                self._complete("venue_details", column, value, source | {"venue_id": venue_id})
+        undated = Period(None, None, "not_stated")
+        stated_names = [("label", "en", item.label, undated, "none")]  # labels and aliases have no references
+        stated_names += [("alias", "en", name, undated, "none") for name in item.aliases]
         for claim in values(item, OFFICIAL_NAME):
-            stated_names.append(("official", claim["value"]["language"], claim["value"]["text"].strip(), period(claim)))
+            name = claim["value"]
+            stated_names.append(("official", name["language"], name["text"].strip(), period(claim), claim["evidence"]))
         self._add_dated(
             "venue_names", venue_id, source,
             [
-                ({"kind": kind, "language": language, "name": name}, stated.start, stated.end)
-                for kind, language, name, stated in stated_names
+                ({"kind": kind, "language": language, "name": name}, stated.start, stated.end, origin)
+                for kind, language, name, stated, origin in stated_names
             ],
         )  # fmt: skip
         capacities = []
@@ -314,7 +326,7 @@ class _Import:
                 "preferred": claim["rank"] == "preferred",
             }
             if row["capacity"] > 0:
-                capacities.append((row, stated.start or _point_in_time(claim), stated.end))
+                capacities.append((row, stated.start or _point_in_time(claim), stated.end, claim["evidence"]))
         self._add_dated("venue_capacities", venue_id, source, capacities)
 
     def _add_dated(
@@ -322,7 +334,7 @@ class _Import:
         table: LiteralString,
         venue_id: int,
         source: Mapping[str, int],
-        rows: Sequence[tuple[dict[str, Any], DateRange | None, DateRange | None]],
+        rows: Sequence[tuple[dict[str, Any], DateRange | None, DateRange | None, str]],
     ) -> None:
         """Adds what the item did not say before. What a later snapshot adds about earlier days was not known then."""
         stored = [
@@ -333,13 +345,34 @@ class _Import:
             ).mappings()
         ]
         new = []
-        for own, start, end in rows:
+        for own, start, end, evidence in rows:
             row = own | dates(start, end)
-            if any(all(old[name] == value for name, value in row.items()) for old in stored):
+            same = next((old for old in stored if all(old[name] == value for name, value in row.items())), None)
+            if same is not None:
                 self.result.unchanged += 1
+                self._complete(table, "evidence", evidence, {"id": same["id"]})
                 continue
-            new.append({"venue_id": venue_id, **row, **self._first_known(start, first=not stored), **source})
+            new.append(
+                {
+                    "venue_id": venue_id,
+                    **row,
+                    "evidence": evidence,
+                    **self._first_known(start, first=not stored),
+                    **source,
+                }
+            )
         insert_rows(self.connection, self.result, table, new)
+
+    def _complete(self, table: LiteralString, column: LiteralString, value: str | None, key: Mapping[str, int]) -> None:
+        """Adds the origin to a row that was imported before origins were kept (revision 0007). One that is
+        recorded stays."""
+        where = " AND ".join(f"{name} = :{name}" for name in key)
+        done = self.connection.execute(
+            text(f"UPDATE {table} SET {column} = :value WHERE {column} IS NULL AND {where}"),  # noqa: S608
+            {**key, "value": value},
+        )
+        if value is not None:
+            self.result.updated += done.rowcount
 
     def _first_known(self, start: DateRange | None, *, first: bool) -> dict[str, Any]:
         if start is None:
@@ -427,13 +460,15 @@ class _Import:
                     row.id, row.season_id, "A neutral ground: the source names only the city", self._revision(match)
                 )
                 continue
-            if ground not in places:
+            stated = next((claim for claim in values(match, LOCATION) if claim["value"] == ground), None)
+            if stated is None:
                 raise IngestionError(f"{item} does not name the ground {ground}")
             save_row(
                 self.connection, self.result, "fixture_venues", {"fixture_id": row.id},
                 {
                     "venue_id": venues[ground],
                     "neutral": True,
+                    "evidence": stated["evidence"],
                     "availability": Availability.RECONSTRUCTED.value,
                     "available_at": datetime.combine(row.kickoff_date, time(), tzinfo=UTC),
                     "availability_basis": "start of the match day",
