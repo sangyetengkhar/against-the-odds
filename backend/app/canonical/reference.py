@@ -123,7 +123,8 @@ SOURCES: Final = (
             Operation.TRAIN: (Decision.DENIED, _CHECKS_ONLY),
         },
     ),
-    # Contradicts two results of openfootball. Its terms end what may be done with them: see decisions.REPORTS.
+    # Its match reports contradict two results of openfootball. Its terms allow reading them, not using their
+    # content, so only the links and the fact that they differ are kept: see decisions.REPORTS.
     Source(
         key="uefa",
         name="UEFA.com",
@@ -133,13 +134,13 @@ SOURCES: Final = (
         attribution=None,
         share_alike=False,
         delete_on_termination=False,
-        origin_note="Two results entered by hand as evidence of a conflict. Nothing is imported",
+        origin_note="Read by hand. Two match reports are linked where they contradict openfootball; no score is kept",
         terms_reviewed_on=date(2026, 12, 27),
         permissions={
             Operation.COLLECT: (Decision.DENIED, "The terms forbid automated and systematic collection"),
             Operation.STORE: (
-                Decision.ALLOWED,
-                "Project decision of 27 December 2026, for the two hand-entered results only",
+                Decision.DENIED,
+                "The terms allow private viewing only. Project decision of 29 December 2026: links, but no scores",
             ),
             Operation.DISPLAY: (Decision.UNKNOWN, "No licence for reuse; the reference may be linked"),
             Operation.DERIVE: (Decision.DENIED, "The terms allow private viewing only"),
@@ -175,7 +176,7 @@ class Competition:
     kind: str
     country_code: str | None
     time_zone: str  # the zone in which the competition publishes its kick-off times
-    external_ids: dict[str, str]  # source key -> identifier there
+    openfootball_id: str
     # Why openfootball's kick-off times, written without a zone, are read as this time zone.
     openfootball_time_zone_basis: str
 
@@ -185,17 +186,17 @@ _CHAMPIONS_LEAGUE_TIMES = "Assumed: Central European time. Matches in London and
 
 COMPETITIONS: Final = (
     Competition("premier-league", "Premier League", "domestic_league", "ENG", "Europe/London",
-                {"openfootball": "en.1", "football-data-org": "2021"}, _LEAGUE_TIMES),
+                "en.1", _LEAGUE_TIMES),
     Competition("la-liga", "La Liga", "domestic_league", "ESP", "Europe/Madrid",
-                {"openfootball": "es.1", "football-data-org": "2014"}, _LEAGUE_TIMES),
+                "es.1", _LEAGUE_TIMES),
     Competition("bundesliga", "Bundesliga", "domestic_league", "GER", "Europe/Berlin",
-                {"openfootball": "de.1", "football-data-org": "2002"}, _LEAGUE_TIMES),
+                "de.1", _LEAGUE_TIMES),
     Competition("serie-a", "Serie A", "domestic_league", "ITA", "Europe/Rome",
-                {"openfootball": "it.1", "football-data-org": "2019"}, _LEAGUE_TIMES),
+                "it.1", _LEAGUE_TIMES),
     Competition("ligue-1", "Ligue 1", "domestic_league", "FRA", "Europe/Paris",
-                {"openfootball": "fr.1", "football-data-org": "2015"}, _LEAGUE_TIMES),
+                "fr.1", _LEAGUE_TIMES),
     Competition("champions-league", "UEFA Champions League", "international_cup", None, "Europe/Zurich",
-                {"openfootball": "cl", "football-data-org": "2001"}, _CHAMPIONS_LEAGUE_TIMES),
+                "cl", _CHAMPIONS_LEAGUE_TIMES),
 )  # fmt: skip
 
 

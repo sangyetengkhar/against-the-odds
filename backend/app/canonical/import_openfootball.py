@@ -62,7 +62,7 @@ class _Season:
 
 
 def import_openfootball(
-    database: Database,
+    database: Database | Connection,
     files: Sequence[tuple[SourceFile, bytes]],
     *,
     apply: bool,

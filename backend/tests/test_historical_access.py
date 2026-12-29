@@ -51,6 +51,7 @@ from app.canonical.load_decisions import load_decisions
 from app.canonical.load_reference import load_reference
 from app.canonical.quality import season_quality, write_quality
 from app.canonical.reference import ALL_SEASONS
+from app.canonical.release import read_expected
 from app.canonical.sources import Operation, SourcePermissionError
 from app.canonical.ties import Outcome
 from app.canonical.training import Exclusion, outcome_labels
@@ -822,8 +823,9 @@ def test_the_quality_report_names_what_is_left_out(league: Database) -> None:
 # ---- the complete import ----
 
 # The dataset that the pinned files, the snapshot and the decisions give, in whatever database. A change of any
-# of them, or of the schema, gives another one: then update docs/historical-data-access.md too.
-DATASET = "ab995235b47a630f2dfcaef936df6d049d8f731496f894ecb7c006b93db3afee"
+# of them, or of the schema, gives another one: then update app/canonical/expected_dataset.json (which a release
+# compares with) and docs/historical-data-access.md.
+DATASET = read_expected().dataset_id
 
 # Everything public at or after a moment gets another content, and what can be removed is removed.
 CHANGE_THE_FUTURE = (

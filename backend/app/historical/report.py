@@ -17,7 +17,7 @@ from sqlalchemy import Connection, text
 from app.config import Settings
 from app.db.engine import open_application_database
 from app.historical.identity import (
-    SOURCE_OF_PROVIDER,
+    COMPETITIONS_OF_PROVIDER,
     Authority,
     MatchStatus,
     TeamStatus,
@@ -28,7 +28,7 @@ from app.historical.identity import (
 
 def write_report(connection: Connection, out: Callable[[str], None]) -> int:
     to_review = 0
-    for provider in SOURCE_OF_PROVIDER:
+    for provider in COMPETITIONS_OF_PROVIDER:
         teams = team_identities(connection, provider)
         linked = Counter(team.status for team in teams.values())
         out(f"{provider}: {len(teams)} teams in the saved matches, {linked[TeamStatus.LINKED]} linked")

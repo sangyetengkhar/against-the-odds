@@ -20,7 +20,8 @@ Safety rules:
   `adopt` accepts only a database created by schema.sql whose catalog equals the baseline
   (never a forced stamp); `upgrade` accepts an empty or already managed database. Both run in
   one transaction with the migration lock (app.db.migrations), a lock timeout (so a session
-  holding a conflicting lock makes the command fail instead of wait) and a statement timeout,
+  holding a conflicting lock makes the command fail instead of wait), a statement timeout and a
+  limit on an abandoned transaction (so a lost connection does not keep the locks),
   and compare row counts and sequence values before and after: any difference rolls back.
 - Output is safe: database name, host, server version, schema state, catalog differences (object
   names only), row counts. Never the URL, the password or raw database error text.
@@ -54,6 +55,8 @@ from app.db.production import ProductionTarget, production_target
 
 LOCK_TIMEOUT: Final = "5s"
 STATEMENT_TIMEOUT: Final = "120s"
+# If this machine disappears in the middle, the server ends the transaction and frees its locks by itself.
+IDLE_TIMEOUT: Final = "5min"
 
 # Row counts and sequence positions, read in the migration's own transaction. The table names
 # are module constants, never input.
@@ -124,9 +127,10 @@ def preserved(before: Snapshot, after: Snapshot) -> bool:
     )
 
 
-def _limit_waiting(connection: Connection) -> None:
+def limit_waiting(connection: Connection) -> None:
     connection.execute(text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'"))
     connection.execute(text(f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'"))
+    connection.execute(text(f"SET LOCAL idle_in_transaction_session_timeout = '{IDLE_TIMEOUT}'"))
 
 
 def describe(report: SchemaReport) -> list[str]:
@@ -153,7 +157,7 @@ def _inspect(connection: Connection, out: Callable[[str], None]) -> SchemaReport
 def run_inspect(database: Database, out: Callable[[str], None]) -> int:
     with database.connect() as connection:
         connection.execute(text("SET TRANSACTION READ ONLY"))
-        _limit_waiting(connection)
+        limit_waiting(connection)
         report = _inspect(connection, out)
     head = head_revision()
     if report.state is SchemaState.UNMANAGED:
@@ -170,7 +174,7 @@ def run_inspect(database: Database, out: Callable[[str], None]) -> int:
 
 def run_change(database: Database, *, adopt: bool, out: Callable[[str], None]) -> int:
     with database.transaction() as connection:
-        _limit_waiting(connection)
+        limit_waiting(connection)
         # Taken before inspecting, so a second run waits for the first and then sees its result.
         take_migration_lock(connection)
         before_report = _inspect(connection, out)

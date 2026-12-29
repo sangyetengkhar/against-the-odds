@@ -142,8 +142,11 @@ policy, and gives the whole an id. Keep the record with the result. A changed ro
 another id. A changed policy must raise `POLICY_VERSION`, which a test enforces, and a query that
 answers differently must raise `QUERY_VERSION`, which is up to the author. The code itself is named by its Git commit.
 
-The dataset of 28 December 2026: `ab995235b47a630f2dfcaef936df6d049d8f731496f894ecb7c006b93db3afee`, 43,836 rows, 681
-source revisions, policy 2, query version 2. Policy 1 was never used for an experiment.
+The dataset of 29 December 2026: `df325be979f93e6e43a0939e1f8d6a4c31e78cd9dc65af8621b6816d8b703481`, 43,828 rows, 681
+source revisions, policy 2, query version 2. Policy 1 was never used for an experiment, and
+neither was the dataset of 28 December (`ab995235…`), which still held two scores of UEFA and six numbers of football-data.org.
+`app/canonical/expected_dataset.json` holds this identity and the rows of each table: a [release](phase-1-release.md)
+loads exactly this, and a test keeps it current.
 
 ## Quality report
 

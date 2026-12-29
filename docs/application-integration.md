@@ -26,7 +26,7 @@ does not have its tables.
 
 The relation is **computed when asked and never stored**. football-data.org's permission to store is `unknown` in our
 register, so none of its identifiers or results may enter the canonical tables, and a second copy of them would have to be
-kept in step. Computing it for all 380 matches takes a few milliseconds.
+kept in step. The one number needed, the Premier League's, is already in the application's configuration. Computing it for all 380 matches takes a few milliseconds.
 
 ### Teams
 
@@ -49,13 +49,13 @@ say which country a club is from, so it links nobody.
 
 ### Matches
 
-A match is linked if its competition and season were imported, both teams are linked, and exactly one fixture has them at home
+A match is linked if the application is configured for its competition, the season was imported, both teams are linked, and exactly one fixture has them at home
 and away. `authority` then says which record counts: `canonical` for a linked match, `saved_match` for all others.
 
 | State | Today |
 | --- | --- |
 | `season_not_imported` | 380 |
-| `linked`, `team_not_linked`, `no_fixture`, `several_fixtures`, `competition_not_imported`, `provider_not_linked` | 0 |
+| `linked`, `team_not_linked`, `no_fixture`, `several_fixtures`, `competition_not_linked`, `provider_not_linked` | 0 |
 
 So **all 380 matches of 2026-27 keep the saved row as their only record**. That is the intended state, not an error: no fixture is
 made up for them, and the application works as before. The fictional matches of local development and version 1's old
@@ -130,6 +130,6 @@ follow later, because many of their dates are uncertain.
 
 ## Before a release
 
-The code runs unchanged on production's present schema (`0001_baseline`), which the contract test also covers. Releasing the data itself needs
-separate approvals: a backup, the migrations `0002` to `0007`, a way to load the data (the import commands run only on the
-development database), about 20 MB of the free database plan, and the decision which sources may be shown publicly.
+The code runs unchanged on production's present schema (`0001_baseline`), which the contract test also covers. How the tables and the data
+can get there, and why that should wait, is in [Releasing Phase 1](phase-1-release.md). Which sources may be shown publicly is a
+separate decision.

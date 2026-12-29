@@ -22,7 +22,7 @@ may go back to the same published results, and some facts were not checked at al
 | --- | --- | --- |
 | Wikipedia season pages (CC BY-SA) | Final tables, result grids, Champions League matches with kick-off times | Written by other people, but both may go back to the same published results |
 | Official regulations, rulings and draw pages (leagues, UEFA, FIGC, CONI, DFB) | Rules, points decisions, rulings, groups | Primary |
-| UEFA match reports | Two disputed results | Primary |
+| UEFA match reports | Two results, now disputed. Linked, no scores kept | Primary |
 | OpenLigaDB (ODbL, validation only) | Bundesliga in all six seasons; Champions League from 2023-24 | **Not independent** for the Bundesliga: openfootball also keeps files copied from it |
 
 ## What is kept of the checks
@@ -211,7 +211,7 @@ These stay open.
 
 | Matter | State |
 | --- | --- |
-| PSV 3-1 Juventus (19 February 2025) and Inter 4-3 Barcelona (6 May 2025) | openfootball gives these as scores after 90 minutes. [UEFA](https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/) [reports](https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/) extra time: 2-1 and 3-3 after 90 minutes. UEFA is the better evidence, but [its terms](https://www.uefa.com/termsconditions/) (18 March 2025) allow private viewing only and forbid building a database or a model from its content. So nothing is corrected: openfootball's version stays as it is, UEFA's two results are kept beside it as evidence under their own source (`uefa`, no forecasts, no training), both conflicts stay open, and the outcome after 90 minutes of these matches is not given and not used for training. Who went through is not affected |
+| PSV v Juventus (19 February 2025) and Inter v Barcelona (6 May 2025) | openfootball gives 3-1 and 4-3 as scores after 90 minutes. UEFA's match reports ([first](https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/), [second](https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/)) give other scores after 90 minutes. They are the better evidence, but [UEFA's terms](https://www.uefa.com/termsconditions/) (18 March 2025) allow private viewing only and forbid building a database or a model from its content. So nothing is corrected, and since 29 December 2026 UEFA's scores are not kept either: only the links and the fact that they differ. openfootball's version stays as it is, both conflicts stay open, and the outcome after 90 minutes of these matches is not given and not used for training. Who went through is not affected |
 | Serie A 2022-23, places 17 and 18 | Spezia and Verona finished level and played a deciding match, which the data does not contain. They share a place here. Neither openfootball nor Wikidata has the match; Wikipedia has it, but only checks other sources. Recorded as `missing_match`, not as a fixture |
 | Paris Saint-Germain v Istanbul Basaksehir, December 2020 | Started on 8 December, abandoned and completed the next day. The source has only the second evening, as if the match began then. The exact times are not stored: no source used here states them |
 | Marseille v Sporting, 4 October 2022 | The source has the planned kick-off, 18:45. The match started late; reports differ on the minute, so none is stored |

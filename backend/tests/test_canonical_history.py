@@ -32,6 +32,7 @@ from app.canonical.fixtures import HalfTimeBasis, ResultBasis, current_season_fi
 from app.canonical.import_openfootball import import_openfootball
 from app.canonical.ingestion import IngestionError
 from app.canonical.load_decisions import load_decisions
+from app.canonical.load_reference import SOURCE
 from app.canonical.openfootball import Supplement
 from app.canonical.reference import ALL_SEASONS
 from app.canonical.report import check_season, write_report
@@ -397,27 +398,27 @@ def test_groups_come_from_the_draw_when_the_source_leaves_them_out(cup: Database
         assert rows(connection, issue) == [(True,)]
 
 
-def test_a_result_the_organiser_contradicts_is_kept_and_marked(reference: Database) -> None:
+def test_a_result_the_organiser_contradicts_is_marked_without_the_organisers_score(reference: Database) -> None:
     text_ = GROUPS + FIRST_LEGS + SECOND_LEGS.replace(SHOOT_OUT, "2-0 (1-0)")
     import_openfootball(reference, [cup_file(text_, 2023)], apply=True)
-    report = Report(*CUP, "round-of-16", ("ENG", "Arsenal FC"), ("POR", "FC Porto"), (1, 0), (1, 0), (2, 0), PAGE,
-                    "Kept open", date(2026, 12, 27))  # fmt: skip
-    assert load_decisions(reference, apply=True, decisions=Decisions(reports=(report,))).changes
+    results = "SELECT * FROM fixture_results ORDER BY id"
+    with reference.connect() as connection:
+        before = rows(connection, results)
+    report = Report(*CUP, "round-of-16", ("ENG", "Arsenal FC"), ("POR", "FC Porto"), "Another score", PAGE,
+                    "Kept open", date(2026, 12, 29))  # fmt: skip
+    load_decisions(reference, apply=True, decisions=Decisions(reports=(report,)))
     tie = ties_at(reference, None)["round-of-16"][1]
     assert [(leg.disputed, leg.outcome_after_90_minutes is None) for leg in tie.legs] == [(False, False), (True, True)]
     assert (tie.aggregate, tie.decided_by) == ((1, 2), DecidedBy.NORMAL_TIME)  # still the source's version
     with reference.connect() as connection:
-        found = rows(connection, "SELECT accepted, full_time_home, extra_time_home FROM fixture_results ORDER BY id")
-        assert found[-1] == (False, 1, 2)
-        issue = "SELECT kind, resolved_at, decision FROM data_issues WHERE fixture_id IS NOT NULL"
-        assert rows(connection, issue) == [("conflict", None, "Kept open")]
-        # The organiser's version is never presented as our own data or as public domain.
+        assert rows(connection, results) == before
+        # Our own note with a link to the report: nothing is stored as coming from the organiser.
         assert rows(
             connection,
-            "SELECT d.key, r.licence_name FROM fixture_results f "
-            "JOIN source_revisions r ON r.id = f.source_revision_id "
-            "JOIN data_sources d ON d.id = f.source_id WHERE NOT f.accepted",
-        ) == [("uefa", "UEFA.com terms of 18 March 2025")]
+            "SELECT i.kind, i.resolved_at, i.detail, i.decision, r.locator, d.key FROM data_issues i "
+            "JOIN source_revisions r ON r.id = i.source_revision_id JOIN data_sources d ON d.id = r.source_id "
+            "WHERE i.fixture_id IS NOT NULL",
+        ) == [("conflict", None, "Another score", "Kept open", PAGE, SOURCE)]
         training = training_results(connection, *CUP)
     assert training.excluded == {Exclusion.DISPUTED: [tie.legs[1].fixture_id]}
     assert len(training.usable) == 5

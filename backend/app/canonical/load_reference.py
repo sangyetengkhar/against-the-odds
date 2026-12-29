@@ -29,7 +29,7 @@ JOB: Final = "reference-data"
 SOURCE: Final = "project"
 
 
-def load_reference(database: Database, *, apply: bool) -> ImportResult:
+def load_reference(database: Database | Connection, *, apply: bool) -> ImportResult:
     return run_import(database, _load, source=SOURCE, job=JOB, scope="all", apply=apply)
 
 
@@ -62,15 +62,16 @@ def _load(connection: Connection, result: ImportResult) -> None:
         }
         competition_id = save_row(connection, result, "competitions", {"key": competition.key}, values, returning="id")
         competitions[competition.key] = competition_id
-        for source_key, external_id in competition.external_ids.items():
-            key = {"source_id": sources[source_key], "external_id": external_id}
-            own_times = source_key == "openfootball"  # football-data.org's times are UTC and not stored here
-            values = {
-                "competition_id": competition_id,
-                "time_zone": competition.time_zone if own_times else None,
-                "time_zone_basis": competition.openfootball_time_zone_basis if own_times else None,
-            }
-            save_row(connection, result, "competition_external_ids", key, values)
+        source_id = sources["openfootball"]
+        values = {
+            "competition_id": competition_id,
+            "time_zone": competition.time_zone,
+            "time_zone_basis": competition.openfootball_time_zone_basis,
+        }
+        key = {"source_id": source_id, "external_id": competition.openfootball_id}
+        save_row(connection, result, "competition_external_ids", key, values)
+        scope = {"competition_id": competition_id}
+        refuse_unexpected(connection, "competition_external_ids", "source_id", scope, {source_id})
 
     for season in ALL_SEASONS:
         _load_season(connection, result, competitions[season.competition], season)

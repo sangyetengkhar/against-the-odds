@@ -101,7 +101,7 @@ def test_the_reference_data_is_loaded(reference: Database) -> None:
         "source_revisions": 0,
         "ingestion_runs": 1,
         "competitions": 6,
-        "competition_external_ids": 12,
+        "competition_external_ids": 6,
         "seasons": 36,
         # 30 league stages; Champions League 4 x 5 and 2 x 6
         "stages": 62,
@@ -323,6 +323,17 @@ def test_only_one_import_runs_at_a_time(reference: Database) -> None:
         thread.start()
         thread.join(timeout=30)
     assert [str(error) for error in errors] == ["Another import is running"]
+
+
+def test_a_competition_number_of_another_source_stops_the_load(reference: Database) -> None:
+    with reference.transaction() as connection:
+        connection.execute(
+            text("INSERT INTO competition_external_ids (source_id, external_id, competition_id)"
+                 " SELECT d.id, '1', c.id FROM data_sources d, competitions c"
+                 " WHERE d.key = 'football-data-org' AND c.key = 'premier-league'")
+        )  # fmt: skip
+    with pytest.raises(IngestionError, match=r"competition_external_ids .* holds rows"):
+        load_reference(reference, apply=True)
 
 
 def test_an_import_refuses_a_schema_that_is_not_current(reference: Database) -> None:

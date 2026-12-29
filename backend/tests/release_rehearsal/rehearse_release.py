@@ -129,6 +129,9 @@ class Rehearsal:
         self.url = env["REHEARSAL_DATABASE_URL"]
         self.admin_url = env["REHEARSAL_ADMIN_URL"]
         self.backup = directory / "backup" / "pre-release.dump"
+        self.code = BACKEND  # the version of the application that runs
+        self.settings: dict[str, str] = {}  # in place of serve_production's
+        self.newcomer = ("Dana Rehearsal", "dana@example.test", "dana-rehearsal-pw-4")  # registers in `journey`
 
     def sql(self, statement: str, params: Sequence[Any] = (), *, url: str | None = None) -> list[tuple[Any, ...]]:
         with psycopg.connect(url or self.url, autocommit=True) as connection:
@@ -162,7 +165,7 @@ class Rehearsal:
         }
         result = subprocess.run(
             [sys.executable, "-m", "app.db.release", *arguments],
-            cwd=BACKEND,
+            cwd=self.code,
             env=environ,
             capture_output=True,
             text=True,
@@ -296,8 +299,8 @@ def api_server(r: Rehearsal) -> Iterator[tuple[subprocess.Popen[bytes], float]]:
     started = time.monotonic()
     process = subprocess.Popen(
         start_command(API_PORT),
-        cwd=BACKEND,
-        env=production_environment(r.directory, API_PORT),
+        cwd=r.code,
+        env=production_environment(r.directory, API_PORT) | r.settings,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
@@ -433,7 +436,7 @@ def journey(r: Rehearsal) -> None:
 
         register = http.post(
             "/api/auth/register",
-            json={"name": "Dana Rehearsal", "email": "dana@example.test", "password": "dana-rehearsal-pw-4"},
+            json=dict(zip(("name", "email", "password"), r.newcomer, strict=True)),
         )
         report("registration", register.status_code == 201)
         dana = register.json()["data"]["token"]
@@ -591,7 +594,7 @@ def express_server(r: Rehearsal) -> Iterator[None]:
         process.wait(15)
 
 
-def rollback(r: Rehearsal) -> None:
+def v1_on_the_database(r: Rehearsal) -> None:
     print("-- rollback: V1 build step and Express on the adopted database", flush=True)
     environ = {
         "PATH": os.environ["PATH"],
@@ -622,7 +625,7 @@ def rollback(r: Rehearsal) -> None:
     with express_server(r), httpx2.Client(base_url=base, timeout=60) as http:
         health = http.get("/api/health").json()["data"]
         report("V1 health ok on the adopted database", (health["status"], health["database"]) == ("ok", "ok"))
-        login = http.post("/api/auth/login", json={"email": "dana@example.test", "password": "dana-rehearsal-pw-4"})
+        login = http.post("/api/auth/login", json=dict(zip(("email", "password"), r.newcomer[1:], strict=True)))
         report("a user registered by V2 logs in to V1 (bcrypt hash from Python)", login.status_code == 200)
         mine = http.get("/api/predictions", headers={"Authorization": f"Bearer {dana_v2_token}"})
         report(
@@ -642,6 +645,9 @@ def rollback(r: Rehearsal) -> None:
         listed = http.get("/api/predictions", headers={"Authorization": f"Bearer {dana_v2_token}"}).json()["data"]
         report("V2 lists both predictions (one from V2, one from V1)", len(listed) == 2)
 
+
+def rollback(r: Rehearsal) -> None:
+    v1_on_the_database(r)
     print("-- recovery from the backup (on a copy)", flush=True)
     restored = restore_copy(r, "rehearsal_restore")
     report(

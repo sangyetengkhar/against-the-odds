@@ -8,9 +8,9 @@ Six kinds, each with the page it was checked against:
   our source shows only the final score, so without these a table of the weeks before the decision
   would already use it.
 - GROUPS: the groups of a season whose source lists the matches without them.
-- REPORTS: results on which the organiser contradicts our source. They are stored beside the
-  source's version as an open conflict and mark the match as disputed; they replace nothing. They
-  belong to the organiser (source "uefa"), whose terms allow neither forecasts nor training from them.
+- REPORTS: matches on which the organiser's report contradicts our source. Only the link and what differs are
+  kept, as an open conflict that marks the match as disputed. The organiser's score is not: its terms do not
+  allow storing it. Nothing in our source's version changes.
 - EVENTS: planned kick-off, kick-off, abandonment, resumption and end, where the one time in our source
   hides a difference. Only what a page states is entered; a missing time stays missing.
 - MISSING_MATCHES: matches no usable source has. Only the gap is recorded, not a result.
@@ -76,9 +76,7 @@ class Report:
     stage: str
     home: Team
     away: Team
-    half_time: tuple[int, int]
-    full_time: tuple[int, int]  # after 90 minutes
-    extra_time: tuple[int, int]
+    detail: str  # what differs, never the organiser's values
     reference_url: str
     decision: str
     decided_on: date
@@ -214,20 +212,21 @@ GROUPS: Final = (
     ),
 )  # fmt: skip
 
-# Our source gives the score at the end of extra time as the score after 90 minutes.
-_UEFA_DECISION: Final = (
-    "The organiser's report is the better evidence, but its terms do not allow using it. The conflict stays "
-    "open and the match is left out of training data"
+_ANOTHER_SCORE: Final = "The organiser's match report gives a different score after 90 minutes. Its score is not stored"
+_NOT_USABLE: Final = (
+    "Open since 27 December 2026: the organiser's report is the better evidence, but its terms do not allow using it. "
+    "Decided on 29 December 2026: its score is not kept either, only the link. The match stays disputed and out of "
+    "training data"
 )
 _REVIEWED: Final = date(2026, 12, 27)
 
 REPORTS: Final = (
-    Report("champions-league", 2024, "knockout-play-offs", ("NED", "PSV"), ("ITA", "Juventus FC"), (0, 0), (2, 1),
-           (3, 1), "https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/", _UEFA_DECISION,
-           _REVIEWED),
+    Report("champions-league", 2024, "knockout-play-offs", ("NED", "PSV"), ("ITA", "Juventus FC"), _ANOTHER_SCORE,
+           "https://www.uefa.com/uefachampionsleague/match/2044483--psv-vs-juventus/", _NOT_USABLE,
+           date(2026, 12, 29)),
     Report("champions-league", 2024, "semi-finals", ("ITA", "FC Internazionale Milano"), ("ESP", "FC Barcelona"),
-           (2, 0), (3, 3), (4, 3), "https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/",
-           _UEFA_DECISION, _REVIEWED),
+           _ANOTHER_SCORE, "https://www.uefa.com/uefachampionsleague/match/2044859--inter-vs-barcelona/", _NOT_USABLE,
+           date(2026, 12, 29)),
 )  # fmt: skip
 
 _PAGE: Final = "https://en.wikipedia.org/w/index.php?oldid="
