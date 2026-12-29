@@ -17,14 +17,14 @@ from wikidata_support import ARSENAL, CHELSEA, EVERTON, claim, person, snapshot
 
 from app.canonical.availability import QueryMode
 from app.canonical.coverage import season_coverage, write_coverage
+from app.canonical.eligibility import GroundDoubt
 from app.canonical.fixtures import current_season_fixtures
 from app.canonical.import_openfootball import import_openfootball
 from app.canonical.import_wikidata import import_wikidata
 from app.canonical.ingestion import ImportResult, IngestionError
 from app.canonical.managers import InCharge, ManagerAnswer, kickoff_moment, managers_as_of, season_managers
 from app.canonical.reference import ALL_SEASONS
-from app.canonical.sources import Operation, SourcePermissionError, require_permission
-from app.canonical.venues import VenueAnswer, VenueBasis, season_venues, venue_as_of
+from app.canonical.venues import VenueBasis, season_venues, venue_as_of
 from app.canonical.wikidata import (
     CAPACITY,
     COORDINATES,
@@ -63,6 +63,10 @@ RECONSTRUCTED = QueryMode.RECONSTRUCTED
 MANAGERS = {InCharge.ONE: 22518, InCharge.NONE: 705, InCharge.SEVERAL: 1}
 GROUNDS = {VenueBasis.MATCH: 5, VenueBasis.DATED: 2136, VenueBasis.SEASON_CHECK: 9319, VenueBasis.MOVED: 13,
            VenueBasis.UNKNOWN: 139}  # fmt: skip
+# Known, but left out of forecasts and models. 2,816 grounds and 21,478 managers remain.
+UNDATED, ORIGIN = GroundDoubt.UNDATED, GroundDoubt.ORIGIN
+GROUNDS_LEFT_OUT = {(UNDATED,): 5579, (UNDATED, ORIGIN): 2504, (ORIGIN,): 561}
+MANAGERS_LEFT_OUT = 1040
 
 FINAL = """= UEFA Champions League 2024/25
 
@@ -409,13 +413,10 @@ def test_an_undated_ground_counts_only_for_a_confirmed_season(league: Database) 
         ("unknown", None, False),
     ]
     assert {basis for basis, _name, _neutral in venues(league, mode=QueryMode.STRICT)} == {"unknown"}
-    # A season check needs Wikipedia, which may confirm our data but not feed a model.
+    # The ground is Wikidata's; that Wikipedia confirmed it is the basis. Wikidata itself gives no date.
     with league.connect() as connection:
         answers = list(season_venues(connection, *LEAGUE, RECONSTRUCTED).values())
-        assert [answer.sources for answer in answers] == [("wikidata", "wikipedia")] * 2 + [()]
-        with pytest.raises(SourcePermissionError, match="wikipedia"):
-            require_permission(connection, Operation.DERIVE, answers[0].sources)
-        assert VenueAnswer(VenueBasis.DATED, 1).sources == ("wikidata",)
+        assert [(answer.sources, answer.dated) for answer in answers] == [(("wikidata",), False)] * 2 + [((), False)]
 
 
 def test_a_move_during_the_season_follows_the_stated_dates(league: Database) -> None:
@@ -558,6 +559,8 @@ def test_the_complete_import_and_that_no_match_sees_the_future(reference: Databa
         coverage = [season_coverage(connection, season.competition, season.start_year) for season in ALL_SEASONS]
     assert sum((season.managers for season in coverage), Counter[InCharge]()) == MANAGERS
     assert sum((season.venues for season in coverage), Counter[VenueBasis]()) == GROUNDS
+    left_out = sum((season.grounds_left_out for season in coverage), Counter[tuple[GroundDoubt, ...]]())
+    assert (left_out, sum(season.managers_left_out for season in coverage)) == (GROUNDS_LEFT_OUT, MANAGERS_LEFT_OUT)
 
     moment = at(2023, 2, 15)
     before = seasons(moment)

@@ -9,6 +9,7 @@ import os
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
+from itertools import count
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -22,7 +23,16 @@ from wikidata_support import CHELSEA, claim, person, snapshot
 from app.canonical.availability import Availability, QueryMode
 from app.canonical.dataset import dataset_identity, experiment_record
 from app.canonical.decisions import Decisions, PointsDecision, Ruling
-from app.canonical.eligibility import POLICY, Condition, Use, conditions, policy_document, policy_fingerprint
+from app.canonical.eligibility import (
+    POLICY,
+    Condition,
+    GroundDoubt,
+    Use,
+    conditions,
+    ground_doubts,
+    policy_document,
+    policy_fingerprint,
+)
 from app.canonical.fixtures import ResultBasis, current_season_fixtures
 from app.canonical.history import (
     Answer,
@@ -44,8 +54,8 @@ from app.canonical.reference import ALL_SEASONS
 from app.canonical.sources import Operation, SourcePermissionError
 from app.canonical.ties import Outcome
 from app.canonical.training import Exclusion, outcome_labels
-from app.canonical.venues import VenueBasis
-from app.canonical.wikidata import HEAD_COACH, HOME_VENUE, Snapshot, load_snapshot
+from app.canonical.venues import VenueAnswer, VenueBasis
+from app.canonical.wikidata import CAPACITY, COORDINATES, HEAD_COACH, HOME_VENUE, Snapshot, load_snapshot
 from app.canonical.wikidata_review import Review, read_review
 from app.db.engine import Database
 
@@ -106,8 +116,8 @@ def test_a_later_ruling_is_not_announced_by_the_score_before_it() -> None:
 
 def test_a_changed_policy_needs_a_new_version() -> None:
     # Experiments name the policy by this fingerprint. If it changes on purpose, raise POLICY_VERSION too.
-    assert policy_document()["version"] == 1
-    assert policy_fingerprint() == "565151e336d868123967648f6a710819fbf4e5bfaf284f79b77b081a857a2092"
+    assert policy_document()["version"] == 2
+    assert policy_fingerprint() == "07a5f52ccf38f76dcc8329cd0333d6aaff8f4a59cbf23d21f8370b9916f7e8b9"
 
 
 def test_a_query_needs_an_exact_moment_and_an_allowed_purpose() -> None:
@@ -617,22 +627,94 @@ def test_a_ground_before_and_after_a_move(league: Database) -> None:
 
 
 @pytest.mark.database
-def test_a_ground_that_needs_wikipedia_is_not_for_models(league: Database) -> None:
-    load(league, [SMITH, JONES])
+def test_only_a_ground_that_wikidata_dates_itself_is_for_models(league: Database) -> None:
+    revisions = count(2)
 
-    def ground(purpose: Operation) -> Answer[Any]:
+    def ground(link: dict[str, Any], result: str = "confirmed") -> Answer[Any]:
+        club = wd.item(CHELSEA_FC, {HOME_VENUE: [link], HEAD_COACH: [SMITH, JONES]}, next(revisions))
+        season = {"competition": "premier-league", "country": "ENG", "name": CHELSEA_FC, "seasons": [2024]}
+        checked = [] if result == "confirmed" else [season | {"result": result, "note": "Another ground"}]
         with league.connect() as connection:
-            query = Query(at(2024, 12, 14, 15), RECONSTRUCTED, purpose)
+            for table in ("home_ground_checks", "team_venue_versions", "team_venues"):
+                connection.execute(text(f"DELETE FROM {table}"))  # noqa: S608
+            connection.commit()
+        load(league, [SMITH, JONES], wd.review(exceptions=checked), items={CHELSEA: club})
+        with league.connect() as connection:
+            query = Query(at(2024, 12, 14, 15), RECONSTRUCTED, Operation.TRAIN)
             return History(connection, query).ground(match_id(connection, CHELSEA_FC, ARSENAL))
 
-    for purpose in (Operation.DERIVE, Operation.TRAIN):
-        assert ground(purpose).reasons == (Reason.SOURCE_NOT_ALLOWED,)
-    # Only the recorded permission decides, separately for each purpose.
-    execute(league, "UPDATE source_permissions SET decision = 'allowed' WHERE operation = 'derive'")
-    allowed = ground(Operation.DERIVE).value
-    assert allowed is not None
-    assert allowed.name == "Stamford Bridge"
-    assert ground(Operation.TRAIN).value is None
+    # The season's check confirms each of these. It neither qualifies nor disqualifies them.
+    dated = ground(claim("h1", "Q12", "1990"))
+    assert dated.value is not None
+    assert (dated.value.name, dated.reasons, dated.sources) == ("Stamford Bridge", (), ("wikidata",))
+    assert ground(claim("h2", "Q12", "1990", evidence="none")).value is not None
+    # It cannot replace the date that Wikidata does not have, or a second origin.
+    assert ground(claim("h3", "Q12")).reasons == (Reason.GROUND_UNDATED,)
+    assert ground(claim("h4", "Q12", "1990", evidence="wikipedia")).reasons == (Reason.ORIGIN_UNCLEAR,)
+    assert ground(claim("h5", "Q12", evidence="wikipedia")).reasons == (
+        Reason.GROUND_UNDATED,
+        Reason.ORIGIN_UNCLEAR,
+    )
+    # And it still shows that a statement is wrong, dated or not.
+    assert ground(claim("h6", "Q12", "1990"), "contradicted").reasons == (Reason.GROUND_UNKNOWN,)
+
+
+@pytest.mark.parametrize(
+    ("answer", "doubts"),
+    [
+        (VenueAnswer(VenueBasis.MATCH, 1, True, True, "none"), ()),
+        (VenueAnswer(VenueBasis.MATCH, 1, True, True, "wikipedia"), (GroundDoubt.ORIGIN,)),
+        (VenueAnswer(VenueBasis.DATED, 1, dated=True), (GroundDoubt.ORIGIN,)),  # not looked up is not "none"
+        (VenueAnswer(VenueBasis.SEASON_CHECK, 1, dated=True, evidence="referenced"), ()),
+        (VenueAnswer(VenueBasis.SEASON_CHECK, 1), (GroundDoubt.UNDATED,)),
+        (
+            VenueAnswer(VenueBasis.SEASON_CHECK, 1, evidence="wikipedia"),
+            (GroundDoubt.UNDATED, GroundDoubt.ORIGIN),
+        ),
+    ],
+)
+def test_what_rules_out_a_known_ground(answer: VenueAnswer, doubts: tuple[GroundDoubt, ...]) -> None:
+    assert ground_doubts(answer) == doubts
+
+
+@pytest.mark.database
+def test_values_that_come_from_wikipedia_only_are_left_out_one_by_one(league: Database) -> None:
+    place = claim("p", {"latitude": 51.5, "longitude": -0.1}, evidence="wikipedia")
+    size = claim("c", 40000.0, "2001", evidence="wikipedia")
+    club = wd.item(CHELSEA_FC, {HOME_VENUE: [claim("h", "Q12", "1990")], HEAD_COACH: [SMITH]})
+    ground = wd.item("Stamford Bridge", {COORDINATES: [place], CAPACITY: [size]})
+    load(league, [SMITH], items={CHELSEA: club, "Q12": ground})
+    with league.connect() as connection:
+        history = History(connection, Query(at(2024, 12, 14, 15), RECONSTRUCTED))
+        answer = history.ground(match_id(connection, CHELSEA_FC, ARSENAL))
+    assert answer.value is not None
+    assert (answer.value.name, answer.value.latitude, answer.value.capacity) == ("Stamford Bridge", None, None)
+    assert answer.status is Sufficiency.PARTIAL
+    assert answer.reasons == (Reason.POSITION_LEFT_OUT, Reason.CAPACITY_LEFT_OUT)
+
+
+@pytest.mark.database
+def test_a_manager_whose_only_origin_is_wikipedia_is_not_for_models(league: Database) -> None:
+    load(league, [SMITH, claim("j1", "Q101", "2024-11-01", evidence="wikipedia")])
+    assert manager(league, at(2024, 10, 1))[0] == "Ann Smith"
+    assert manager(league, at(2024, 12, 14)) == (None, None, (Reason.ORIGIN_UNCLEAR,))
+
+
+@pytest.mark.database
+def test_origins_that_were_not_kept_are_filled_in_and_nothing_else_changes(league: Database) -> None:
+    load(league, [SMITH, JONES])
+
+    def identity() -> str:
+        with league.connect() as connection:
+            return dataset_identity(connection).dataset_id
+
+    before = identity()
+    execute(league, "UPDATE venue_details SET position_evidence = NULL, opened_evidence = NULL")
+    execute(league, "UPDATE venue_names SET evidence = NULL")
+    execute(league, "UPDATE venue_capacities SET evidence = NULL")
+    assert identity() != before  # the origin is part of the data
+    load(league, [SMITH, JONES])
+    assert identity() == before
 
 
 @pytest.mark.database
@@ -730,7 +812,7 @@ def test_the_quality_report_names_what_is_left_out(league: Database) -> None:
         for lines in reports:
             write_quality(connection, lines.append, sample=2)
     assert (quality.matches, quality.usable[Use.TRAINING_LABEL], quality.usable[Use.TABLE]) == (6, 5, 6)
-    assert quality.grounds_for_models == 0  # all three grounds need Wikipedia
+    assert (quality.grounds, quality.grounds_for_models) == (6, 0)  # none of the links has a date
     assert reports[0] == reports[1]
     assert "  premier-league 2024 Everton FC v Arsenal FC: ruling" in reports[0]
     assert "  rulings: verified 1, reconstructed 0, unknown 0" in reports[0]
@@ -741,7 +823,7 @@ def test_the_quality_report_names_what_is_left_out(league: Database) -> None:
 
 # The dataset that the pinned files, the snapshot and the decisions give, in whatever database. A change of any
 # of them, or of the schema, gives another one: then update docs/historical-data-access.md too.
-DATASET = "d4dea6c2eb5f424d367184f288df0594487fb1f9d2979a2b2ddc00ddd6ac2603"
+DATASET = "ab995235b47a630f2dfcaef936df6d049d8f731496f894ecb7c006b93db3afee"
 
 # Everything public at or after a moment gets another content, and what can be removed is removed.
 CHANGE_THE_FUTURE = (
