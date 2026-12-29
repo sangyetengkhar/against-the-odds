@@ -13,7 +13,7 @@ exists only on local databases.
 | 4 | Managers and grounds from Wikidata, with their history, positions and what was known when | exists |
 | 5 | One way to ask what was known before a match, rules for what may be used, dataset identity, quality report ([historical data access](historical-data-access.md)) | exists |
 | 6 | The application's saved matches related to this data, and an internal way to read it ([application integration](application-integration.md)) | exists |
-| 7 | One safe load into production, rehearsed, and how to go back ([release](phase-1-release.md)) | prepared, not released |
+| 7 | One safe load into production, rehearsed, and how to go back ([release](phase-1-release.md)) | exists, not used: the release is put off until Phase 2 |
 
 Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League
 (without qualifying rounds), seasons 2021-22 to 2025-26, plus 2020-21 as a warm-up season.
@@ -36,7 +36,7 @@ Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champi
 | `data_sources`, `source_permissions` | Each source, its licence and origin, and a decision for each of five operations |
 | `source_revisions` | The exact file or response a fact came from: location, revision, SHA-256, retrieval time |
 | `ingestion_runs` | One row per committed or failed import |
-| `competitions`, `competition_external_ids` | The six competitions and their identifiers in each source |
+| `competitions`, `competition_external_ids` | The six competitions and their names in openfootball |
 | `seasons`, `stages`, `stage_outcomes` | Each season's phases with that season's own rules, and what each table position leads to |
 | `teams`, `team_names`, `team_external_ids` | Our teams, and how each source spells or numbers them |
 | `season_teams` | Which teams took part in which season; one row per competition |
@@ -123,8 +123,8 @@ contributing source to allow the operation.
 | Wikidata (CC0) | yes | yes | yes | yes | yes | Managers, grounds |
 | OpenLigaDB (ODbL) | yes | yes, separately | no | no | no | Checking other sources only |
 | Wikipedia (CC BY-SA) | read by hand | no | no | no | no | Checking other sources; only the page and the outcome are kept |
-| UEFA.com (its own terms) | no | two results entered by hand | not decided | no | no | Evidence that two results are wrong ([validation](football-data-validation.md#open-discrepancies)) |
-| football-data.org | yes | unknown | unknown | unknown | unknown | Blocked for this data until the provider answers |
+| UEFA.com (its own terms) | read by hand | no | not decided | no | no | Two match reports are linked, without their scores, because they contradict two results ([validation](football-data-validation.md#open-discrepancies)) |
+| football-data.org | yes | unknown | unknown | unknown | unknown | Blocked for this data until the provider answers: not even its numbers for the competitions are kept |
 
 openfootball also keeps files copied from OpenLigaDB. They are not imported, but agreement between
 those two sources must not be counted as independent confirmation.
@@ -254,7 +254,8 @@ winner, and results that contradict each other are reported as a problem instead
 later is removed (rulings are altered) and every table and tie must stay the same.
 
 `decisions.py` holds what was entered by hand, each with its reference: 12 points decisions, 7 rulings, the
-groups of 2023-24 from UEFA's draw, and 2 results on which UEFA contradicts the source. The points decisions
+groups of 2023-24 as drawn, and links to 2 match reports of UEFA that contradict the source, without their
+scores. Our own fixtures give the same eight groups; only their letters come from the draw. The points decisions
 agree with the final tables of all 30 league seasons. For rulings there is no complete list to compare with.
 
 ### Limits for backtesting

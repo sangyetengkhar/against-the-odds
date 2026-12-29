@@ -35,19 +35,22 @@ Follow-ups after the release: the login limit now counts each client separately 
 proxies, and team initials replaced the provider's crest images (both 26 December 2026). Football
 data synchronisation stays off until the usage rights are clear.
 
-## Phase 1: Football data infrastructure (built, not released)
+## Phase 1: Football data infrastructure (core complete; not released)
 
 Goal: reliable, well-licensed football data in PostgreSQL that later phases can build on.
 
-- Built ([summary](phase-1-summary.md)): the [football data foundation](football-data-foundation.md). Sources, permissions, season
+- All seven milestones of the core are complete ([summary](phase-1-summary.md)): the [football data foundation](football-data-foundation.md). Sources, permissions, season
   rules, team identity, historical fixtures, standings, ties, managers and grounds exist on local databases and were
   [validated](football-data-validation.md), and [historical data access](historical-data-access.md) answers what was
   known before a match. The application can read all of it internally; its pages and forecasts still use the saved
   matches ([how that changes](application-integration.md)).
-- Its release is prepared and rehearsed. The recommendation is to [release it](phase-1-release.md) together with the
-  first forecast that uses it.
-- Put off: the current season and synchronisation (rights), public pages for finished seasons, players, more work on
-  managers and grounds (Phase 2 first finds out whether they help).
+- Its [release](phase-1-release.md) is prepared and rehearsed, and put off: the data goes to production together with the
+  first forecast of Phase 2 that uses it. Production does not have it.
+- Put off: the current season and synchronisation, until a provider permits it or another source fits; players and
+  other advanced data; public pages or endpoints for finished seasons; more work on managers and grounds, until Phase 2
+  shows whether they help.
+- Limits that stay: two disputed results, one missing match, incomplete managers and grounds, and times that are mostly
+  reconstructed, so no backtest on this data is proven free of leakage ([known gaps](phase-1-summary.md#known-gaps)).
 - Build on openly licensed data first. Contacting football-data.org about its usage rights, API-Football
   and paid plans are postponed ([provider review](football-data-providers.md)). football-data.org stays
   the app's provider, unextended.

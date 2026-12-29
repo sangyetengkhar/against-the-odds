@@ -89,7 +89,7 @@ Why it can be trusted:
   migrations and of the imports are held, so neither can run at the same time.
 - **A known result.** `backend/app/canonical/expected_dataset.json` holds the number of rows of every table and the
   [identity](historical-data-access.md#naming-the-data-of-an-experiment) of the dataset. Any difference rolls back.
-- **Permissions.** Rows from a source that does not allow storing are refused.
+- **Permissions.** Rows from a source that does not allow storing are refused, without an exception.
 - **Users' data.** The transaction must not have written to `users`, `matches` or `predictions`. What users do at the same
   time is not affected.
 - **The release command's rules**: production settings from the environment only, verified TLS, the direct endpoint, an
@@ -107,7 +107,9 @@ The alternatives were weighed and left out:
 | A job in GitHub Actions | It would need production's credentials in GitHub |
 
 **The source files exist only on the owner's computer.** The openfootball files can be downloaded again at their pinned
-revisions. The Wikidata snapshot cannot: a new download gives today's statements. Keep a second copy of it.
+revisions. The Wikidata snapshot cannot: a new download gives today's statements. Since 29 December there is a second copy of it,
+checked byte for byte and used for the final rehearsal. Both copies are on the same computer, so its loss would take
+both: a copy on another disk is still missing.
 
 ## Rights
 
@@ -117,9 +119,9 @@ A permission for one use says nothing about another. For the rows that would be 
 | --- | ---: | --- | --- | --- | --- |
 | openfootball (CC0) | 24,276 | yes | yes | yes | yes |
 | Wikidata (CC0) | 4,399 | yes | yes | yes, by our rules for each statement | yes, the same |
-| The project's own decisions | 2 with a source entry; also the rules, rulings, permissions and checks | yes | yes | yes | yes |
-| UEFA (its own terms) | 6: two results as evidence of a conflict, their two pages and two open issues | the project's own decision for these two | not decided | no | no |
-| football-data.org | 6: its public numbers for the competitions, entered by hand | not stated | not stated | not stated | not stated |
+| The project's own decisions | 6 with a source entry (three open issues and their links); also the rules, rulings, permissions and checks | yes | yes | yes | yes |
+| UEFA (its own terms) | 0 | no | not decided | no | no |
+| football-data.org | 0 | not stated | not stated | not stated | not stated |
 | Wikipedia, OpenLigaDB | 0 | no / yes, separately | no | no | no |
 
 Rows without a source of their own (teams, fixtures, managers and so on) belong to rows in the table.
@@ -127,10 +129,12 @@ Rows without a source of their own (teams, fixtures, managers and so on) belong 
 - **Wikipedia:** no sentence, name, date or number was copied. What is kept are 62 links to season pages, and for 782
   team-seasons whether the page confirms our ground. 657 values are marked as coming from Wikipedia *according to
   Wikidata*; they are Wikidata's statements, and no model may use them.
-- **UEFA:** its terms allow private viewing only. The two results were accepted as evidence for a local database.
-  **Decide again before they go to production.** Without them the matches could be marked as disputed with a link only.
-- **football-data.org:** the six numbers relate the saved matches to the competitions. The application itself has used
-  one of them since version 1. No match, name or result of this provider is in the canonical tables.
+- **UEFA:** its terms allow private viewing only. Two results that had been entered by hand as evidence were removed on 29
+  December 2026. The project's own note remains: these two matches are disputed, with a link to each report. The groups
+  of 2023-24 were entered as UEFA drew them; our fixtures give the same groups without it, except for their letters.
+  UEFA's regulations are linked as the evidence for rules.
+- **football-data.org:** its numbers for the six competitions were removed too, because its terms do not say that they may be
+  stored. The saved matches need only the Premier League's, which the application's configuration has had since version 1.
 - **People:** 575 coaches with name, Wikidata number, clubs and dates of appointment. No birth dates, no pictures.
 - Nothing becomes public with this release. Showing any of it is a separate decision for each source.
 
@@ -141,6 +145,7 @@ This is a record of the project's decisions, not legal advice.
 On a disposable PostgreSQL 18 server that accepts only verified TLS, with synthetic accounts, matches and predictions, starting
 from production's state: the version of `main`, its schema at `0001_baseline`. All 109 checks passed, and all three with
 visitors during the real upgrade and load ([tools](../backend/tests/release_rehearsal/README.md)).
+Everything was repeated with the final dataset, after the corrections of the same day, with the same results.
 
 | Rehearsed | Result |
 | --- | --- |
@@ -151,7 +156,7 @@ visitors during the real upgrade and load ([tools](../backend/tests/release_rehe
 | Load before the upgrade, or with another confirmation | refused |
 | Load killed, stopped with Ctrl-C, connection closed by the server, database server crashed | nothing stored; users unaffected; the next load works |
 | Connection silent in the middle of a load | a second load is refused; the server ends the first by itself |
-| Load, with visitors | 43,836 rows, the expected dataset; their slowest request 70 ms |
+| Load, with visitors | 43,828 rows, the expected dataset; their slowest request 70 ms |
 | Load again | nothing written |
 | One score changed by hand | `verify` reports it, and a load over it is refused |
 | Accounts, matches, predictions and their sequences after every step | unchanged |
@@ -198,7 +203,7 @@ line or a chat.
 
 Before:
 
-1. [ ] **O** Decide on UEFA's two results ([rights](#rights)).
+1. [x] **O** Decide on UEFA's two results: removed on 29 December 2026 ([rights](#rights)).
 2. [ ] **C** `develop` is green, contains `main`, and holds the improvement that is the reason for the release.
 3. [ ] **C** If data, decisions, rules or schema changed: a new `expected_dataset.json`, and the rehearsal again.
 4. [ ] **C** `check` and `load` on the disposable server with the files that will be used.

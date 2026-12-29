@@ -4,7 +4,8 @@ Phase 1 gave the project its own football data: six completed seasons of six com
 what was known when. It exists on local databases. **The live application does not use it, and production does not have
 it** ([why, and how it could get there](phase-1-release.md)).
 
-State: 29 December 2026.
+State: 29 December 2026. The seven milestones of the core are complete, and a release is prepared and rehearsed. The release
+itself is put off until Phase 2 has a forecast that uses the data.
 
 ## Milestones
 
@@ -30,13 +31,13 @@ State: 29 December 2026.
 
 ## The dataset
 
-`ab995235b47a630f2dfcaef936df6d049d8f731496f894ecb7c006b93db3afee`: 43,836 rows, schema `0007`, policy 2, query version 2.
+`df325be979f93e6e43a0939e1f8d6a4c31e78cd9dc65af8621b6816d8b703481`: 43,828 rows, schema `0007`, policy 2, query version 2.
 
 | | Rows | | Rows |
 | --- | ---: | --- | ---: |
 | Competitions / seasons / stages | 6 / 36 / 62 | Managers / appointments / statements | 575 / 979 / 1,434 |
 | Teams / team-seasons | 177 / 782 | Grounds / team-ground links / statements | 182 / 184 / 358 |
-| Fixtures / schedules / results | 11,612 / 11,612 / 11,624 | Names / capacities of grounds | 621 / 211 |
+| Fixtures / schedules / results | 11,612 / 11,612 / 11,622 | Names / capacities of grounds | 621 / 211 |
 | Rule evidence | 308 | Home ground checks | 782 |
 | Points decisions / rulings / groups | 12 / 7 / 32 | Source revisions / open issues | 681 / 31 |
 
@@ -45,8 +46,8 @@ State: 29 December 2026.
 | openfootball (CC0) | 36 season files and one supplement, revision and SHA-256 each | stored, shown, used for forecasts and training |
 | Wikidata (CC0) | one snapshot of 28 December 2026 (UTC), SHA-256; 641 items with their revision | the same, by our rules for each statement |
 | Wikipedia, OpenLigaDB | nothing imported | used to check only |
-| UEFA | two results as evidence | neither used for forecasts nor for training |
-| football-data.org | six competition numbers | undecided; nothing else is kept here |
+| UEFA | nothing imported; two match reports linked | read to check only |
+| football-data.org | nothing | undecided |
 
 ## Quality
 
