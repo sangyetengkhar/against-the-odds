@@ -12,6 +12,7 @@ on local databases.
 | 3 | Standings, two-legged ties, points deductions, rules checked against official regulations, results checked against independent sources ([results](football-data-validation.md)) | exists |
 | 4 | Managers and grounds from Wikidata, with their history, positions and what was known when | exists |
 | 5 | One way to ask what was known before a match, rules for what may be used, dataset identity, quality report ([historical data access](historical-data-access.md)) | exists |
+| 6 | The application's saved matches related to this data, and an internal way to read it ([application integration](application-integration.md)) | exists |
 
 Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League
 (without qualifying rounds), seasons 2021-22 to 2025-26, plus 2020-21 as a warm-up season.
@@ -223,13 +224,10 @@ import never creates or merges a team by itself: a name that is not in the list 
 
 ### The application's matches
 
-`python -m app.canonical.report` compares the database with the manifest and computes, without storing
-anything, which existing `matches` have a canonical fixture. A match is linked by competition, season
-and the exact names of both teams, or not at all. The saved matches belong to 2026-27 and the import
-ends with 2025-26, so none has a fixture yet. Of their 20 teams, 4 have exactly the same name here, 14
-differ only by an "FC" or "AFC" and need a reviewed spelling before they can be linked, and 2 (Coventry
-City and Hull City) played in none of the imported seasons. football-data.org's identifiers are not stored here,
-because its permission to store is `unknown`.
+The saved `matches` belong to 2026-27 and the import ends with 2025-26, so none has a fixture here. Which of our teams they mean,
+and how the application moves from one record to the other, is described in
+[From saved matches to canonical data](application-integration.md). football-data.org's identifiers are not stored here, because its
+permission to store is `unknown`.
 
 ## Standings and ties
 

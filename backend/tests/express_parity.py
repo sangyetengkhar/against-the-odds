@@ -23,8 +23,9 @@ def start_protected_lifecycle(settings: Settings) -> ProtectedTestDatabase:
     """Starts a protected lifecycle for a standalone comparison.
 
     The previous standalone test has closed its connections, but PostgreSQL can list a closing
-    session for a few milliseconds longer, and the guard refuses while any other session is
-    listed. Each attempt runs every check again; only that one refusal is retried, briefly.
+    session for a few milliseconds longer, or be cleaning up after a large import, and the guard
+    refuses while any other session is listed. Each attempt runs every check again; only that one
+    refusal is retried, briefly.
     """
     for attempt in range(1, START_ATTEMPTS + 1):
         lifecycle = ProtectedTestDatabase(settings)

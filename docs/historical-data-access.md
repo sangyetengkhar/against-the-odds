@@ -2,7 +2,8 @@
 
 How later forecasts, models and experiments read the [football data foundation](football-data-foundation.md):
 what was known before a match, how good that information is, and how to name the exact data that was used.
-Nothing here predicts anything, and the live application does not use it.
+Nothing here predicts anything, and the live application does not use it. The application's own way in is
+`app/historical/` ([From saved matches to canonical data](application-integration.md)).
 
 | Module (`backend/app/canonical/`) | Purpose |
 | --- | --- |

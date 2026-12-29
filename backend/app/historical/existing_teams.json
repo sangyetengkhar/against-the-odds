@@ -1,0 +1,37 @@
+{
+  "description": "Which of our teams the application's own matches mean. A person decided each entry; docs/application-integration.md says how. It holds spellings only, never the provider's identifiers.",
+  "reviewedOn": "2026-12-28",
+  "provider": "football-data",
+  "teams": [
+    { "country": "ENG", "spelling": "AFC Bournemouth", "team": "AFC Bournemouth" },
+    { "country": "ENG", "spelling": "Arsenal", "team": "Arsenal FC" },
+    { "country": "ENG", "spelling": "Aston Villa", "team": "Aston Villa FC" },
+    { "country": "ENG", "spelling": "Brentford", "team": "Brentford FC" },
+    { "country": "ENG", "spelling": "Brighton & Hove Albion", "team": "Brighton & Hove Albion FC" },
+    { "country": "ENG", "spelling": "Chelsea", "team": "Chelsea FC" },
+    { "country": "ENG", "spelling": "Crystal Palace", "team": "Crystal Palace FC" },
+    { "country": "ENG", "spelling": "Everton", "team": "Everton FC" },
+    { "country": "ENG", "spelling": "Fulham", "team": "Fulham FC" },
+    { "country": "ENG", "spelling": "Ipswich Town", "team": "Ipswich Town FC" },
+    { "country": "ENG", "spelling": "Leeds United", "team": "Leeds United FC" },
+    { "country": "ENG", "spelling": "Liverpool", "team": "Liverpool FC" },
+    { "country": "ENG", "spelling": "Manchester City", "team": "Manchester City FC" },
+    { "country": "ENG", "spelling": "Manchester United", "team": "Manchester United FC" },
+    { "country": "ENG", "spelling": "Newcastle United", "team": "Newcastle United FC" },
+    { "country": "ENG", "spelling": "Nottingham Forest", "team": "Nottingham Forest FC" },
+    { "country": "ENG", "spelling": "Sunderland", "team": "Sunderland AFC" },
+    { "country": "ENG", "spelling": "Tottenham Hotspur", "team": "Tottenham Hotspur FC" }
+  ],
+  "withoutTeam": [
+    {
+      "country": "ENG",
+      "spelling": "Coventry City",
+      "reason": "Played in none of the imported competitions from 2020-21 to 2025-26, so there is no team to link"
+    },
+    {
+      "country": "ENG",
+      "spelling": "Hull City",
+      "reason": "Played in none of the imported competitions from 2020-21 to 2025-26, so there is no team to link"
+    }
+  ]
+}

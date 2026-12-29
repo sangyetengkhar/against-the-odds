@@ -8,7 +8,8 @@ order when it stops:
 2. the database (one engine, from app.db.engine; creating it opens no connection),
 3. the HTTP client for the football providers (one httpx2 client; it connects on first use),
 4. the football service (no provider request and no database query at creation),
-5. the authentication service and the login rate limiter (in memory).
+5. the historical football data (internal, no route uses it; no database query at creation),
+6. the authentication service and the login rate limiter (in memory).
 
 Startup therefore opens no database connection and sends no provider request. Resources passed
 in by the caller (the protected test database, a client with a mock transport) belong to the
@@ -42,6 +43,7 @@ from app.db.engine import Database, open_application_database
 from app.football.http import create_http_client
 from app.football.rate_limiter import wall_clock_ms
 from app.football.service import DatabaseMatchRepository, FootballService
+from app.historical.service import HistoricalData
 
 logger = logging.getLogger("app.api")
 
@@ -53,6 +55,7 @@ class ApiResources:
     settings: Settings
     database: Database
     football: FootballService
+    history: HistoricalData
     clock: Clock  # Date.now(): milliseconds since the epoch
     monotonic: Clock  # seconds, for the uptime
     started_at: float  # monotonic() when the application started
@@ -90,7 +93,8 @@ def open_resources(
     stack.callback(_close_safely, "football service", football.close)
     auth = AuthService(database, tokens)
     limiter = FixedWindowRateLimiter(clock=clock)
-    return ApiResources(settings, database, football, clock, monotonic, monotonic(), tokens, auth, limiter)
+    history = HistoricalData(database)
+    return ApiResources(settings, database, football, history, clock, monotonic, monotonic(), tokens, auth, limiter)
 
 
 def token_service(settings: Settings, clock: Clock) -> TokenService:
