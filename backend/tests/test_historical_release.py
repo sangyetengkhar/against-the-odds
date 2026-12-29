@@ -169,10 +169,23 @@ def _other_value(connection: Connection) -> None:
     connection.execute(text("UPDATE competitions SET name = 'Other' WHERE key = 'premier-league'"))
 
 
-def _forbidden_source(connection: Connection) -> None:
+def _revision_of(source: str) -> Callable[[Connection], None]:
+    def add(connection: Connection) -> None:
+        connection.execute(
+            text("INSERT INTO source_revisions (source_id, locator, revision, content_sha256, licence_name,"
+                 " retrieved_at) SELECT id, 'page', '1', repeat('a', 64), 'none', now() FROM data_sources"
+                 " WHERE key = :source"),
+            {"source": source},
+        )  # fmt: skip
+
+    return add
+
+
+def _provider_number(connection: Connection) -> None:
     connection.execute(
-        text("INSERT INTO source_revisions (source_id, locator, revision, content_sha256, licence_name, retrieved_at)"
-             " SELECT id, 'page', '1', repeat('a', 64), 'none', now() FROM data_sources WHERE key = 'wikipedia'")
+        text("INSERT INTO competition_external_ids (source_id, external_id, competition_id)"
+             " SELECT d.id, '1', c.id FROM data_sources d, competitions c"
+             " WHERE d.key = 'football-data-org' AND c.key = 'premier-league'")
     )  # fmt: skip
 
 
@@ -186,7 +199,9 @@ def _user(connection: Connection) -> None:
     [
         (_extra_team, "teams: 1 rows instead of 0"),
         (_other_value, "dataset "),
-        (_forbidden_source, "source_revisions: 1 rows from wikipedia, which does not allow storing"),
+        (_revision_of("wikipedia"), "source_revisions: 1 rows from wikipedia, which does not allow storing"),
+        (_revision_of("uefa"), "source_revisions: 1 rows from uefa, which does not allow storing"),
+        (_provider_number, "competition_external_ids: 1 rows from football-data-org, which does not allow storing"),
         (_user, "rows of users, matches or predictions were written"),
     ],
 )
@@ -252,5 +267,10 @@ def test_the_complete_load(empty: Database) -> None:
     lines: list[str] = []
     assert run_load(empty, sources, read_expected(), apply=True, out=lines.append) == 0
     assert run_verify(empty, read_expected(), lines.append) == 0
+    with empty.connect() as connection:
+        # The project's own decisions beside two sources in the public domain: nothing of UEFA or football-data.org.
+        assert set(release.rows_by_source(connection)) == {"openfootball", "wikidata", "project"}
+        origins = "SELECT DISTINCT d.key FROM fixture_results r JOIN data_sources d ON d.id = r.source_id"
+        assert connection.execute(text(origins)).scalars().all() == ["openfootball"]
     assert run_load(empty, sources, read_expected(), apply=True, out=lines.append) == 0
     assert lines[-1] == "nothing to do: the dataset is already there"

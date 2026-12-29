@@ -1,15 +1,15 @@
 {
-  "dataset": "ab995235b47a630f2dfcaef936df6d049d8f731496f894ecb7c006b93db3afee",
+  "dataset": "df325be979f93e6e43a0939e1f8d6a4c31e78cd9dc65af8621b6816d8b703481",
   "schema": "0007_statement_origin",
   "rows": {
     "appointment_versions": 1434,
     "appointments": 979,
-    "competition_external_ids": 12,
+    "competition_external_ids": 6,
     "competitions": 6,
     "data_issues": 31,
     "data_sources": 7,
     "fixture_events": 0,
-    "fixture_results": 11624,
+    "fixture_results": 11622,
     "fixture_rulings": 7,
     "fixture_schedules": 11612,
     "fixture_venues": 5,

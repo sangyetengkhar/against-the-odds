@@ -23,17 +23,14 @@ from sqlalchemy import Connection, text
 from app.canonical.availability import Availability
 from app.canonical.command import run_command
 from app.canonical.decisions import ALL_DECISIONS, Decisions, MatchEvents, MissingMatch, Report, Ruling, Team
-from app.canonical.fixtures import RESULT, Revision, record_facts, result_observation, schedule_observation
 from app.canonical.identity import TeamReference, resolve_team
 from app.canonical.ingestion import ImportResult, IngestionError, run_import
 from app.canonical.load_reference import SOURCE, refuse_unexpected, save_row
 from app.canonical.openfootball import SOURCE as OPENFOOTBALL
-from app.canonical.sources import Operation, require_permission
 from app.config import Settings
 from app.db.engine import Database
 
 JOB: Final = "decisions"
-UEFA: Final = "uefa"  # its two results are evidence only; see its permissions in reference.py
 
 _EVENTS: Final = text("SELECT fixture_id, event FROM fixture_events")
 
@@ -121,8 +118,6 @@ def _load(connection: Connection, result: ImportResult, decisions: Decisions) ->
         )
     refuse_unexpected(connection, "stage_groups", "stage_id", {}, grouped)
 
-    if decisions.reports:
-        require_permission(connection, Operation.STORE, [UEFA])
     for report in decisions.reports:
         _record_report(connection, result, report)
 
@@ -167,52 +162,25 @@ def _team(connection: Connection, season_id: int, team: Team) -> int:
 
 
 def _record_report(connection: Connection, result: ImportResult, report: Report) -> None:
-    stage_id, season_id, zone = _stage(connection, report.competition, report.start_year, report.stage)
+    """The link and what differs, never the organiser's score: no permission to store it (see reference.py)."""
+    stage_id, season_id, _ = _stage(connection, report.competition, report.start_year, report.stage)
     fixture_id = _fixture(connection, stage_id, season_id, report)
-    kickoff = connection.execute(
-        text("""
-            SELECT kickoff_date, kickoff_time FROM fixture_schedules WHERE fixture_id = :id AND accepted
-            ORDER BY id DESC LIMIT 1
-        """),
-        {"id": fixture_id},
-    ).one()
-    schedule = schedule_observation(
-        day=kickoff.kickoff_date,
-        clock=kickoff.kickoff_time,
-        carried=False,
-        time_zone=zone,
-        round_label=None,
-        matchday=None,
-        group_label=None,
-    )
-    observation = result_observation(
-        "played",
-        schedule,
-        time_zone=zone,
-        half_time=report.half_time,
-        full_time=report.full_time,
-        extra_time=report.extra_time,
-    )
-    facts = (report.home, report.away, report.half_time, report.full_time, report.extra_time)
-    revision = _entry_revision(connection, result, facts, report.reference_url, UEFA)
-    record_facts(connection, result, RESULT, revision, season_id, {fixture_id: observation})
-    decided = connection.execute(
-        text("""
-            UPDATE data_issues SET decision = :decision, decided_on = :decided_on
-            WHERE source_revision_id = :revision AND kind = 'conflict' AND resolved_at IS NULL
-              AND (decision, decided_on) IS DISTINCT FROM (:decision, :decided_on)
-        """),
-        {"decision": report.decision, "decided_on": report.decided_on, "revision": revision.id},
-    )
-    result.updated += decided.rowcount
+    facts = (report.competition, report.start_year, report.home, report.away, report.detail)
+    revision = _entry_revision(connection, result, facts, report.reference_url)
+    key = {"season_id": season_id, "source_revision_id": revision, "kind": "conflict"}
+    values = {
+        "fixture_id": fixture_id,
+        "detail": report.detail,
+        "decision": report.decision,
+        "decided_on": report.decided_on,
+    }
+    save_row(connection, result, "data_issues", key, values, returning="id")
 
 
-def _entry_revision(
-    connection: Connection, result: ImportResult, content: object, reference_url: str, source: str
-) -> Revision:
+def _entry_revision(connection: Connection, result: ImportResult, content: object, reference_url: str) -> int:
     """The entry itself is the content: the page behind it is not kept."""
     digest = sha256(repr(content).encode()).hexdigest()
-    parameters = {"source": source, "locator": reference_url, "sha256": digest}
+    parameters = {"source": SOURCE, "locator": reference_url, "sha256": digest}
     added = connection.execute(
         text("""
             INSERT INTO source_revisions (source_id, locator, revision, content_sha256, licence_name, retrieved_at)
@@ -224,14 +192,14 @@ def _entry_revision(
     if added:
         result.inserted += 1
         result.inserted_by_table["source_revisions"] += 1
-    row = connection.execute(
+    revision_id: int = connection.execute(
         text("""
-            SELECT r.id, r.source_id, r.retrieved_at FROM source_revisions r JOIN data_sources d ON d.id = r.source_id
+            SELECT r.id FROM source_revisions r JOIN data_sources d ON d.id = r.source_id
             WHERE d.key = :source AND r.locator = :locator AND r.revision = :sha256
         """),
         parameters,
-    ).one()
-    return Revision(row.id, row.source_id, source, reference_url, row.retrieved_at, may_be_accepted=False)
+    ).scalar_one()
+    return revision_id
 
 
 def _record_events(connection: Connection, result: ImportResult, match: MatchEvents) -> set[tuple[int, str]]:
@@ -257,9 +225,9 @@ def _record_events(connection: Connection, result: ImportResult, match: MatchEve
 def _record_missing(connection: Connection, result: ImportResult, match: MissingMatch) -> None:
     _, season_id, _ = _stage(connection, match.competition, match.start_year, "regular-season")
     revision = _entry_revision(
-        connection, result, (match.competition, match.start_year, match.detail), match.reference_url, SOURCE
+        connection, result, (match.competition, match.start_year, match.detail), match.reference_url
     )
-    key = {"season_id": season_id, "source_revision_id": revision.id, "kind": "missing_match"}
+    key = {"season_id": season_id, "source_revision_id": revision, "kind": "missing_match"}
     values = {"detail": match.detail, "decision": match.decision, "decided_on": match.decided_on}
     save_row(connection, result, "data_issues", key, values, returning="id")
 

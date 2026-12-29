@@ -29,10 +29,14 @@ from typing import Any, Final
 from sqlalchemy import Connection, text
 
 from app.canonical.identity import clean_name
+from app.config import COMPETITION_IDS
 
-# The provider in `matches` -> its key among the canonical sources. The fictional fixtures and the retired
-# api-football rows are not here: they are never linked with real history.
-SOURCE_OF_PROVIDER: Final[Mapping[str, str]] = {"football-data": "football-data-org"}
+# The provider in `matches` -> its number of a competition (league_id) -> ours. Only the competition the application
+# is configured for, with the number it already uses: the canonical data holds none of the provider's numbers. The
+# fictional fixtures and the retired api-football rows are not here: they are never linked with real history.
+COMPETITIONS_OF_PROVIDER: Final[Mapping[str, Mapping[int, str]]] = {
+    "football-data": {COMPETITION_IDS["PL"]: "premier-league"}
+}
 
 type Spelling = tuple[str, str]  # country, name
 
@@ -47,7 +51,7 @@ class TeamStatus(StrEnum):
 class MatchStatus(StrEnum):
     LINKED = "linked"
     PROVIDER_NOT_LINKED = "provider_not_linked"  # fictional matches, or a provider no longer used
-    COMPETITION_NOT_IMPORTED = "competition_not_imported"
+    COMPETITION_NOT_LINKED = "competition_not_linked"
     SEASON_NOT_IMPORTED = "season_not_imported"
     TEAM_NOT_LINKED = "team_not_linked"
     NO_FIXTURE = "no_fixture"
@@ -111,7 +115,7 @@ def parse_reviewed_teams(document: Mapping[str, Any]) -> ReviewedTeams:
     spellings = [spelling for spelling, _value in [*linked, *without]]
     if len(set(spellings)) != len(spellings):
         raise ReviewError("A spelling is listed twice")
-    if document["provider"] not in SOURCE_OF_PROVIDER:
+    if document["provider"] not in COMPETITIONS_OF_PROVIDER:
         raise ReviewError(f"Unknown provider {document['provider']!r}")
     return ReviewedTeams(document["provider"], dict(linked), dict(without))
 
@@ -122,9 +126,7 @@ _SAVED_TEAMS: Final = text("""
     SELECT DISTINCT side.external_id, side.name, c.country_code
     FROM matches m
     CROSS JOIN LATERAL (VALUES (m.home_team_id, m.home_team), (m.away_team_id, m.away_team)) AS side (external_id, name)
-    LEFT JOIN data_sources d ON d.key = :source
-    LEFT JOIN competition_external_ids x ON x.source_id = d.id AND x.external_id = m.league_id::text
-    LEFT JOIN competitions c ON c.id = x.competition_id
+    LEFT JOIN competitions c ON c.key = CAST(:competitions AS jsonb) -> m.provider ->> m.league_id::text
     WHERE m.provider = :provider
     ORDER BY side.external_id, side.name
 """)
@@ -136,7 +138,7 @@ def team_identities(
     connection: Connection, provider: str, *, reviewed: ReviewedTeams | None = None
 ) -> dict[int, TeamIdentity]:
     """Every team in the provider's saved matches, by the provider's id. Empty for a provider without links."""
-    if provider not in SOURCE_OF_PROVIDER:
+    if provider not in COMPETITIONS_OF_PROVIDER:
         return {}
     review = reviewed or read_reviewed_teams()
     if review.provider != provider:
@@ -147,7 +149,7 @@ def team_identities(
     decided = _reviewed_ids(connection, review)
 
     spellings: defaultdict[int, set[tuple[str | None, str]]] = defaultdict(set)
-    parameters = {"provider": provider, "source": SOURCE_OF_PROVIDER[provider]}
+    parameters = {"provider": provider, "competitions": json.dumps(COMPETITIONS_OF_PROVIDER)}
     for external_id, name, country in connection.execute(_SAVED_TEAMS, parameters):
         spellings[external_id].add((country, clean_name(name)))
     found = {
@@ -201,9 +203,7 @@ _MATCHES: Final = text("""
     SELECT m.id, m.provider, m.home_team_id, m.away_team_id, m.kickoff_at, m.season AS start_year,
            c.key AS competition, s.id AS season_id
     FROM matches m
-    LEFT JOIN data_sources d ON d.key = CAST(:sources AS jsonb) ->> m.provider
-    LEFT JOIN competition_external_ids x ON x.source_id = d.id AND x.external_id = m.league_id::text
-    LEFT JOIN competitions c ON c.id = x.competition_id
+    LEFT JOIN competitions c ON c.key = CAST(:competitions AS jsonb) -> m.provider ->> m.league_id::text
     LEFT JOIN seasons s ON s.competition_id = c.id AND s.start_year = m.season
     WHERE CAST(:match_id AS integer) IS NULL OR m.id = :match_id
     ORDER BY m.id
@@ -221,7 +221,7 @@ def match_identities(
     connection: Connection, match_id: int | None = None, *, reviewed: ReviewedTeams | None = None
 ) -> list[MatchIdentity]:
     """All saved matches, or the one with that id (an empty list if there is none), in the order of their ids."""
-    parameters = {"sources": json.dumps(dict(SOURCE_OF_PROVIDER)), "match_id": match_id}
+    parameters = {"competitions": json.dumps(COMPETITIONS_OF_PROVIDER), "match_id": match_id}
     matches = connection.execute(_MATCHES, parameters).all()
     teams = {
         provider: team_identities(connection, provider, reviewed=reviewed)
@@ -246,7 +246,7 @@ def _match_identity(
         return MatchIdentity(match.id, status, home, away, match.competition, match.start_year, **more)
 
     if match.competition is None:
-        return identity(MatchStatus.COMPETITION_NOT_IMPORTED)
+        return identity(MatchStatus.COMPETITION_NOT_LINKED)
     if match.season_id is None:
         return identity(MatchStatus.SEASON_NOT_IMPORTED)
     if home.team_id is None or away.team_id is None:

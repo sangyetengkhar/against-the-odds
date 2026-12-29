@@ -261,7 +261,7 @@ def test_which_saved_matches_have_a_fixture(history: Database) -> None:
             save(connection, chelsea, arsenal): (MatchStatus.NO_FIXTURE, None),  # the return match is another match
             save(connection, fulham, (1076, "Coventry City")): (MatchStatus.TEAM_NOT_LINKED, None),
             save(connection, arsenal, chelsea, season=2026): (MatchStatus.SEASON_NOT_IMPORTED, None),
-            save(connection, arsenal, chelsea, league=9999): (MatchStatus.COMPETITION_NOT_IMPORTED, None),
+            save(connection, arsenal, chelsea, league=9999): (MatchStatus.COMPETITION_NOT_LINKED, None),
             save(connection, arsenal, chelsea, provider="fixtures"): (MatchStatus.PROVIDER_NOT_LINKED, None),
             save(connection, arsenal, chelsea, provider="api-football", league=39): (
                 MatchStatus.PROVIDER_NOT_LINKED,

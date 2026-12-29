@@ -142,8 +142,8 @@ def test_every_source_states_a_decision_for_every_operation() -> None:
         assert sources["openligadb"].permissions[operation][0] is Decision.DENIED
         assert sources["football-data-org"].permissions[operation][0] is Decision.UNKNOWN
     assert sources["football-data-org"].permissions[Operation.STORE][0] is Decision.UNKNOWN
-    # Two results are kept as evidence of a conflict; nothing may be collected or computed from UEFA's pages.
-    for operation in (Operation.COLLECT, Operation.DERIVE, Operation.TRAIN):
+    # UEFA's match reports are linked where they contradict a result, and nothing of them may be kept or used.
+    for operation in (Operation.COLLECT, Operation.STORE, Operation.DERIVE, Operation.TRAIN):
         assert sources["uefa"].permissions[operation][0] is Decision.DENIED
     assert "CC0" not in sources["uefa"].licence_name
     # Wikipedia only confirms or contradicts: no value comes from it, and nothing may be computed from it.

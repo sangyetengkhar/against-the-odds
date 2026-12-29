@@ -70,9 +70,6 @@ from app.db.release import (
 )
 
 _LOG: Final = "ingestion_runs"  # when imports ran: not part of the dataset
-# The provider's public numbers for the six competitions, entered by hand: they relate the application's saved
-# matches to the competitions. Nothing else of this source is kept, because it does not say that it may be.
-_WITHOUT_PERMISSION: Final = frozenset({("competition_external_ids", "football-data-org")})
 
 Out = Callable[[str], None]
 
@@ -192,7 +189,7 @@ def not_storable(connection: Connection) -> list[str]:
         f"{table}: {count} rows from {source}, which does not allow storing"
         for source, tables in sorted(rows_by_source(connection).items())
         for table, count in sorted(tables.items())
-        if source not in allowed and (table, source) not in _WITHOUT_PERMISSION
+        if source not in allowed
     ]
 
 
