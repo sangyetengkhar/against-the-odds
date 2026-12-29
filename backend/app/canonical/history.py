@@ -53,7 +53,7 @@ from app.canonical.venues import VenueAnswer, VenueBasis, fixture_ground, home_g
 from app.canonical.wikidata import DateRange
 
 # Raise it when the same data and query give another answer than before (experiments record it).
-QUERY_VERSION: Final = 2
+QUERY_VERSION: Final = 3
 
 
 class CutoffError(ValueError):
@@ -84,6 +84,7 @@ class Reason(StrEnum):
     ORIGIN_UNCLEAR = "origin_unclear"  # the source names only Wikipedia as the statement's origin
     POSITION_LEFT_OUT = "position_left_out"  # the same, for the coordinates only
     CAPACITY_LEFT_OUT = "capacity_left_out"
+    GROUPS_NOT_KNOWN = "groups_not_known"  # not named by the source, nor shown by the matches so far
     SOURCE_NOT_ALLOWED = "source_not_allowed"
 
 
@@ -338,15 +339,18 @@ class History:
     def standings(self, competition: str, start_year: int) -> Answer[tuple[Table, ...]]:
         """One table per league stage or group, with the points decisions that applied and were public."""
         tables = standings_as_of(self._connection, competition, start_year, as_of=self._moment, mode=self._mode)
+        without_group = self._season_teams(competition, start_year) - {
+            r.team_id for table in tables for r in table.rows
+        }
         if not tables:
-            return _insufficient(Reason.NO_FACTS)
+            return _insufficient(Reason.GROUPS_NOT_KNOWN if without_group else Reason.NO_FACTS)
         matches = self.season_matches(competition, start_year)
         sources = set(matches.sources)
         if any(row.adjustment for table in tables for row in table.rows):
             sources.add("project")
         if Reason.SOURCE_NOT_ALLOWED in matches.reasons or not self._may_use(sources):
             return _insufficient(Reason.SOURCE_NOT_ALLOWED)
-        reasons = []
+        reasons = [Reason.GROUPS_NOT_KNOWN] if without_group else []
         if any(table.status is TableStatus.INCOMPLETE or table.awaiting_ruling for table in tables):
             reasons.append(Reason.RESULT_MISSING)
         stages = {table.stage for table in tables}

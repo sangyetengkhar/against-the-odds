@@ -1,5 +1,5 @@
 {
-  "dataset": "df325be979f93e6e43a0939e1f8d6a4c31e78cd9dc65af8621b6816d8b703481",
+  "dataset": "d515a4efcfc0134a8f71013232497dc59b91fe3d7492b2c563a688c56b6d717a",
   "schema": "0007_statement_origin",
   "rows": {
     "appointment_versions": 1434,
@@ -21,7 +21,7 @@
     "seasons": 36,
     "source_permissions": 35,
     "source_revisions": 681,
-    "stage_groups": 32,
+    "stage_groups": 0,
     "stage_outcomes": 151,
     "stage_rule_evidence": 308,
     "stages": 62,

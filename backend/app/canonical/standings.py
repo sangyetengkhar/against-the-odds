@@ -24,7 +24,7 @@ from app.canonical.fixtures import ResultBasis, current_season_fixtures, result_
 
 
 class StandingsError(RuntimeError):
-    """The stored data cannot give a table: the groups of a group stage are not known."""
+    """The stored data cannot give a table: the groups of a group stage do not fit its format."""
 
 
 # ---- the arithmetic ----
@@ -280,10 +280,29 @@ class TableStatus(StrEnum):
     INCOMPLETE = "incomplete"  # a result that was due is missing: positions may be wrong
 
 
+class GroupBasis(StrEnum):
+    STATED = "stated"  # the source names the group of each match
+    DERIVED = "derived"  # it does not: teams that meet in the group stage are one group
+
+
+def derived_groups(matches: Iterable[tuple[int, int]], size: int) -> list[frozenset[int]]:
+    """The groups that these matches already show in full: teams linked by a match, directly or through others.
+    Teams whose group is not complete yet are left out, so the answer rests on nothing but the matches given."""
+    linked: dict[int, set[int]] = {}
+    for home, away in matches:
+        together = linked.get(home, {home}) | linked.get(away, {away})
+        linked.update(dict.fromkeys(together, together))
+    found = {frozenset(group) for group in linked.values()}
+    if any(len(group) > size for group in found):
+        raise StandingsError("The matches link more teams than a group has")
+    return [group for group in found if len(group) == size]
+
+
 @dataclass(frozen=True)
 class Table:
     stage: str
-    group: str | None
+    group: str | None  # the source's name for it; a derived group is named after its first team
+    group_basis: GroupBasis | None
     status: TableStatus
     # reconstructed: when each result was public follows from an assumption (see availability.py), so
     # the table is a careful approximation, not proof of what was known. None: today's data.
@@ -305,15 +324,15 @@ _STAGES: Final[LiteralString] = """
 _TEAMS: Final[LiteralString] = """
     SELECT fact.team_id FROM season_teams fact WHERE fact.season_id = :season AND ({condition}) ORDER BY fact.team_id
 """
-# Stated by the source with each match, or entered from the official draw where it is not. Both were
-# public before the first match, so they count from then on.
-_GROUPS: Final = text("""
+# Stated by the source with each match. The draw comes before the first match (an assumption: the source does not
+# date it), so they count as soon as the season's teams do.
+_STATED_GROUPS: Final = text("""
     SELECT DISTINCT team.id AS team_id, v.group_label FROM fixtures f
     JOIN fixture_schedules v ON v.fixture_id = f.id AND v.accepted AND v.group_label IS NOT NULL
     CROSS JOIN LATERAL (VALUES (f.home_team_id), (f.away_team_id)) AS team (id)
     WHERE f.stage_id = :stage
-    UNION SELECT team_id, group_label FROM stage_groups WHERE stage_id = :stage
 """)
+_NAMES: Final = text("SELECT id, country_code, name FROM teams WHERE id = ANY(:teams)")
 _ADJUSTMENTS: Final[LiteralString] = """
     SELECT fact.team_id, sum(fact.points) AS points FROM standings_adjustments fact
     JOIN seasons s ON s.id = fact.season_id JOIN competitions c ON c.id = s.competition_id
@@ -335,7 +354,8 @@ def standings_as_of(
     """The tables as they could be known at that moment: one per league stage or group.
 
     Empty when the season's teams and rules were not known yet, which includes strict mode for
-    history that was imported later.
+    history that was imported later. A group that the source does not name is there from the day the matches
+    known by then connect all its teams, never earlier.
     """
     fixtures = season_fixtures_as_of(connection, competition, start_year, as_of=as_of, mode=mode)
     return _tables(connection, competition, start_year, fixtures, AVAILABLE_FACT, as_of_parameters(as_of, mode), mode)
@@ -372,33 +392,47 @@ def _tables(
         outcomes = {place.position: (place.outcome, place.next_stage) for place in connection.execute(_OUTCOMES, scope)}
         unconfirmed = {rule.rule: rule.status for rule in connection.execute(_UNCONFIRMED, scope)}
         of_stage = [fixture for fixture in fixtures if fixture["stage_id"] == stage["id"]]
-        for label, members in _members(connection, stage, list(teams)).items():
+        groups = _members(connection, stage, list(teams), of_stage, past=mode is not None)
+        for (label, basis), members in groups.items():
             rules = _table_rules(stage, len(members), outcomes)
             of_table = [fixture for fixture in of_stage if fixture["home_team_id"] in members]
             tables.append(
-                _table(stage, label, members, of_table, rules, adjustments, outcomes, unconfirmed, known["as_of"], mode)
-            )
+                _table(
+                    stage, label, basis, members, of_table, rules, adjustments, outcomes, unconfirmed,
+                    known["as_of"], mode,
+                )
+            )  # fmt: skip
     return tables
 
 
-def _members(connection: Connection, stage: Mapping[str, Any], teams: list[int]) -> dict[str | None, list[int]]:
-    if stage["kind"] != "groups":
-        return {None: teams} if teams else {}
-    groups: dict[str | None, list[int]] = {}
-    for team_id, label in connection.execute(_GROUPS, {"stage": stage["id"]}):
-        if team_id in teams:
-            groups.setdefault(label, []).append(team_id)
+def _members(
+    connection: Connection,
+    stage: Mapping[str, Any],
+    teams: list[int],
+    fixtures: Sequence[Mapping[str, Any]],
+    *,
+    past: bool,
+) -> dict[tuple[str | None, GroupBasis | None], list[int]]:
     if not teams:
         return {}
-    size = stage["team_count"] // stage["group_count"]
-    found = [team for members in groups.values() for team in members]
-    if (
-        len(groups) != stage["group_count"]
-        or any(len(m) != size for m in groups.values())
-        or len(set(found)) < len(found)
-    ):
-        raise StandingsError(f"The groups of the {stage['key']} are not known: load_decisions may be missing")
-    return dict(sorted(groups.items(), key=lambda item: str(item[0])))
+    if stage["kind"] != "groups":
+        return {(None, None): teams}
+    stated: dict[str, list[int]] = {}
+    for team_id, label in connection.execute(_STATED_GROUPS, {"stage": stage["id"]}):
+        if team_id in teams:
+            stated.setdefault(label, []).append(team_id)
+    size, number = stage["team_count"] // stage["group_count"], stage["group_count"]
+    if not stated:
+        found = derived_groups(((f["home_team_id"], f["away_team_id"]) for f in fixtures), size)
+        if len(found) != number and not past:
+            raise StandingsError(f"The fixtures of the {stage['key']} do not show its {number} groups")
+        names = {row.id: (row.country_code, row.name) for row in connection.execute(_NAMES, {"teams": teams})}
+        named = {" ".join(min(names[team] for team in group)): sorted(group) for group in found}
+        return {(name, GroupBasis.DERIVED): named[name] for name in sorted(named)}
+    placed = [team for members in stated.values() for team in members]
+    if len(stated) != number or any(len(m) != size for m in stated.values()) or len(set(placed)) < len(placed):
+        raise StandingsError(f"The groups of the {stage['key']} do not fit its format")
+    return {(label, GroupBasis.STATED): stated[label] for label in sorted(stated)}
 
 
 def _table_rules(stage: Mapping[str, Any], teams: int, outcomes: Mapping[int, tuple[str, str | None]]) -> TableRules:
@@ -418,6 +452,7 @@ def _table_rules(stage: Mapping[str, Any], teams: int, outcomes: Mapping[int, tu
 def _table(
     stage: Mapping[str, Any],
     label: str | None,
+    basis: GroupBasis | None,
     members: list[int],
     fixtures: Sequence[Mapping[str, Any]],
     rules: TableRules,
@@ -451,6 +486,7 @@ def _table(
     return Table(
         stage=stage["key"],
         group=label,
+        group_basis=basis,
         status=status,
         mode=mode,
         counted=len(results),

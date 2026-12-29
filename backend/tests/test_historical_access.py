@@ -53,6 +53,7 @@ from app.canonical.quality import season_quality, write_quality
 from app.canonical.reference import ALL_SEASONS
 from app.canonical.release import read_expected
 from app.canonical.sources import Operation, SourcePermissionError
+from app.canonical.standings import GroupBasis, Table
 from app.canonical.ties import Outcome
 from app.canonical.training import Exclusion, outcome_labels
 from app.canonical.venues import VenueAnswer, VenueBasis
@@ -504,6 +505,51 @@ def test_rest_counts_every_competition_in_the_data(cup: Database) -> None:
     assert (second.value.days, second.value.hours, second.reasons) == (3, None, (Reason.KICKOFF_IMPRECISE,))
 
 
+GROUP_MATCHES = """\u25aa Group, Matchday 1
+  Tue Sep 19
+    18:45  PSV (NED)  v Arsenal FC (ENG)  0-4 (0-3)
+    21:00  Sevilla FC (ESP)  v Racing Club de Lens (FRA)  1-1 (1-1)
+    21:00  Celtic FC (SCO)  v SS Lazio (ITA)  1-0 (0-0)
+    21:00  Feyenoord Rotterdam (NED)  v FC Porto (POR)  2-0 (1-0)
+\u25aa Group, Matchday 2
+  Tue Oct 3
+    21:00  Racing Club de Lens (FRA)  v Arsenal FC (ENG)  2-1 (1-1)
+    21:00  PSV (NED)  v Sevilla FC (ESP)  2-2 (0-0)
+  Wed Oct 4
+    21:00  Celtic FC (SCO)  v FC Porto (POR)  1-2 (1-1)
+"""
+
+
+@pytest.mark.database
+def test_a_group_is_known_no_earlier_than_the_matches_that_show_it(reference: Database) -> None:
+    import_openfootball(reference, [cup_file(GROUP_MATCHES, 2023)], apply=True)
+    execute(reference, "UPDATE stages SET group_count = 2, team_count = 8 WHERE kind = 'groups'")
+
+    def standings(moment: datetime, mode: QueryMode = RECONSTRUCTED) -> Answer[tuple[Table, ...]]:
+        with reference.connect() as connection:
+            return History(connection, Query(moment, mode)).standings("champions-league", 2023)
+
+    before_it = [at(2023, 9, 19, 12), at(2023, 9, 30), at(2023, 10, 2, 21)]
+    found = [standings(moment) for moment in before_it]
+    assert {(answer.status, answer.reasons) for answer in found} == {
+        (Sufficiency.INSUFFICIENT, (Reason.GROUPS_NOT_KNOWN,))
+    }
+    on_the_day = standings(at(2023, 10, 3))  # both matches of the day are known from its start, no result yet
+    [table] = on_the_day.value or ()
+    assert (table.group, table.group_basis, table.counted) == ("ENG Arsenal FC", GroupBasis.DERIVED, 2)
+    assert on_the_day.availability is Availability.RECONSTRUCTED  # never verified
+    assert on_the_day.reasons == (Reason.GROUPS_NOT_KNOWN,)  # the other group
+    both = standings(at(2023, 10, 4))
+    assert [one.group for one in both.value or ()] == ["ENG Arsenal FC", "ITA SS Lazio"]
+    assert Reason.GROUPS_NOT_KNOWN not in both.reasons
+    assert standings(at(2024, 6, 1), QueryMode.STRICT).status is Sufficiency.INSUFFICIENT
+    # What comes later, or never comes, changes nothing before.
+    execute(reference, "DELETE FROM fixture_results WHERE available_at >= '2023-10-03'")
+    execute(reference, "DELETE FROM fixture_schedules WHERE available_at >= '2023-10-03 00:00+02'")
+    assert [standings(moment) for moment in before_it] == found
+    assert standings(at(2023, 10, 3)).status is Sufficiency.INSUFFICIENT
+
+
 @pytest.mark.database
 def test_a_tie_before_during_and_after_the_first_leg(cup: Database) -> None:
     def tie(home: str, away: str, cutoff: datetime) -> Answer[TieState]:
@@ -879,7 +925,7 @@ def test_no_answer_depends_on_what_came_after_its_cutoff(reference: Database) ->
         return [history.team_matches(one["home_team_id"]) for one in chosen]
 
     # Moments when many matches start together: each group is asked about, then all that followed is changed.
-    for near in (at(2020, 12, 9), at(2021, 5, 23), at(2022, 3, 19), at(2023, 2, 18), at(2024, 3, 13),
+    for near in (at(2020, 12, 9), at(2021, 5, 23), at(2022, 3, 19), at(2023, 2, 18), at(2023, 10, 3), at(2024, 3, 13),
                  at(2024, 12, 21), at(2025, 5, 6), at(2026, 1, 28)):  # fmt: skip
         moment = next(one["kickoff_at"] for one in fixtures if one["kickoff_at"] >= near)
         chosen = [one for one in fixtures if one["kickoff_at"] == moment][:6]

@@ -7,7 +7,7 @@ from itertools import permutations
 import pytest
 
 from app.canonical.reference import ALL_SEASONS
-from app.canonical.standings import Played, Row, TableRules, rank
+from app.canonical.standings import Played, Row, StandingsError, TableRules, derived_groups, rank
 from app.canonical.ties import DecidedBy, Leg, Outcome, Score, Tie, TieRules, settle
 
 A, B, C, D, E = 1, 2, 3, 4, 5
@@ -220,6 +220,16 @@ def test_the_league_phase_looks_at_opponents_only_when_it_is_over() -> None:
     assert [(row.position, row.undecided_by) for row in table][:2] == [(1, "only_when_complete")] * 2
     table = rank([A, B, C, D], results, phase, complete=True)
     assert order(table) == [(1, A), (2, B), (3, C), (4, D)]  # A's opponent has 3 points, B's none
+
+
+def test_matches_show_a_group_only_once_they_connect_all_its_teams() -> None:
+    first_day = [(A, B), (C, D)]
+    assert derived_groups(first_day, 4) == []  # who else is in the group is not visible yet
+    assert derived_groups([*first_day, (A, C)], 4) == [frozenset({A, B, C, D})]
+    assert derived_groups([(A, C), *reversed(first_day)], 4) == [frozenset({A, B, C, D})]
+    assert derived_groups([*first_day, (A, C), (11, 12)], 4) == [frozenset({A, B, C, D})]
+    with pytest.raises(StandingsError, match="more teams"):
+        derived_groups([*first_day, (A, C), (D, 11)], 4)
 
 
 def test_an_unknown_criterion_is_an_error() -> None:

@@ -19,14 +19,12 @@ from sqlalchemy.exc import IntegrityError
 from app.canonical.availability import QueryMode
 from app.canonical.decisions import (
     Decisions,
-    Groups,
     MatchEvent,
     MatchEvents,
     MissingMatch,
     PointsDecision,
     Report,
     Ruling,
-    Team,
 )
 from app.canonical.fixtures import HalfTimeBasis, ResultBasis, current_season_fixtures, season_fixtures_as_of
 from app.canonical.import_openfootball import import_openfootball
@@ -373,29 +371,40 @@ def test_later_legs_never_change_an_earlier_tie(reference: Database) -> None:
     assert [ties_at(reference, moment) for moment in moments] == before
 
 
-def test_groups_come_from_the_draw_when_the_source_leaves_them_out(cup: Database) -> None:
-    with cup.transaction() as connection:
-        connection.execute(text("UPDATE stages SET group_count = 2, team_count = 4 WHERE kind = 'groups'"))
-    with cup.connect() as connection, pytest.raises(StandingsError, match="not known"):
+def test_groups_follow_from_the_matches_when_the_source_leaves_them_out(cup: Database) -> None:
+    with cup.connect() as connection, pytest.raises(StandingsError, match="do not show its 8 groups"):
         current_standings(connection, *CUP)
-    teams: dict[str, tuple[Team, ...]] = {
-        "F": (("ITA", "AC Milan"), ("ENG", "Newcastle United FC")),
-        "G": (("SUI", "BSC Young Boys"), ("GER", "RB Leipzig")),
-    }
-    groups = Groups(*CUP, "group-stage", date(2023, 8, 31), PAGE, teams)
-    load_decisions(cup, apply=True, decisions=Decisions(groups=(groups,)))
+    issue = "SELECT resolved_at IS NOT NULL FROM data_issues WHERE kind = 'group_not_stated'"
+    load_decisions(cup, apply=True, decisions=Decisions())
+    with cup.transaction() as connection:
+        assert rows(connection, issue) == [(False,)]  # nothing shows them, so the note stays open
+        connection.execute(text("UPDATE stages SET group_count = 2, team_count = 4 WHERE kind = 'groups'"))
+    load_decisions(cup, apply=True, decisions=Decisions())
     with cup.connect() as connection:
         name = names(connection)
         found = {
             table.group: sorted((row.position, name[row.team_id], row.points) for row in table.rows)
             for table in current_standings(connection, *CUP)
         }
+        # Named after the first team by country and name, whatever the ids or the order of the matches.
         assert found == {
-            "F": [(1, "AC", 1), (1, "Newcastle", 1)],
-            "G": [(1, "RB", 3), (2, "BSC", 0)],
+            "ENG Newcastle United FC": [(1, "AC", 1), (1, "Newcastle", 1)],
+            "GER RB Leipzig": [(1, "RB", 3), (2, "BSC", 0)],
         }
-        issue = "SELECT resolved_at IS NOT NULL FROM data_issues WHERE kind = 'group_not_stated'"
         assert rows(connection, issue) == [(True,)]
+
+
+def test_groups_entered_from_a_draw_are_refused(cup: Database) -> None:
+    with cup.transaction() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO stage_groups (stage_id, season_id, team_id, group_label, status, reference_url, "
+                "availability, availability_basis) SELECT stage_id, season_id, home_team_id, 'A', 'official', 'x', "
+                "'unknown', 'x' FROM fixtures ORDER BY id LIMIT 1"
+            )
+        )
+    with pytest.raises(IngestionError, match="stage_groups"):
+        load_decisions(cup, apply=True, decisions=Decisions())
 
 
 def test_a_result_the_organiser_contradicts_is_marked_without_the_organisers_score(reference: Database) -> None:
