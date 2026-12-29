@@ -40,8 +40,10 @@ eight times in `fixture_events` for two matches, and 49 stage rules (Serie A's f
 places among them), whose values were right but had not been read elsewhere. The comparisons of tables, managers,
 positions and capacities were throwaway scripts; nothing of them was stored but the counts in this document.
 
-Wikidata itself took 70 of the appointments and 227 of the ground links here from a Wikipedia edition, by its own
-reference. Wikidata publishes them under CC0, so they are used, marked `wikipedia` in `evidence`.
+Wikidata itself took 70 of the appointment statements and 227 of the ground statements here from a Wikipedia edition,
+by its own reference; 41 and 76 of them are the accepted ones. So are the positions of 112 of the 182 grounds
+and 114 of the 211 capacities. All are marked `wikipedia` in `evidence` and kept, but no model may use
+them ([usable managers and grounds](#usable-managers-and-grounds)).
 
 ## Result by season
 
@@ -167,6 +169,31 @@ season.
 - **Capacities are not reliable enough to use.** 174 of 211 have no date. 137 grounds could be compared with the
   season articles: 87 within 2 %, 29 more within 10 %, 21 further apart. Camp Nou had 105,000 from 2010, the size
   planned for its rebuilding; that statement is left out.
+
+### Usable managers and grounds
+
+Known is not the same as usable by a model. The [rules](football-data-foundation.md#managers-and-grounds) were revised
+on 28 December 2026: a check against Wikipedia no longer rules a ground out, and an origin in Wikipedia now does.
+
+| Grounds | Matches |
+| --- | ---: |
+| Known | 11,460 |
+| Left out: Wikidata gives no date, so only Wikipedia places the club there that season | 5,579 |
+| Left out: no date, and the only origin named is Wikipedia | 2,504 |
+| Left out: dated, but the only origin named is Wikipedia | 561 |
+| **Usable** | **2,816** |
+
+Before, 2,141 were usable. 1,040 were added: Wikidata has a start and no end, and the check confirms the season. 365 were
+taken away because of their origin. The 152 matches without a known ground (moved, contradicted or
+in doubt) are not in the table.
+
+The usable grounds cover 33 clubs, mostly large ones. For 1,190 of the 2,816 matches the position is usable too.
+
+Of the 22,518 answers with exactly one manager, 21,478 are usable. The other 1,040 (17 clubs, Arsenal and
+Fulham most) rest on appointments whose only origin is Wikipedia.
+
+The undated links could gain a date from Wikidata itself. Its page history shows what an item said on the first day of
+each season, and when that was published. A trial with one club worked, but nothing was imported from it.
 
 ### Gaps looked into again
 

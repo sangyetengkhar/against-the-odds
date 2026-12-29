@@ -103,7 +103,11 @@ Managers and grounds:
 
 - a manager is named only when exactly one person is certain. A gap (`no_manager`) means the source has none, not
   that the team had none. Two at once give no name. Without an exact first day there is no tenure;
-- a ground whose basis needs Wikipedia (`season_check`) is refused, because Wikipedia may not feed a model;
+- a ground needs a date in Wikidata itself. A check against Wikipedia confirms one, but does not replace it
+  (`ground_undated`);
+- a manager, ground, position or capacity whose only named origin is Wikipedia is left out (`origin_unclear`,
+  `position_left_out`, `capacity_left_out`), although Wikidata publishes it as CC0
+  ([why](football-data-foundation.md#managers-and-grounds));
 - a match known to be elsewhere has no ground. An undated capacity is unknown.
 
 Missing is never zero, false or unchanged. In particular `joined` is unknown, not false, when the season before is not
@@ -137,8 +141,8 @@ policy, and gives the whole an id. Keep the record with the result. A changed ro
 another id. A changed policy must raise `POLICY_VERSION`, which a test enforces, and a query that
 answers differently must raise `QUERY_VERSION`, which is up to the author. The code itself is named by its Git commit.
 
-The dataset of 28 December 2026: `d4dea6c2eb5f424d367184f288df0594487fb1f9d2979a2b2ddc00ddd6ac2603`, 43,836 rows, 681
-source revisions.
+The dataset of 28 December 2026: `ab995235b47a630f2dfcaef936df6d049d8f731496f894ecb7c006b93db3afee`, 43,836 rows, 681
+source revisions, policy 2, query version 2. Policy 1 was never used for an experiment.
 
 ## Quality report
 
@@ -156,8 +160,9 @@ source permissions, and the answers of both modes for ten matches of each season
 | Table, and rest | 11,612 | 11,612 |
 | Exact kick-off | 11,612 | 11,149 (463 Champions League times are given once for several matches) |
 | Ground known | 11,612 | 11,460 |
-| Ground usable for models | 11,612 | 2,141 |
+| Ground usable for models | 11,612 | 2,816 |
 | Exactly one manager (two per match) | 23,224 | 22,518 |
+| Manager usable for models | 23,224 | 21,478 |
 
 Just before kick-off, for 360 matches (two teams each):
 
@@ -165,10 +170,10 @@ Just before kick-off, for 360 matches (two teams each):
 | --- | --- | --- |
 | Team matches | none | 699 / 4 / 17 |
 | Rest | none | 619 / 84 / 17 |
-| Manager | none | 691 / 13 / 16 |
+| Manager | none | 653 / 13 / 54 |
 | Meetings | none | 279 / 0 / 81 |
 | Standings | none | 360 / 0 / 0 |
-| Ground | none | 71 / 0 / 289 |
+| Ground | none | 41 / 42 / 277 (partial: without a position) |
 
 ## Limits that matter for an evaluation
 

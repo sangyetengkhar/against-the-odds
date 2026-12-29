@@ -17,6 +17,8 @@ not change: a test checks that it still creates exactly the baseline.
 | `migrations/versions/20261226_0003_historical_fixtures.py` | Fixtures, versioned schedules and results, data issues and rule evidence. Adds tables, and columns to two canonical tables. |
 | `migrations/versions/20261226_0004_standings.py` | Points adjustments, rulings on results, groups, and the edition behind official rule evidence. Adds tables, two columns, and two allowed tie-breaker names. |
 | `migrations/versions/20261227_0005_match_events.py` | The course of a match (planned kick-off to end), matches no usable source has, and decisions about open issues. Adds a table and two columns. |
+| `migrations/versions/20261227_0006_managers_venues.py` | Managers and grounds with their history, checks of the home grounds, and one more kind of open issue. Adds tables. |
+| `migrations/versions/20261228_0007_statement_origin.py` | Where Wikidata says that a ground's details come from. Adds five columns. |
 | `migrations/catalog/<revision>.json` | What the database catalog must look like at each revision. Written from PostgreSQL by `tests/write_catalog_snapshot.py`, never by hand. |
 | `app/db/migrations.py` | Inspection, adoption and upgrade (see below), and the list of tables the migrations create. Reads no settings and opens no connection. |
 
