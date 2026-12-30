@@ -246,7 +246,8 @@ fictional seasons only.
 ## The first model
 
 Outcome frequencies: how often each outcome happened in the fitted seasons, the same forecast for every match or one for
-each competition. It knows nothing about the teams. It checks the whole path and is the mark that every model must beat. ([All baselines](baseline-evaluation.md).)
+each competition. It knows nothing about the teams. It checks the whole path. ([All baselines and the original
+algorithm](baseline-evaluation.md).)
 
 | 2022-23 to 2024-25, 5,765 matches | Log loss | RPS | Brier | Accuracy |
 | --- | --- | --- | --- | --- |
