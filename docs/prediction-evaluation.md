@@ -266,6 +266,8 @@ the lock file, what was fitted, the versions of Python and the libraries, the ki
 forecasts themselves stay in `research/output/`, which Git ignores. A run is official only from committed code and
 on the expected dataset.
 
+A family may announce a **gate**: what must be seen in the first two seasons before anything of it looks at 2024-25. A family may also be marked as **exploratory**, and then never does. `run.py` refuses `--confirm` in both cases.
+
 **Uses of 2024-25** are counted by kind: *decisions* (announced comparisons), *exploratory* (forecasts and reports to read), *sensitivity* (other
 assumptions about when results are known) and *identical repeats*, which show nothing new. The rules changed twice after the season had been used; decisions
 made before are not made again under new ones, because that would be another look.
@@ -281,6 +283,7 @@ made before are not made again under new ones, because that would be another loo
 | `form.py`, `original.py`, `registry.py` | The other baselines, and the names of all models |
 | `elo.py`, `ratings.py` | [Elo ratings](elo-evaluation.md), and what a report says about them |
 | `goals.py`, `scorelines.py`, `average.py`, `goalreport.py` | [Goal models](goal-model-evaluation.md), distributions of scores, the average with Elo |
+| `circumstances.py`, `assumed.py`, `context.py`, `contextreport.py` | [Circumstances of a match](context-evaluation.md): what is known, what is only assumed, the correction, its report |
 | `slices.py`, `report.py`, `charts.py` | Parts of the matches, tables and charts of a family |
 | `calibration.py`, `simulate.py` | The standards for production, and how often our own rules are wrong |
 

@@ -1,0 +1,74 @@
+question = "What do single circumstances add, is it them or something they go along with, and what of those too rare to confirm?"
+reference = "average"
+# Nothing here is ever confirmed or put into the model of context.toml, whatever comes out.
+exploratory = true
+
+[variants.average]
+model = "average"
+
+[variants.average.settings]
+elo = {}
+goals = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true }
+
+[variants.elo]
+model = "elo"
+
+[variants.goals-dixon-coles]
+model = "goals"
+settings = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true }
+
+[variants.context]
+model = "context"
+settings = { uses = ["form", "cup-before"] }
+
+# The average itself. It only writes down every circumstance beside its forecasts, for the report.
+[variants.observed]
+model = "context"
+
+[variants.observed.settings]
+records = ["form", "cup-before", "cup-week-earlier", "cup-season", "new-manager", "manager-unknown", "relegation", "assumed-cup-after"]
+
+# Without one of the two
+[variants.form-alone]
+model = "context"
+settings = { uses = ["form"] }
+
+[variants.cup-alone]
+model = "context"
+settings = { uses = ["cup-before"] }
+
+# Controls: the same teams a week later, and simply being in the Champions League
+[variants.control-week-earlier]
+model = "context"
+settings = { uses = ["form", "cup-week-earlier"] }
+
+[variants.control-cup-season]
+model = "context"
+settings = { uses = ["form", "cup-before", "cup-season"] }
+
+# The same correction of other models: does the average already know what form says?
+[variants.context-on-elo]
+model = "context"
+settings = { uses = ["form", "cup-before"], base = "elo" }
+
+[variants.context-on-goals]
+model = "context"
+settings = { uses = ["form", "cup-before"], base = "goals" }
+
+# Sensitivity only: ASSUMES that a coming Champions League match was known four days ahead
+[variants.assumed-cup-after]
+model = "context"
+settings = { uses = ["form", "cup-before", "assumed-cup-after"] }
+
+# Too rare to confirm
+[variants.with-new-manager]
+model = "context"
+settings = { uses = ["form", "cup-before", "new-manager"] }
+
+[variants.control-manager-unknown]
+model = "context"
+settings = { uses = ["form", "cup-before", "manager-unknown"] }
+
+[variants.with-relegation]
+model = "context"
+settings = { uses = ["form", "cup-before", "relegation"] }

@@ -3,6 +3,7 @@
     uv run --locked --group research python -m research.simulate intervals      # false alarms of one interval
     uv run --locked --group research python -m research.simulate acceptance     # and of the whole decision
     uv run --locked --group research python -m research.simulate calibration    # who passes the production standards
+    uv run --locked --group research python -m research.simulate penalty        # how far to hold back fitted weights
 
 Only the calendar and the teams of the three folds are real. No outcome is read, so nothing here depends on how good a
 model turned out to be. The same seed gives the same numbers. docs/prediction-evaluation.md has the results.
@@ -25,6 +26,7 @@ from scipy.stats import t as student
 
 from research.calibration import measure
 from research.compare import PREMIER_LEAGUE, Relations, Scored, judge, week_of
+from research.context import corrected, fit_weights
 from research.dataset import development_data, read_dataset
 from research.metrics import Floats, log_losses
 from research.protocol import ACCEPTANCE, CONFIRMING_FOLD, FOLDS, PRODUCTION_CALIBRATION, RELATED_WEEKS, WARM_UP
@@ -433,10 +435,74 @@ def report_calibration(repetitions: int) -> None:
         print(f"{name:34}" + "".join(f"{total[one] / repetitions:30.1%}" for one in PRODUCTION_CALIBRATION))
 
 
+# ---- the penalty of fitted weights ----
+
+SPREADS: Final = (0.025, 0.05, 0.1, 0.2, None)  # of the penalty in context.py; None: no penalty
+# What two circumstances together could truly be worth, in log loss per match: from nothing to more than any milestone
+# so far would call small.
+WORTH: Final = (0.0, 0.0005, 0.001, 0.002, 0.004)
+_PER_SEASON: Final = 1925
+
+
+def try_penalty(repetitions: int, job: tuple[float, int]) -> dict[str, float]:
+    """Two circumstances: one that varies in every match, like form, and one that differs in 6% of them, like a match in
+    the Champions League. Weights are fitted on one, two or three invented seasons. What they win is measured against
+    the invented truth itself, so no luck of a scored season is in it."""
+    worth, part = job
+    random = np.random.default_rng([SEED, 2, WORTH.index(worth), part])
+    total: dict[str, float] = defaultdict(float)
+    for _ in range(repetitions):
+        for seasons in (1, 2, 3):
+            count = seasons * _PER_SEASON
+            strength = random.normal(scale=0.55, size=count + _PER_SEASON)
+            scores = np.stack([0.25 + strength, np.full(len(strength), -0.12), -strength], axis=1)
+            base = np.exp(scores) / np.exp(scores).sum(axis=1, keepdims=True)
+            rare = (random.random(len(strength)) < 0.06) * random.choice((-1.0, 1.0), len(strength))
+            values = np.stack([0.23 * random.normal(size=len(strength)), rare], axis=1)
+            sizes = np.sqrt((values**2).mean(axis=0))
+            signs = np.array([0.5, 0.0, -0.5])
+            variance = float((base @ signs**2 - (base @ signs) ** 2).mean())
+            # Each is worth half. Near 0 a weight is worth its square times the information, halved.
+            weights = random.choice((-1.0, 1.0), 2) * math.sqrt(worth / variance) / sizes
+            truth = corrected(base, values @ weights)
+            outcomes = (random.random((len(truth), 1)) > np.cumsum(truth, axis=1)).sum(axis=1)
+            later = slice(count, None)
+            for spread in SPREADS:
+                found = fit_weights(base[:count], values[:count], outcomes[:count], spread).values
+                given = corrected(base[later], values[later] @ found)
+                won = (truth[later] * (np.log(given) - np.log(base[later]))).sum(axis=1).mean()
+                total[f"{seasons} {spread}"] += won
+    return dict(total)
+
+
+def report_penalty(repetitions: int) -> None:
+    parts = 8
+    jobs = [(worth, part) for worth in WORTH for part in range(parts)]
+    with ProcessPoolExecutor() as pool:
+        results = list(pool.map(partial(try_penalty, repetitions // parts), jobs))
+    won = {(worth, f"{seasons} {spread}"): 0.0 for worth in WORTH for seasons in (1, 2, 3) for spread in SPREADS}
+    for (worth, _), one in zip(jobs, results, strict=True):
+        for name, value in one.items():
+            won[worth, name] += value / repetitions
+    names = [str(spread) for spread in SPREADS]
+    print(f"{repetitions} invented sets each. Log loss won per match on new matches, in units of 0.0001:")
+    print(f"{'seasons fitted on, truly worth':34}" + "".join(f"{name:>9}" for name in names))
+    most = dict.fromkeys(names, 0.0)
+    for seasons in (1, 2, 3):
+        for worth in WORTH:
+            row = [won[worth, f"{seasons} {name}"] for name in names]
+            print(f"{f'{seasons}, {worth}':34}" + "".join(f"{10000 * value:9.2f}" for value in row))
+            for name, value in zip(names, row, strict=True):
+                most[name] = max(most[name], max(row) - value)
+    print(f"{'most that it loses to the best':34}" + "".join(f"{10000 * most[name]:9.2f}" for name in names))
+    print(f"smallest: {min(names, key=lambda name: most[name])}")
+
+
 STUDIES: Final[Mapping[str, tuple[Callable[[int], None], int]]] = {
     "intervals": (report_intervals, 2000),
     "acceptance": (report_acceptance, 1600),
     "calibration": (report_calibration, 400),
+    "penalty": (report_penalty, 400),
 }
 
 

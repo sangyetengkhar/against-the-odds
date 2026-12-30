@@ -41,6 +41,16 @@ class Variant:
 
 
 @dataclass(frozen=True)
+class Gate:
+    """What must be seen in 2022-23 and 2023-24 before anything of the family may look at 2024-25: the mean log loss of
+    all their matches together, in the standard timing, is lower than that of the reference by at least this much."""
+
+    variant: str
+    reference: str
+    improvement: float
+
+
+@dataclass(frozen=True)
 class Family:
     name: str
     question: str
@@ -49,6 +59,8 @@ class Family:
     more_comparisons: tuple[tuple[str, str], ...] = ()  # candidate and reference, beside those with the reference
     # Or all comparisons in chains, each in the order of its steps. Then there are no others.
     chains: Mapping[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)
+    gate: Gate | None = None
+    exploratory: bool = False  # never looks at 2024-25, whatever comes out
 
     def __post_init__(self) -> None:
         if self.reference not in self.variants:
@@ -60,6 +72,8 @@ class Family:
                 raise ValueError(f"{self.name}: {one!r} cannot be compared with {other!r}")
         if len(set(self.comparisons)) < len(self.comparisons):
             raise ValueError(f"{self.name}: a comparison is announced twice")
+        if self.gate and not {self.gate.variant, self.gate.reference} <= set(self.variants):
+            raise ValueError(f"{self.name}: the gate needs two of the variants")
         for variant in self.variants.values():
             variant.create()  # a wrong setting is found before anything runs
 
@@ -86,8 +100,12 @@ def read_family(name: str, folder: Path = EXPERIMENTS) -> Family:
         raise ValueError(f"Not a name of an experiment: {name!r}")
     with (folder / f"{name}.toml").open("rb") as file:
         document = tomllib.load(file)
-    if set(document) - {"comparisons", "chains"} != {"question", "reference", "variants"}:
-        raise ValueError(f"{name}.toml needs question, reference and variants, and may have comparisons or chains")
+    optional = {"comparisons", "chains", "gate", "exploratory"}
+    if set(document) - optional != {"question", "reference", "variants"}:
+        raise ValueError(
+            f"{name}.toml needs question, reference and variants, and may have comparisons or chains, a "
+            "gate, or be exploratory"
+        )
     variants = {}
     for key, value in document["variants"].items():
         if set(value) - {"model", "settings"}:
@@ -95,7 +113,9 @@ def read_family(name: str, folder: Path = EXPERIMENTS) -> Family:
         variants[key] = Variant(value["model"], value.get("settings", {}))
     more = tuple((one, other) for one, other in document.get("comparisons", []))
     chains = {key: tuple((one, other) for one, other in steps) for key, steps in document.get("chains", {}).items()}
-    return Family(name, document["question"], document["reference"], variants, more, chains)
+    gate = Gate(**document["gate"]) if "gate" in document else None
+    exploratory = document.get("exploratory", False)
+    return Family(name, document["question"], document["reference"], variants, more, chains, gate, exploratory)
 
 
 def folds(*, confirm: bool) -> tuple[Fold, ...]:
@@ -179,7 +199,8 @@ def score(forecasts: Iterable[Forecasted], outcomes: Mapping[int, Outcome]) -> l
             found.append(
                 Scored(
                     one.ref, one.competition, one.start_year, one.cutoff, one.teams, probabilities, outcome,
-                    one.forecast.goals, one.forecast.notes, one.forecast.rho,
+                    one.forecast.goals, one.forecast.notes, one.forecast.rho, one.forecast.conditioned,
+                    one.forecast.circumstances,
                 )
             )  # fmt: skip
     return found
@@ -212,6 +233,10 @@ def forecasts_document(forecasts: Iterable[Forecasted]) -> str:
             more["goals"] = list(one.forecast.goals)
         if one.forecast.rho is not None:
             more["rho"] = one.forecast.rho
+        if one.forecast.conditioned:
+            more["conditioned"] = True
+        if one.forecast.circumstances:
+            more["circumstances"] = {name: list(sides) for name, sides in one.forecast.circumstances.items()}
         if one.forecast.notes:
             more["notes"] = list(one.forecast.notes)
         line = [one.ref, one.cutoff.isoformat(), *one.forecast, *([more] if more else [])]
@@ -224,11 +249,12 @@ def read_forecast(line: str) -> tuple[str, datetime, Forecast]:
     ref, cutoff, home, draw, away, *rest = json.loads(line)
     more = rest[0] if rest else {}
     goals = tuple(more["goals"]) if "goals" in more else None
-    return (
-        ref,
-        datetime.fromisoformat(cutoff),
-        Forecast(home, draw, away, goals, tuple(more.get("notes", ())), more.get("rho")),
-    )
+    circumstances = {name: (one, other) for name, (one, other) in more.get("circumstances", {}).items()}
+    forecast = Forecast(
+        home, draw, away, goals, tuple(more.get("notes", ())), more.get("rho"), more.get("conditioned", False),
+        circumstances,
+    )  # fmt: skip
+    return ref, datetime.fromisoformat(cutoff), forecast
 
 
 def digest(value: Any) -> str:

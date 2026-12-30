@@ -60,7 +60,11 @@ def data(database: Database) -> Dataset:
 
 def everything(history: History, match: Match, dataset: Dataset) -> list[Answer[object]]:
     """All that a model can ask about a match."""
-    found: list[Answer[object]] = [history.meetings(match.home_team_id, match.away_team_id)]
+    found: list[Answer[object]] = [
+        history.meetings(match.home_team_id, match.away_team_id),
+        history.season_matches(match.competition, match.start_year),
+        history.points_decisions(match.competition, match.start_year),
+    ]
     schedule = next(one for one in dataset.fixtures if one.id == match.fixture_id).schedules[-1]
     for team in (match.home_team_id, match.away_team_id):
         found += [

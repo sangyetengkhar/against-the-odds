@@ -341,6 +341,8 @@ match, also when the list of teams is not known yet. All four matches are in 202
 - All four were home wins. For `elo-seasons` no probability of these matches moves by more than 0.7 percentage points. The fitted settings stay the same in both seasons.
 - **For 2024-25** the corrected forecasts were compared with the official ones, without looking at any result. The core changes by at most 0.001 percentage points. For `elo-seasons` the fit would choose another setting (teams of other leagues 50 points lower instead of 0): 103 of 1,941
   forecasts would move by more than one percentage point, at most 8. Whether that is better was not looked at.
+- **Decided on 30 December 2026:** the model that is frozen for the final test places these teams as specified. The reason is the specification, not a result: the measured difference is nil. It gets its own name
+  (`on_time = true`, recorded with every run), its settings are fitted by the same procedure and lists as before, and it is evaluated with everything else before the freeze. Until then `elo` and `elo-seasons` stay as they are, also as references.
 - Nothing was replaced, and no setting was searched again. Models after this one place new teams correctly from the first match on, and a test checks it.
 
 ## What follows

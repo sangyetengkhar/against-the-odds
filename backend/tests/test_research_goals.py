@@ -46,12 +46,13 @@ from research.metrics import Floats
 from research.models import OUTCOMES, Forecast
 from research.protocol import FOLDS
 from research.replay import SENSITIVITY, STANDARD, TIMINGS, Match, Moment, Result, Season
-from research.report import report, tables
+from research.report import build, report, tables
 from research.run import Workspace, chains_counted, compare, run
 from research.scorelines import MOST_EXPECTED, allowed, outcomes, score_losses, table
 
 FAMILY = read_family("goals")
 ALL_PARTS = FAMILY.variants["goals-dixon-coles"].settings
+DIXON = "goals-dixon-coles"
 DAY = date(2022, 9, 1)
 TEAMS = Settings(strength=0.5)
 
@@ -678,6 +679,13 @@ def test_the_report_on_goal_models(reference: Database, tmp_path: Path, monkeypa
     assert charts == ["calibration.svg", "comparisons.svg", "half-life.svg", "scores.svg", "strengths.svg"]
     for name in charts:
         assert (tmp_path / "one" / name).read_bytes() == (tmp_path / "two" / name).read_bytes()
+    # A family with neither Elo nor independent goals still gets every chart.
+    alone = replace(material, family=read_family("goals-without"), scored={DIXON: material.scored[DIXON]})
+    (tmp_path / "alone").mkdir()
+    draw_all(tmp_path / "alone", alone, build(alone), [])
+    assert sorted(path.name for path in (tmp_path / "alone").iterdir()) == [
+        "calibration.svg", "half-life.svg", "scores.svg", "strengths.svg",
+    ]  # fmt: skip
 
 
 # ---- the measures of whole distributions ----

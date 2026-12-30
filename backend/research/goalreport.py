@@ -17,7 +17,7 @@ from research.goals import from_document
 from research.metrics import Floats, Integers, reliability
 from research.ratings import Domestic
 from research.replay import STANDARD, replay
-from research.scorelines import score_losses, table
+from research.scorelines import conditioned_losses, conditioned_table, score_losses, table
 
 SHOWN: Final = ((0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (0, 2), (2, 1), (1, 2), (2, 2))
 MOST: Final = 20  # goals of a team in a table. For what is expected of teams here, less than 1e-9 is beyond it
@@ -29,18 +29,34 @@ class Scorelines:
     """The complete distribution of one variant for every match."""
 
     def __init__(self, scored: Sequence[Scored]) -> None:
-        self.expected = np.array([one.goals for one in scored], dtype=np.float64)
+        self._goals = np.array([one.goals for one in scored], dtype=np.float64)
         self.rho = np.array([one.rho or 0.0 for one in scored])
+        self._wanted = np.array([one.probabilities for one in scored])
+        self._conditioned = all(one.conditioned for one in scored)
+        rows = zip(self._goals.tolist(), self.rho.tolist(), self._wanted.tolist(), strict=True)
         self.tables = np.array(
-            [table(home, away, rho, MOST) for (home, away), rho in zip(self.expected.tolist(), self.rho, strict=True)]
+            [
+                conditioned_table(home, away, wanted, rho, MOST) if self._conditioned else table(home, away, rho, MOST)
+                for (home, away), rho, wanted in rows
+            ]
         )
+        self.expected = self._means() if self._conditioned else self._goals
+
+    def _means(self) -> Floats:
+        """Goals of each team. Rescaling the scores changes them."""
+        goals = np.arange(MOST + 1)
+        found: Floats = np.stack([self.tables.sum(axis=2) @ goals, self.tables.sum(axis=1) @ goals], axis=1)
+        return found
 
     def losses(self, scores: Integers) -> Floats:
         found = np.empty(len(scores))
         for rho in np.unique(self.rho):
             here = self.rho == rho
-            home, away = self.expected[here, 0], self.expected[here, 1]
-            found[here] = score_losses(home, away, scores[here], float(rho))
+            home, away = self._goals[here, 0], self._goals[here, 1]
+            if self._conditioned:
+                found[here] = conditioned_losses(home, away, scores[here], self._wanted[here], float(rho))
+            else:
+                found[here] = score_losses(home, away, scores[here], float(rho))
         return found
 
 
