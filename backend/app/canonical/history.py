@@ -44,7 +44,7 @@ from app.canonical.eligibility import (
     usable_evidence,
 )
 from app.canonical.fixtures import fixture_today, season_fixtures_as_of, team_fixtures_as_of
-from app.canonical.managers import InCharge, kickoff_moment, managers_as_of
+from app.canonical.managers import InCharge, ManagerAnswer, kickoff_moment, managers_as_of
 from app.canonical.participation import season_team_ids
 from app.canonical.sources import Operation, is_allowed
 from app.canonical.standings import Table, TableStatus, standings_as_of
@@ -289,7 +289,7 @@ class History:
     def season_matches(self, competition: str, start_year: int) -> Answer[tuple[PastMatch, ...]]:
         """The season's matches that were known by then, whether they had a result or not, oldest first."""
         rows = season_fixtures_as_of(self._connection, competition, start_year, as_of=self._moment, mode=self._mode)
-        return self._matches([_past_match(row) for row in rows])
+        return self._matches([past_match(row) for row in rows])
 
     def team_matches(self, team_id: int, *, without: int | None = None) -> Answer[tuple[PastMatch, ...]]:
         """The team's earlier matches in every competition, newest first; those without a date come last.
@@ -314,8 +314,7 @@ class History:
 
     def _known_matches(self, team_id: int) -> list[PastMatch]:
         if team_id not in self._team_matches:
-            rows = team_fixtures_as_of(self._connection, team_id, as_of=self._moment, mode=self._mode)
-            self._team_matches[team_id] = [_past_match(row) for row in rows]
+            self._team_matches[team_id] = self._read_team_matches(team_id)
         return self._team_matches[team_id]
 
     def _matches(self, matches: Sequence[PastMatch]) -> Answer[tuple[PastMatch, ...]]:
@@ -374,11 +373,7 @@ class History:
 
     def participation(self, team_id: int) -> Answer[tuple[Participation, ...]]:
         """The competitions the team was in, season by season, and the stages it was known to have reached."""
-        rows = [
-            row
-            for row in self._connection.execute(_SEASON_TEAMS, {"team": team_id} | self._known).mappings()
-            if self._may_use([row["source"]])
-        ]
+        rows = [row for row in self._read_participation(team_id) if self._may_use([row["source"]])]
         if not rows:
             return _insufficient(Reason.NO_FACTS)
         matches = self._known_matches(team_id)
@@ -398,7 +393,7 @@ class History:
     def _season_teams(self, competition: str, start_year: int) -> frozenset[int]:
         key = (competition, start_year)
         if key not in self._teams:
-            self._teams[key] = season_team_ids(self._connection, *key, as_of=self._moment, mode=self._mode)
+            self._teams[key] = self._read_season_teams(*key)
         return self._teams[key]
 
     def tie(self, fixture_id: int) -> Answer[TieState]:
@@ -464,7 +459,7 @@ class History:
         """Who was in charge just before the cutoff. A later start or departure is not known here."""
         if not self._may_use(["wikidata"]):
             return _insufficient(Reason.SOURCE_NOT_ALLOWED)
-        found = managers_as_of(self._connection, team_id, self._moment, self._mode)
+        found = self._read_managers(team_id)
         if found.status not in USABLE_MANAGER or found.spell is None:
             nothing = found.status is InCharge.NONE and self._mode is QueryMode.STRICT
             return _insufficient(Reason.NO_FACTS if nothing else _MANAGER_REASONS[found.status])
@@ -561,6 +556,26 @@ class History:
             sources=known[0].sources, assumptions=known[0].assumptions,
         )  # fmt: skip
 
+    # ---- what a team's history rests on, read for this moment. A bulk reader replaces these five. ----
+
+    def _read_team_matches(self, team_id: int) -> list[PastMatch]:
+        rows = team_fixtures_as_of(self._connection, team_id, as_of=self._moment, mode=self._mode)
+        return [past_match(row) for row in rows]
+
+    def _read_participation(self, team_id: int) -> Sequence[Mapping[str, Any]]:
+        return [
+            dict(row) for row in self._connection.execute(_SEASON_TEAMS, {"team": team_id} | self._known).mappings()
+        ]
+
+    def _read_season_teams(self, competition: str, start_year: int) -> frozenset[int]:
+        return season_team_ids(self._connection, competition, start_year, as_of=self._moment, mode=self._mode)
+
+    def _read_managers(self, team_id: int) -> ManagerAnswer:
+        return managers_as_of(self._connection, team_id, self._moment, self._mode)
+
+    def _read_permission(self, source: str) -> bool:
+        return is_allowed(self._connection, self.query.purpose, source)
+
     # ---- shared ----
 
     @property
@@ -578,7 +593,7 @@ class History:
     def _may_use(self, sources: Iterable[str]) -> bool:
         for source in set(sources):
             if source not in self._allowed:
-                self._allowed[source] = is_allowed(self._connection, self.query.purpose, source)
+                self._allowed[source] = self._read_permission(source)
         return all(self._allowed[source] for source in set(sources))
 
     def _answer[T](
@@ -603,7 +618,7 @@ def _insufficient(*reasons: Reason) -> Answer[Any]:
     return Answer(Sufficiency.INSUFFICIENT, None, reasons)
 
 
-def _past_match(row: Mapping[str, Any]) -> PastMatch:
+def past_match(row: Mapping[str, Any]) -> PastMatch:
     def score(name: str) -> Score | None:
         home, away = row[f"{name}_home"], row[f"{name}_away"]
         return None if home is None else (home, away)
