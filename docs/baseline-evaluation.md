@@ -267,7 +267,7 @@ announce two more comparisons before its first run: with **the original with mee
 **the original, calibrated**, the best score so far (1.0233).
 
 What the errors above suggest for it: carry strength over from the season before (1, 7), let the data decide how much differences between
-teams count (2), and use all competitions together (8).
+teams count (2), and use all competitions together (8). [Elo ratings](elo-evaluation.md) do that.
 
 ## Limits
 
