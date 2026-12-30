@@ -5,10 +5,13 @@ the candidate was better. Matches are not independent of each other:
 
 - The same team plays all season, in its league and in the Champions League, and a wrong idea of it lasts. So every
   pair of matches that share a team counts as related, however far apart they are.
+- A league can be different for a whole season, with more draws or a smaller home advantage. So the matches of one
+  season of a competition count as related.
 - What a week brings is shared by all competitions and can last for weeks. So all matches of a week, and of the weeks
   near it, count as related too, the less the further apart.
 
-Both are added up in one interval. docs/prediction-evaluation.md says how it was chosen and how often it is wrong.
+They make one interval. docs/prediction-evaluation.md says how it was chosen, and research/simulate.py how often it
+is wrong.
 """
 
 import math
@@ -46,6 +49,8 @@ class Scored:
     teams: tuple[str, str]
     probabilities: tuple[float, float, float]
     outcome: int
+    goals: tuple[float, float] | None = None  # expected, from models that forecast scores
+    notes: tuple[str, ...] = ()  # what the model had to do without
 
 
 @dataclass(frozen=True)
@@ -87,11 +92,24 @@ def difference(matches: Sequence[Scored], values: Floats, *, confidence: float =
     mean = float(np.mean(values))
     independent = float(np.var(values)) / len(values)
     by_weeks, weeks = error_by_weeks(matches, values)
-    # Both contain the variance that independent matches would have, so it is counted once.
-    variance = error_by_teams(matches, values) ** 2 + max(by_weeks**2 - independent, 0)
+    # Most matches that share a team also share a league and a season, so the larger of these two counts, not both.
+    # The weeks come on top. Each contains the variance that independent matches would have, which is counted once.
+    lasting = max(error_by_teams(matches, values), error_by_leagues(matches, values))
+    variance = lasting**2 + max(by_weeks**2 - independent, 0)
     # Few separate stretches of weeks say little about how much such stretches differ.
     reach = float(student.ppf((1 + confidence) / 2, max(weeks / RELATED_WEEKS - 1, 1))) * math.sqrt(variance)
     return Difference(len(values), mean, float(np.std(values)), Interval(mean - reach, mean + reach))
+
+
+def error_parts(matches: Sequence[Scored], values: Floats) -> dict[str, float]:
+    """How much larger each kind of relation makes the error than independent matches would: 1 means not at all."""
+    independent = float(np.std(values)) / math.sqrt(len(values))
+    parts = {
+        "teams": error_by_teams(matches, values),
+        "leagues": error_by_leagues(matches, values),
+        "weeks": error_by_weeks(matches, values)[0],
+    }
+    return {name: error / independent for name, error in parts.items()} if independent > 0 else {}
 
 
 def week_of(moment: datetime) -> int:
@@ -99,7 +117,7 @@ def week_of(moment: datetime) -> int:
     return (moment.date() - timedelta(days=moment.weekday())).toordinal() // 7
 
 
-def error_by_weeks(matches: Sequence[Scored], values: Floats) -> tuple[float, int]:
+def error_by_weeks(matches: Sequence[Scored], values: Floats, related: int = RELATED_WEEKS) -> tuple[float, int]:
     """The standard error of the mean when matches of nearby weeks may be related, and the number of weeks. Weeks
     without matches do not count, and seasons are apart. The weights fall evenly from 1 to 0 (Newey and West)."""
     centred = values - np.mean(values)
@@ -110,8 +128,8 @@ def error_by_weeks(matches: Sequence[Scored], values: Floats) -> tuple[float, in
     for weeks in seasons.values():
         sums = np.array([weeks[week] for week in sorted(weeks)])
         total += float(np.sum(sums**2))
-        for apart in range(1, min(RELATED_WEEKS, len(sums))):
-            total += 2 * (1 - apart / RELATED_WEEKS) * float(np.sum(sums[apart:] * sums[:-apart]))
+        for apart in range(1, min(related, len(sums))):
+            total += 2 * (1 - apart / related) * float(np.sum(sums[apart:] * sums[:-apart]))
     return math.sqrt(max(total, 0)) / len(values), sum(len(weeks) for weeks in seasons.values())
 
 
@@ -128,6 +146,18 @@ def error_by_teams(matches: Sequence[Scored], values: Floats) -> float:
     # Two matches between the same two teams share both, and were counted twice.
     total = sum(value**2 for value in of_team.values()) - sum(value**2 for value in of_pair.values())
     return float(np.sqrt(max(total, float(np.sum(centred**2))))) / len(values)
+
+
+def error_by_leagues(matches: Sequence[Scored], values: Floats) -> float:
+    """The standard error of the mean when all matches of a season of a competition may be related. 0 for a single
+    one: it cannot be compared with others."""
+    centred = values - np.mean(values)
+    sums: dict[tuple[str, int], float] = defaultdict(float)
+    for match, value in zip(matches, centred, strict=True):
+        sums[match.competition, match.start_year] += value
+    if len(sums) < 2:
+        return 0
+    return math.sqrt(sum(value**2 for value in sums.values()) * len(sums) / (len(sums) - 1)) / len(values)
 
 
 # ---- the decision ----
@@ -152,17 +182,17 @@ def judge(
     candidate: Sequence[Scored],
     reference: Sequence[Scored],
     *,
-    variants_tried: int,
+    tried: int,
     sensitivity: Mapping[str, tuple[Sequence[Scored], Sequence[Scored]] | None],
     acceptance: Acceptance = ACCEPTANCE,
 ) -> Verdict:
-    """Applies the rules of the protocol. `variants_tried`: all of the family. `sensitivity`: the same two models
+    """Applies the rules of the protocol. `tried`: all comparisons of the family. `sensitivity`: the same two models
     under other assumptions about time, None where that has not been run."""
-    if variants_tried < 1:
-        raise ValueError("at least the candidate itself was tried")
+    if tried < 1:
+        raise ValueError("at least this comparison was made")
     first, second = pair(candidate, reference)
     gains = losses(second) - losses(first)
-    confidence = 1 - acceptance.significance / variants_tried
+    confidence = 1 - acceptance.significance / tried
     pooled = difference(first, gains, confidence=confidence)
 
     def part(*, year: int | None = None, competition: str | None = None, at: float = 0.95) -> Difference | None:
@@ -186,7 +216,7 @@ def judge(
         Rule("minimum improvement", pooled.mean >= acceptance.minimum_improvement,
              f"{pooled.mean:+.4f}, needed +{acceptance.minimum_improvement}"),
         Rule("interval above zero", pooled.interval.low > 0,
-             f"at {confidence:.1%} for {variants_tried} variants: {_text(pooled.interval)}"),
+             f"at {confidence:.2%} for {tried} comparisons: {_text(pooled.interval)}"),
         Rule("most folds improve", improved >= acceptance.folds_improved, f"{improved} of {len(folds)}"),
         Rule("2024-25 not worse", None if confirming is None else
              confirming.mean >= -acceptance.confirming_fold_tolerance,
@@ -220,10 +250,15 @@ def _calibration(candidate: Sequence[Scored], reference: Sequence[Scored], accep
     )  # fmt: skip
 
 
-def _outcome_gap(scored: Sequence[Scored]) -> float:
+def outcome_gaps(scored: Sequence[Scored]) -> Floats:
+    """Mean forecast minus frequency for each outcome."""
     means = np.mean([one.probabilities for one in scored], axis=0)
-    frequencies = np.bincount([one.outcome for one in scored], minlength=len(OUTCOMES)) / len(scored)
-    return float(np.max(np.abs(means - frequencies)))
+    gaps: Floats = means - np.bincount([one.outcome for one in scored], minlength=len(OUTCOMES)) / len(scored)
+    return gaps
+
+
+def _outcome_gap(scored: Sequence[Scored]) -> float:
+    return float(np.max(np.abs(outcome_gaps(scored))))
 
 
 def _slope(scored: Sequence[Scored]) -> float | None:

@@ -1,0 +1,35 @@
+question = "How good is the original algorithm, and what does a better model have to beat?"
+reference = "frequencies"
+# Beside every variant against the reference: does head-to-head help, does calibration help, and does the
+# corrected algorithm know more than form alone?
+comparisons = [
+    ["original-with-meetings", "original"],
+    ["original-calibrated", "original-with-meetings"],
+    ["original-calibrated", "recent-form"],
+]
+
+[variants.uniform]
+model = "uniform"
+
+[variants.frequencies]
+model = "outcome-frequencies"
+settings = { by_competition = false }
+
+[variants.frequencies-by-competition]
+model = "outcome-frequencies"
+settings = { by_competition = true }
+
+[variants.recent-form]
+model = "recent-form"
+
+[variants.original]
+model = "original-engine"
+settings = { head_to_head = false }
+
+[variants.original-with-meetings]
+model = "original-engine"
+settings = { head_to_head = true }
+
+[variants.original-calibrated]
+model = "calibrated-original-engine"
+settings = { head_to_head = true }

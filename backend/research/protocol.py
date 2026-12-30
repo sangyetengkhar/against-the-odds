@@ -13,7 +13,9 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Final
 
-PROTOCOL_VERSION: Final = 1
+# 2: matches of the same league and season are related, weeks up to 16 apart instead of 12, and what a model for
+# production must fulfil. Decided from simulations with invented differences, before any result under version 2.
+PROTOCOL_VERSION: Final = 2
 
 # Seasons by their first year. The first one only builds up what models know about teams: most of its matches were
 # played without spectators, so nothing lasting is fitted on it and it is never scored.
@@ -43,7 +45,7 @@ class Acceptance:
     match; positive is better. All of it on the three folds together unless it says otherwise."""
 
     minimum_improvement: float = 0.001
-    significance: float = 0.05  # for the whole family: divided by the number of variants tried in it
+    significance: float = 0.05  # for the whole family: divided by the number of comparisons made in it
     folds_improved: int = 2
     confirming_fold_tolerance: float = 0.002  # 2024-25 may not be worse by more
     outcome_gap: float = 0.02  # |mean forecast - frequency| of each outcome
@@ -56,11 +58,34 @@ class Acceptance:
 # but a reason to check for leakage again before believing it.
 UNUSUAL_ACCURACY: Final = 0.55
 
-# Matches are related if they share a team, or if their weeks (in any competitions) are less than this far apart.
-# docs/prediction-evaluation.md says how the length was chosen.
-RELATED_WEEKS: Final = 12
+# Matches are related if they share a team, belong to the same season of a competition, or are played less than this
+# many weeks apart (in any competitions). docs/prediction-evaluation.md says how this was chosen.
+RELATED_WEEKS: Final = 16
 
 ACCEPTANCE: Final = Acceptance()
+
+
+@dataclass(frozen=True)
+class CalibrationStandard:
+    """How far the probabilities may be off, whatever the reference does."""
+
+    outcome_gap: float  # |mean forecast - frequency| of each outcome
+    slope: tuple[float, float]  # 1: neither too bold nor too cautious
+    outcome_gap_interval: float | None = None  # nor may the 90% interval of a gap reach further than this
+    slope_interval: tuple[float, float] | None = None
+    group_gap: float | None = None  # mean gap of ten equal groups from low to high forecasts, for each outcome
+
+
+# Acceptance above allows a candidate that is no worse calibrated than its reference: enough to go on with research.
+# A model for production must also fulfil all of these, however good its log loss is. The limits widen with fewer
+# matches, so that a well calibrated model rarely fails by chance (research/simulate.py shows how rarely).
+PRODUCTION_CALIBRATION: Final[Mapping[str, CalibrationStandard]] = {
+    "three folds": CalibrationStandard(
+        outcome_gap=0.02, slope=(0.9, 1.1), outcome_gap_interval=0.04, slope_interval=(0.8, 1.2), group_gap=0.03
+    ),
+    "Premier League, three folds": CalibrationStandard(outcome_gap=0.04, slope=(0.75, 1.25)),
+    "final test": CalibrationStandard(outcome_gap=0.035, slope=(0.8, 1.2), group_gap=0.045),
+}
 
 
 def protocol_document() -> dict[str, Any]:
@@ -71,7 +96,8 @@ def protocol_document() -> dict[str, Any]:
         "finalTest": FINAL_TEST,
         "primaryMetric": "mean multiclass log loss after 90 minutes, natural logarithm",
         "acceptance": asdict(ACCEPTANCE),
-        "relatedWeeks": RELATED_WEEKS,
+        "related": {"teams": True, "competitionSeasons": True, "weeks": RELATED_WEEKS},
+        "productionCalibration": {name: asdict(standard) for name, standard in PRODUCTION_CALIBRATION.items()},
     }
 
 

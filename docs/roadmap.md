@@ -67,7 +67,8 @@ Goal: better forecasts, proven by measurement.
 
 - A backtesting harness that replays past seasons and scores forecasts (log loss, Brier score,
   calibration) against the current model as the baseline. The harness and its rules exist
-  ([How forecasts are evaluated](prediction-evaluation.md)); the current model has not been measured with it yet.
+  ([How forecasts are evaluated](prediction-evaluation.md)); the current algorithm and simpler
+  baselines have been measured with it ([results](baseline-evaluation.md)). Next, with approval: Elo ratings and goal models.
 - New factors and models (see below), each added only if it improves the backtest.
 - Machine learning experiments trained offline; the production app loads results or parameters
   and never trains.

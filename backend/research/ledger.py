@@ -58,6 +58,11 @@ class Ledger:
         """The fingerprints of all variants that were ever started for this question."""
         return {e["variantFingerprint"] for e in self.entries() if e["event"] == "started" and e["family"] == family}
 
+    def comparisons_made(self, family: str) -> set[tuple[str, str]]:
+        return {
+            (e["variant"], e["reference"]) for e in self.entries() if e["event"] == "compared" and e["family"] == family
+        }
+
     def last_finished(self, family: str, variant: str, timing: str, *, confirm: bool) -> dict[str, Any] | None:
         wanted = {"event": "finished", "family": family, "variant": variant, "timing": timing, "confirm": confirm}
         found = [entry for entry in self.entries() if wanted.items() <= entry.items()]
@@ -101,6 +106,13 @@ def write_list(entries: Sequence[Mapping[str, Any]], out: TextIO) -> None:
             case "compared":
                 verdict = "accepted" if entry["accepted"] else "not accepted"
                 print(f"{name} against {entry['reference']}: {entry['pooled']['mean']:+.4f}, {verdict}", file=out)
+            case "reported":
+                print(f"{name}report on {len(entry['variants'])} variants", file=out)
+
+
+def looks_at_confirming_fold(entries: Sequence[Mapping[str, Any]]) -> int:
+    """How often the outcomes of 2024-25 have been read: every run, comparison and report with --confirm."""
+    return sum(bool(entry.get("confirm")) and entry["event"] != "started" for entry in entries)
 
 
 def main() -> int:
@@ -108,6 +120,7 @@ def main() -> int:
     entries = ledger.entries()
     ledger.require_committed_beginning()
     write_list(entries, sys.stdout)
+    print(f"2024-25 was looked at {looks_at_confirming_fold(entries)} times")
     print(f"{len(entries)} entries, the chain is complete")
     return 0
 

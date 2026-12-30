@@ -11,13 +11,16 @@ from typing import Any
 import numpy as np
 import pytest
 
+from research.calibration import production_calibration
 from research.compare import (
     PREMIER_LEAGUE,
     NotComparableError,
     Scored,
     difference,
+    error_by_leagues,
     error_by_teams,
     error_by_weeks,
+    error_parts,
     judge,
     losses,
     pair,
@@ -32,6 +35,7 @@ from research.metrics import (
     summary,
 )
 from research.protocol import FOLDS, LockedSeasonError
+from research.simulate import SCENARIOS, Shared, invent, try_calibration, try_intervals
 
 HOME, DRAW, AWAY = 0, 1, 2
 
@@ -59,6 +63,13 @@ def test_the_summary_by_hand() -> None:
     assert (home["precision"], home["recall"]) == (pytest.approx(2 / 3), 1.0)
     # A draw was never the most likely outcome: its precision is unknown, not zero.
     assert (draw["named"], draw["precision"], draw["recall"]) == (0, None, 0.0)
+
+
+def test_equally_likely_outcomes_share_a_match() -> None:
+    found = summary(np.full((6, 3), 1 / 3), np.array([HOME, HOME, HOME, DRAW, DRAW, AWAY]))
+    assert found["accuracy"] == pytest.approx(1 / 3)  # not the share of home wins
+    assert [one["named"] for one in found["outcomes"].values()] == pytest.approx([2, 2, 2])
+    assert found["outcomes"]["home"]["precision"] == pytest.approx(1 / 2)
 
 
 @pytest.mark.parametrize(
@@ -92,6 +103,18 @@ def test_the_slope_shows_too_bold_and_too_cautious_forecasts(power: float, slope
     assert found is not None
     assert found.slope == pytest.approx(slope, abs=4 * found.standard_error)
     assert found.standard_error < 0.06
+
+
+def test_a_recalibration_repairs_what_was_done_to_the_forecasts() -> None:
+    truth, outcomes = invented(20_000)
+    wrong = sharpened(truth, 1.5) * np.array([1.3, 0.8, 1.0])
+    wrong /= wrong.sum(axis=1, keepdims=True)
+    found = recalibration(wrong, outcomes)
+    assert found is not None
+    assert np.mean(np.abs(found.apply(wrong) - truth)) < 0.01 < 0.05 < np.mean(np.abs(wrong - truth))
+    # Independent matches: their influence gives the same uncertainty as the curvature does.
+    assert np.mean(found.influence) == pytest.approx(0, abs=1e-4)
+    assert np.std(found.influence) / math.sqrt(len(outcomes)) == pytest.approx(found.standard_error, rel=0.05)
 
 
 def test_no_slope_for_equal_forecasts() -> None:
@@ -183,8 +206,8 @@ def test_matches_of_nearby_weeks_are_related() -> None:
         ]
         return (error_by_weeks(matches, values)[0] * 3) ** 2
 
-    assert total(0, 0, 1) == pytest.approx(4 + 4 - 2 * 4 * 11 / 12)
-    assert total(0, 1, 2) == pytest.approx(6 + 2 * (1 - 2) * 11 / 12 - 2 * 2 * 10 / 12)
+    assert total(0, 0, 1) == pytest.approx(4 + 4 - 2 * 4 * 15 / 16)
+    assert total(0, 1, 2) == pytest.approx(6 + 2 * (1 - 2) * 15 / 16 - 2 * 2 * 14 / 16)
     # A break is no distance: the next week with matches is the next one. Another season is unrelated.
     assert total(0, 1, 9) == total(0, 1, 2)
     assert total(0, 0, 1, years=(2022, 2022, 2023)) == pytest.approx(8)
@@ -214,6 +237,25 @@ def test_matches_of_a_team_are_related_across_competitions_and_weeks() -> None:
     assert error_by_teams(matches, opposite) == pytest.approx(math.sqrt(2) / 3)
 
 
+def test_matches_of_a_league_and_season_are_related() -> None:
+    # Centred values 1, 1, -2, and two groups of 2 and 1: (2 squared + 2 squared) * 2 / 1.
+    matches = [match_of("1", "A", "B"), match_of("2", "C", "D"), match_of("3", "E", "F", year=2023)]
+    values = np.array([2.0, 2.0, -1.0])
+    assert error_by_leagues(matches, values) == pytest.approx(4 / 3)
+    assert error_by_leagues(matches[:2], values[:2]) == 0  # a single group says nothing
+    # The interval uses the larger of this and the one for teams, not only the latter.
+    shared = seasons()
+    by_league = np.array([{2022: 1.0, 2023: -1.0, 2024: 0.0}[match.start_year] for match in shared])
+    interval = difference(shared, by_league).interval
+    assert interval.high - interval.low > 2 * 1.96 * error_by_leagues(shared, by_league) > 0
+    parts = error_parts(shared, by_league)
+    assert parts["leagues"] > 5
+    assert parts["leagues"] == pytest.approx(
+        error_by_leagues(shared, by_league) / (np.std(by_league) / len(shared) ** 0.5)
+    )
+    assert error_parts(shared, np.zeros(len(shared))) == {}
+
+
 def test_a_wider_interval_for_more_confidence() -> None:
     matches = seasons()
     values = losses(blurred(matches, 0.5)) - losses(matches)
@@ -229,7 +271,7 @@ def test_a_wider_interval_for_more_confidence() -> None:
 def verdict(candidate: Sequence[Scored], reference: Sequence[Scored], *, tried: int = 1, **changes: Any) -> Any:
     both = (candidate, reference)
     sensitivity = {"start-of-day": both, "results-a-day-later": both}
-    settings: dict[str, Any] = {"variants_tried": tried, "sensitivity": sensitivity}
+    settings: dict[str, Any] = {"tried": tried, "sensitivity": sensitivity}
     return judge(candidate, reference, **(settings | changes))
 
 
@@ -304,3 +346,66 @@ def test_a_model_that_is_far_too_bold_is_not_accepted() -> None:
         first, second, third = sharpened(np.array([match.probabilities]), 1.6)[0]
         bold.append(replace(match, probabilities=(float(first), float(second), float(third))))
     assert failed(verdict(bold, blurred(matches, 0.1))).get("calibration") is False
+
+
+# ---- the standards for production ----
+
+
+def recorded(count: int, power: float, shift: float = 0) -> list[Scored]:
+    """The calendar of season_of(), often enough for `count` matches, with forecasts that are wrong in a known way."""
+    matches = [match for seed in range(-(-count // 800)) for match in seasons(seed)][:count]
+    truth, outcomes = invented(len(matches), seed=5)
+    given = sharpened(truth, power) * (1 - shift) + np.array([shift, 0, 0])
+    return [
+        replace(one, ref=f"{number}", probabilities=(float(h), float(d), float(a)), outcome=int(outcome))
+        for number, (one, (h, d, a), outcome) in enumerate(zip(matches, given, outcomes, strict=True))
+    ]
+
+
+def passes(scored: Sequence[Scored]) -> dict[str, bool]:
+    rules = production_calibration(scored)["three folds"]
+    return {rule.name: rule.passed is True for rule in rules}
+
+
+def test_the_standards_for_production() -> None:
+    names = ["home: mean forecast", "draw: mean forecast", "away: mean forecast", "slope", "groups from low to high"]
+    assert passes(recorded(5000, 1.0)) == dict.fromkeys(names, True)
+    assert not passes(recorded(5000, 1.4))["slope"]
+    assert not passes(recorded(5000, 0.7))["slope"]
+    shifted = passes(recorded(5000, 1.0, shift=0.08))
+    assert not shifted["home: mean forecast"]
+    # Good averages that rest on few matches are not enough: the interval has to be narrow as well.
+    assert not all(passes(recorded(300, 1.0)).values())
+
+
+def test_equal_forecasts_cannot_pass() -> None:
+    same = [replace(one, probabilities=(0.42, 0.26, 0.32)) for one in recorded(2000, 1.0)]
+    [slope] = [rule for rule in production_calibration(same)["three folds"] if rule.name == "slope"]
+    assert slope.passed is None
+
+
+# ---- the simulations ----
+
+
+def test_invented_differences() -> None:
+    matches = seasons()
+    for name, shared in SCENARIOS.items():
+        first, again = (invent(matches, shared, np.random.default_rng(4)) for _ in range(2))
+        assert np.array_equal(first, again), name
+    week = invent(matches, Shared(weeks=1), np.random.default_rng(4))
+    alone = invent(matches, Shared(), np.random.default_rng(4))
+    assert np.std(week) > 5 * np.std(alone)
+
+
+def test_the_interval_is_wrong_less_often_than_the_first_plan() -> None:
+    found = try_intervals(seasons(), 60, ("weeks, half gone after 4", 0))
+    assert found["now"] < found["first plan"] < found["ordinary"]
+    assert found["now"] <= 12  # of 60: about 5 are expected, and the calendar here is a small one
+    assert try_intervals(seasons(), 60, ("weeks, half gone after 4", 0)) == found
+
+
+def test_who_passes_the_standards() -> None:
+    small = [match for seed in range(6) for match in seasons(seed)]
+    right, bold = (try_calibration(small, 5, (name, 0)) for name in ("right", "too bold (slope 0.8)"))
+    assert right["three folds"] >= 4
+    assert bold["three folds"] == 0

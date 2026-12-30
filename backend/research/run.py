@@ -2,12 +2,12 @@
 
     uv run --locked --group research python -m research.run <family> [<variant>] [--timing <name>] [--confirm]
     uv run --locked --group research python -m research.run <family> <variant> --check
-    uv run --locked --group research python -m research.run <family> <variant> --compare [--confirm]
+    uv run --locked --group research python -m research.run <family> [<variant>] --compare [--confirm]
 
 - A run forecasts 2022-23 and 2023-24. `--confirm` adds 2024-25: only when a milestone decides, because every look
   makes that season less independent. There is no option for 2025-26 (see protocol.py).
 - `--check` repeats the last run and compares the forecasts. It writes nothing.
-- `--compare` applies the acceptance rules to a variant and the family's reference.
+- `--compare` applies the acceptance rules to the comparisons that the family announced (those of the variant).
 
 Every run is written to ledger.jsonl, before it starts and when it ends. The forecasts of each match go to output/,
 which Git ignores; the ledger has their hash. A run counts as official only on the expected dataset and from
@@ -15,15 +15,16 @@ committed code. The database is only read.
 """
 
 import argparse
-import json
 import platform
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
+from time import perf_counter
 from typing import Any, Final, TextIO
 
 import numpy as np
@@ -46,10 +47,10 @@ from research.experiment import (
     forecasts_document,
     metrics,
     read_family,
+    read_forecast,
     score,
 )
 from research.ledger import LEDGER, Ledger, LedgerError
-from research.models import Forecast
 from research.protocol import UNUSUAL_ACCURACY, WARM_UP, protocol_fingerprint
 from research.replay import SENSITIVITY, STANDARD, TIMINGS, Timing
 
@@ -126,7 +127,7 @@ def run(workspace: Workspace, family: Family, variant: str, timing: Timing, *, c
     }
     record = {
         **setup,
-        "at": _now(),
+        "at": now(),
         "model": chosen.model,
         "settings": dict(chosen.settings),
         "protocol": protocol_fingerprint(),
@@ -138,7 +139,9 @@ def run(workspace: Workspace, family: Family, variant: str, timing: Timing, *, c
     }
     started = workspace.ledger.add("started", record)
     try:
+        clock = perf_counter()
         dataset, forecasts = make_forecasts(workspace, family, variant, timing, confirm=confirm)
+        seconds = perf_counter() - clock
         # Outcomes of the scored seasons are read only now, when every forecast has been made.
         outcomes = workspace.outcomes(dataset, [fold.score for fold in folds(confirm=confirm)])
         scored = score(forecasts, outcomes)
@@ -149,13 +152,15 @@ def run(workspace: Workspace, family: Family, variant: str, timing: Timing, *, c
             "forecasts": digest(document),
             "forecast": len(forecasts),
             "notScored": len(forecasts) - len(scored),
+            "seconds": round(seconds, 1),  # to read the data, fit and forecast
+            "notes": dict(sorted(Counter(note for one in scored for note in one.notes).items())),
             "metrics": metrics(scored),
         }
     except BaseException as error:
-        workspace.ledger.add("failed", {**setup, "at": _now(), "run": started["number"], "error": type(error).__name__})
+        workspace.ledger.add("failed", {**setup, "at": now(), "run": started["number"], "error": type(error).__name__})
         raise
     return workspace.ledger.add(
-        "finished", {**setup, "at": _now(), "run": started["number"], "official": record["official"], **result}
+        "finished", {**setup, "at": now(), "run": started["number"], "official": record["official"], **result}
     )
 
 
@@ -166,10 +171,12 @@ def check(workspace: Workspace, family: Family, variant: str, timing: Timing, *,
     return bool(digest(forecasts_document(forecasts)) == last["forecasts"])
 
 
-def compare(workspace: Workspace, family: Family, variant: str, *, confirm: bool) -> tuple[Verdict, dict[str, Any]]:
-    """The variant against the family's reference, by the rules of the protocol."""
-    if variant == family.reference:
-        raise ValueError("the reference cannot be compared with itself")
+def compare(
+    workspace: Workspace, family: Family, variant: str, reference: str, *, confirm: bool
+) -> tuple[Verdict, dict[str, Any]]:
+    """The variant against another one, by the rules of the protocol. Only what was announced can be compared."""
+    if (variant, reference) not in family.comparisons:
+        raise ValueError(f"{family.name} did not announce a comparison of {variant!r} with {reference!r}")
     dataset = workspace.dataset(confirm=confirm)
     outcomes = workspace.outcomes(dataset, [fold.score for fold in folds(confirm=confirm)])
     entries = workspace.ledger.entries()
@@ -178,34 +185,34 @@ def compare(workspace: Workspace, family: Family, variant: str, *, confirm: bool
     def scored(name: str, timing: Timing) -> list[Scored]:
         last = _last(workspace.ledger, family, name, timing, confirm=confirm)
         used.append(entries[last["run"] - 1])
-        return score(_read_forecasts(workspace, last["forecasts"], dataset), outcomes)
+        return score(read_forecasts(workspace, last["forecasts"], dataset), outcomes)
 
     def both(timing: Timing) -> tuple[list[Scored], list[Scored]] | None:
         try:
-            return scored(variant, timing), scored(family.reference, timing)
+            return scored(variant, timing), scored(reference, timing)
         except LedgerError:
             return None
 
-    candidate, reference = scored(variant, STANDARD), scored(family.reference, STANDARD)
+    first, second = scored(variant, STANDARD), scored(reference, STANDARD)
     sensitivity = {timing.name: both(timing) for timing in SENSITIVITY}
     same = {(one["protocol"], one["data"]["dataset"], one["environment"]["code"]) for one in used}
     if len(same) > 1:
         raise LedgerError("the runs differ in protocol, data or code: run both variants again")
-    # What was announced counts even if it was never run, and what was run counts even if it was removed since.
-    announced = {one.fingerprint for one in family.variants.values()}
-    tried = (announced | workspace.ledger.variants_tried(family.name)) - {family.variants[family.reference].fingerprint}
-    verdict = judge(candidate, reference, variants_tried=len(tried), sensitivity=sensitivity)
+    if used[0]["protocol"] != protocol_fingerprint():
+        raise LedgerError("the runs were made under other rules: run both variants again")
+    tried = comparisons_tried(workspace.ledger, family)
+    verdict = judge(first, second, tried=tried, sensitivity=sensitivity)
     official = all(one["official"] for one in used)
     entry = workspace.ledger.add(
         "compared",
         {
-            "at": _now(),
+            "at": now(),
             "family": family.name,
             "variant": variant,
-            "reference": family.reference,
+            "reference": reference,
             "confirm": confirm,
             "official": official,
-            "variantsTried": len(tried),
+            "tried": tried,
             "accepted": verdict.accepted and official,
             "pooled": difference_document(verdict.pooled),
             "slices": {name: difference_document(found) for name, found in verdict.slices.items()},
@@ -215,6 +222,12 @@ def compare(workspace: Workspace, family: Family, variant: str, *, confirm: bool
     return verdict, entry
 
 
+def comparisons_tried(ledger: Ledger, family: Family) -> int:
+    """What was announced counts even if it was never run. What was run counts even if it was removed since."""
+    removed = ledger.variants_tried(family.name) - {one.fingerprint for one in family.variants.values()}
+    return len(set(family.comparisons) | ledger.comparisons_made(family.name)) + len(removed)
+
+
 def _last(ledger: Ledger, family: Family, variant: str, timing: Timing, *, confirm: bool) -> dict[str, Any]:
     found = ledger.last_finished(family.name, variant, timing.name, confirm=confirm)
     if found is None:
@@ -222,7 +235,7 @@ def _last(ledger: Ledger, family: Family, variant: str, timing: Timing, *, confi
     return found
 
 
-def _read_forecasts(workspace: Workspace, name: str, dataset: Dataset) -> list[Forecasted]:
+def read_forecasts(workspace: Workspace, name: str, dataset: Dataset) -> list[Forecasted]:
     path = workspace.output / f"{name}.jsonl"
     content = path.read_text(encoding="utf-8") if path.exists() else ""
     if digest(content) != name:
@@ -230,19 +243,18 @@ def _read_forecasts(workspace: Workspace, name: str, dataset: Dataset) -> list[F
     fixtures = {fixture.ref: fixture for fixture in dataset.fixtures}
     found = []
     for line in content.splitlines():
-        ref, cutoff, *probabilities = json.loads(line)
+        ref, cutoff, forecast = read_forecast(line)
         fixed = fixtures[ref].fixed
         teams = (dataset.team_refs[fixed["home_team_id"]], dataset.team_refs[fixed["away_team_id"]])
         found.append(
             Forecasted(
-                ref, fixed["fixture_id"], fixed["competition"], fixed["start_year"], datetime.fromisoformat(cutoff),
-                teams, Forecast(*probabilities),
+                ref, fixed["fixture_id"], fixed["competition"], fixed["start_year"], cutoff, teams, forecast,
             )
         )  # fmt: skip
     return found
 
 
-def _now() -> str:
+def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
@@ -265,6 +277,7 @@ def write_result(entry: Mapping[str, Any], out: TextIO) -> None:
         )
     if any(one["accuracy"] > UNUSUAL_ACCURACY for _, one in lines):
         print("  UNUSUALLY ACCURATE: repeat the leakage checks before believing it", file=out)
+    print(f"  {entry['seconds']} seconds" + "".join(f", {name}: {n}" for name, n in entry["notes"].items()), file=out)
     for outcome, one in found["all"]["outcomes"].items():
         print(f"  {outcome:5} forecast {one['forecast']:.3f}, happened {one['frequency']:.3f}", file=out)
 
@@ -306,8 +319,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                     return 1
             elif not chosen.compare:
                 write_result(run(workspace, family, name, timing, confirm=chosen.confirm), sys.stdout)
-            elif name != family.reference:
-                write_verdict(compare(workspace, family, name, confirm=chosen.confirm)[1], sys.stdout)
+            else:
+                for one, other in family.comparisons:
+                    if one == name:
+                        write_verdict(compare(workspace, family, one, other, confirm=chosen.confirm)[1], sys.stdout)
     return 0
 
 

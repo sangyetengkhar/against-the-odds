@@ -57,7 +57,27 @@ class Recalibration:
     A slope below 1 means that they were too bold, above 1 too cautious."""
 
     slope: float
-    standard_error: float
+    home: float  # logarithms of the factors; the one for an away win is 0
+    draw: float
+    standard_error: float  # of the slope, as if matches were independent
+    influence: Floats  # of each match on the slope: adds up to 0, for intervals that know related matches
+
+    def apply(self, probabilities: Floats) -> Floats:
+        return _recalibrated(np.log(probabilities), np.array([self.slope, self.home, self.draw]))
+
+
+def _shape(logs: Floats) -> Floats:
+    """What the three numbers of a recalibration are multiplied with: matches x outcomes x numbers."""
+    extra = [np.tile(row, (len(logs), 1)) for row in ([1.0, 0, 0], [0, 1.0, 0])]
+    found: Floats = np.stack([logs, *extra], axis=2)
+    return found
+
+
+def _recalibrated(logs: Floats, values: Floats) -> Floats:
+    scores = _shape(logs) @ values
+    powers = np.exp(scores - scores.max(axis=1, keepdims=True))
+    found: Floats = powers / powers.sum(axis=1, keepdims=True)
+    return found
 
 
 def recalibration(probabilities: Floats, outcomes: Integers) -> Recalibration | None:
@@ -67,26 +87,20 @@ def recalibration(probabilities: Floats, outcomes: Integers) -> Recalibration | 
     ratios = logs[:, :2] - logs[:, 2:]
     if len(outcomes) < _MINIMUM_FOR_SLOPE or np.max(np.std(ratios, axis=0)) < 1e-6:
         return None
-    happened = np.eye(3)[outcomes]
-    shape = np.stack([logs, np.tile([1.0, 0, 0], (len(logs), 1)), np.tile([0, 1.0, 0], (len(logs), 1))], axis=2)
-
-    def fitted(values: Floats) -> Floats:
-        scores = shape @ values
-        powers = np.exp(scores - scores.max(axis=1, keepdims=True))
-        result: Floats = powers / powers.sum(axis=1, keepdims=True)
-        return result
+    happened, shape = np.eye(3)[outcomes], _shape(logs)
 
     def loss(values: Floats) -> tuple[float, Floats]:
-        forecast = fitted(values)
+        forecast = _recalibrated(logs, values)
         gradient: Floats = np.einsum("ij,ijk->k", forecast - happened, shape)
         return float(-np.sum(happened * np.log(forecast))), gradient
 
     found = minimize(loss, np.array([1.0, 0.0, 0.0]), jac=True, method="BFGS", options={"gtol": 1e-6 * len(outcomes)})
-    forecast = fitted(found.x)
+    forecast = _recalibrated(logs, found.x)
     centred = shape - np.einsum("ij,ijk->ik", forecast, shape)[:, None, :]
-    information = np.einsum("ij,ijk,ijl->kl", forecast, centred, centred)
-    error = float(np.sqrt(np.linalg.inv(information)[0, 0]))
-    return Recalibration(float(found.x[0]), error)
+    inverse = np.linalg.inv(np.einsum("ij,ijk,ijl->kl", forecast, centred, centred))
+    influence = len(outcomes) * np.einsum("ij,ijk,k->i", happened - forecast, shape, inverse[0])
+    slope, home, draw = (float(value) for value in found.x)
+    return Recalibration(slope, home, draw, float(np.sqrt(inverse[0, 0])), influence)
 
 
 def reliability(probabilities: Floats, happened: NDArray[np.bool_]) -> list[dict[str, float]]:
@@ -102,18 +116,28 @@ def reliability(probabilities: Floats, happened: NDArray[np.bool_]) -> list[dict
     ]
 
 
+def group_gap(probabilities: Floats, happened: NDArray[np.bool_]) -> float:
+    """The mean distance between forecast and frequency over the groups of reliability(). Never 0, not even for perfect
+    forecasts: with 577 matches in a group chance alone gives about 0.016."""
+    groups = reliability(probabilities, happened)
+    return float(sum(one["matches"] * abs(one["forecast"] - one["frequency"]) for one in groups) / len(happened))
+
+
 def summary(probabilities: Floats, outcomes: Integers) -> dict[str, Any]:
     slope = recalibration(probabilities, outcomes)
-    likely = np.argmax(probabilities, axis=1)
+    # Outcomes that are equally likely share the match: one third each names no outcome, not a home win.
+    top = np.isclose(probabilities, probabilities.max(axis=1, keepdims=True), rtol=0, atol=1e-12)
+    named = top / top.sum(axis=1, keepdims=True)
     classes = {}
     for index, outcome in enumerate(OUTCOMES):
-        happened, named = outcomes == index, likely == index
-        both = int(np.sum(happened & named))
+        happened = outcomes == index
+        times, both = float(np.sum(named[:, index])), float(np.sum(named[happened, index]))
         classes[outcome.value] = {
             "forecast": float(np.mean(probabilities[:, index])),
             "frequency": float(np.mean(happened)),
-            "named": int(np.sum(named)),  # how often it was the most likely outcome
-            "precision": both / int(np.sum(named)) if np.any(named) else None,
+            "groupGap": group_gap(probabilities[:, index], happened),
+            "named": times,  # how often it was the most likely outcome
+            "precision": both / times if times else None,
             "recall": both / int(np.sum(happened)) if np.any(happened) else None,
         }
     return {
@@ -121,7 +145,7 @@ def summary(probabilities: Floats, outcomes: Integers) -> dict[str, Any]:
         "logLoss": float(np.mean(log_losses(probabilities, outcomes))),
         "rps": float(np.mean(ranked_probability_scores(probabilities, outcomes))),
         "brier": float(np.mean(brier_scores(probabilities, outcomes))),
-        "accuracy": float(np.mean(likely == outcomes)),
+        "accuracy": float(np.mean(named[np.arange(len(outcomes)), outcomes])),
         "slope": None if slope is None else slope.slope,
         "slopeStandardError": None if slope is None else slope.standard_error,
         "outcomes": classes,

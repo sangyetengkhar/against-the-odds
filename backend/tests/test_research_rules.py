@@ -13,7 +13,7 @@ from research import protocol
 from research.dataset import read_dataset, read_outcomes
 from research.experiment import EXPERIMENTS, folds, forecast_fold, read_family, score
 from research.ledger import LEDGER, Ledger, LedgerError
-from research.models import Forecast, OutcomeFrequencies, create_model
+from research.models import Forecast, OutcomeFrequencies
 from research.protocol import (
     APPROVED_FREEZES,
     CONFIRMING_FOLD,
@@ -25,6 +25,7 @@ from research.protocol import (
     protocol_fingerprint,
     require_readable,
 )
+from research.registry import create_model
 from research.replay import STANDARD
 from research.run import main
 
@@ -34,8 +35,8 @@ RESEARCH = Path(protocol.__file__).parent
 def test_the_protocol_has_not_changed() -> None:
     """Experiments name the rules by this fingerprint. A change on purpose needs a new PROTOCOL_VERSION, a reason in
     docs/prediction-evaluation.md, and every comparison made again."""
-    assert protocol.PROTOCOL_VERSION == 1
-    assert protocol_fingerprint() == "1ee98af926dc90e5330395af9bebf3473ca933e99bab51c245fdab1a145bef6a"
+    assert protocol.PROTOCOL_VERSION == 2
+    assert protocol_fingerprint() == "103ab0b97267d35d2d7c4c8d352424fdfc7d906754f5a40873ec94ac93697189"
 
 
 def test_every_fold_learns_from_the_past_only() -> None:
@@ -152,6 +153,8 @@ def test_only_the_reader_can_reach_results() -> None:
         assert ".execute(" not in path.read_text(encoding="utf-8"), path
     outcomes = {path.name for path in RESEARCH.rglob("*.py") if "research.dataset.read_outcomes" in imports(path)}
     assert outcomes == {"run.py"}  # no model reads them
+    scores = {path.name for path in RESEARCH.rglob("*.py") if "research.dataset.read_scores" in imports(path)}
+    assert scores == {"report.py"}
 
 
 # ---- experiments ----
@@ -175,11 +178,29 @@ settings = { by_competition = false }
 """
 
 
+MORE = """
+[variants.b]
+model = "uniform"
+"""
+
+
+def test_announced_comparisons(tmp_path: Path) -> None:
+    (tmp_path / "three.toml").write_text(GOOD.replace("[", 'comparisons = [["b", "a"]]\n[', 1) + MORE)
+    with pytest.raises(ValueError, match="twice"):
+        read_family("three", tmp_path)  # b against the reference is announced anyway
+    (tmp_path / "three.toml").write_text(GOOD.replace("[", 'comparisons = [["a", "b"]]\n[', 1) + MORE)
+    assert read_family("three", tmp_path).comparisons == (("b", "a"), ("a", "b"))
+    for wrong in ('["a", "a"]', '["a", "c"]'):
+        (tmp_path / "three.toml").write_text(GOOD.replace("[", f"comparisons = [{wrong}]\n[", 1) + MORE)
+        with pytest.raises(ValueError, match="cannot be compared"):
+            read_family("three", tmp_path)
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
         (('reference = "a"', 'reference = "b"'), "not one of the variants"),
-        (('question = "?"', 'question = "?"\nseasons = [2025]'), "nothing else"),
+        (('question = "?"', 'question = "?"\nseasons = [2025]'), "may have comparisons"),
         (('model = "outcome-frequencies"', 'model = "outcome-frequencies"\nseason = 2025'), "more than a model"),
         (('"outcome-frequencies"', '"os.system"'), "no model"),
         (("by_competition", "by_team"), "unexpected keyword"),

@@ -19,8 +19,9 @@ from app.canonical.ties import Outcome
 from research.compare import Scored
 from research.dataset import Dataset
 from research.metrics import summary
-from research.models import OUTCOMES, Forecast, Model, Training, create_model
+from research.models import OUTCOMES, Forecast, Model, Training
 from research.protocol import CONFIRMING_FOLD, FOLDS, Fold, require_readable
+from research.registry import create_model
 from research.replay import Timing, replay
 
 EXPERIMENTS: Final = Path(__file__).parent / "experiments"
@@ -45,12 +46,23 @@ class Family:
     question: str
     reference: str  # what the other variants are compared with
     variants: Mapping[str, Variant]
+    more_comparisons: tuple[tuple[str, str], ...] = ()  # candidate and reference, beside those with the reference
 
     def __post_init__(self) -> None:
         if self.reference not in self.variants:
             raise ValueError(f"{self.name}: the reference {self.reference!r} is not one of the variants")
+        for one, other in self.more_comparisons:
+            if one == other or not {one, other} <= set(self.variants):
+                raise ValueError(f"{self.name}: {one!r} cannot be compared with {other!r}")
+        if len(set(self.comparisons)) < len(self.comparisons):
+            raise ValueError(f"{self.name}: a comparison is announced twice")
         for variant in self.variants.values():
             variant.create()  # a wrong setting is found before anything runs
+
+    @property
+    def comparisons(self) -> tuple[tuple[str, str], ...]:
+        """All that were announced. Their number makes each of them stricter."""
+        return (*((name, self.reference) for name in self.variants if name != self.reference), *self.more_comparisons)
 
 
 def read_family(name: str, folder: Path = EXPERIMENTS) -> Family:
@@ -58,14 +70,15 @@ def read_family(name: str, folder: Path = EXPERIMENTS) -> Family:
         raise ValueError(f"Not a name of an experiment: {name!r}")
     with (folder / f"{name}.toml").open("rb") as file:
         document = tomllib.load(file)
-    if set(document) != {"question", "reference", "variants"}:
-        raise ValueError(f"{name}.toml needs question, reference and variants, and nothing else")
+    if set(document) - {"comparisons"} != {"question", "reference", "variants"}:
+        raise ValueError(f"{name}.toml needs question, reference and variants, and may have comparisons")
     variants = {}
     for key, value in document["variants"].items():
         if set(value) - {"model", "settings"}:
             raise ValueError(f"{name}.toml: {key} has more than a model and its settings")
         variants[key] = Variant(value["model"], value.get("settings", {}))
-    return Family(name, document["question"], document["reference"], variants)
+    more = tuple((one, other) for one, other in document.get("comparisons", []))
+    return Family(name, document["question"], document["reference"], variants, more)
 
 
 def folds(*, confirm: bool) -> tuple[Fold, ...]:
@@ -143,8 +156,11 @@ def score(forecasts: Iterable[Forecasted], outcomes: Mapping[int, Outcome]) -> l
             probabilities = (one.forecast.home, one.forecast.draw, one.forecast.away)
             outcome = OUTCOMES.index(outcomes[one.fixture_id])
             found.append(
-                Scored(one.ref, one.competition, one.start_year, one.cutoff, one.teams, probabilities, outcome)
-            )
+                Scored(
+                    one.ref, one.competition, one.start_year, one.cutoff, one.teams, probabilities, outcome,
+                    one.forecast.goals, one.forecast.notes,
+                )
+            )  # fmt: skip
     return found
 
 
@@ -168,11 +184,24 @@ def metrics(scored: Sequence[Scored]) -> dict[str, Any]:
 
 def forecasts_document(forecasts: Iterable[Forecasted]) -> str:
     """One line per match, without outcomes or generated ids, so equal forecasts give the same file everywhere."""
-    lines = [
-        json.dumps([one.ref, one.cutoff.isoformat(), *one.forecast], ensure_ascii=False)
-        for one in sorted(forecasts, key=lambda one: one.ref)
-    ]
+    lines = []
+    for one in sorted(forecasts, key=lambda one: one.ref):
+        more: dict[str, Any] = {}
+        if one.forecast.goals is not None:
+            more["goals"] = list(one.forecast.goals)
+        if one.forecast.notes:
+            more["notes"] = list(one.forecast.notes)
+        line = [one.ref, one.cutoff.isoformat(), *one.forecast, *([more] if more else [])]
+        lines.append(json.dumps(line, ensure_ascii=False))
     return "\n".join(lines) + "\n"
+
+
+def read_forecast(line: str) -> tuple[str, datetime, Forecast]:
+    """One line of forecasts_document()."""
+    ref, cutoff, home, draw, away, *rest = json.loads(line)
+    more = rest[0] if rest else {}
+    goals = tuple(more["goals"]) if "goals" in more else None
+    return ref, datetime.fromisoformat(cutoff), Forecast(home, draw, away, goals, tuple(more.get("notes", ())))
 
 
 def digest(value: Any) -> str:
