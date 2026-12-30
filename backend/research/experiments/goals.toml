@@ -1,0 +1,75 @@
+question = "Do models of the goals, alone or averaged with Elo, forecast better than Elo, and which parts are worth having?"
+reference = "elo"
+
+# Three chains share the level. In each, a comparison counts only if every one before it was accepted. All chains end or
+# start with the same goal model, so that whatever can be recommended was compared with everything that matters.
+# docs/goal-model-evaluation.md explains the order and what follows from each answer.
+[chains]
+# The complete goal model against both Elo references, then against the original algorithm.
+goals = [
+    ["goals-dixon-coles", "elo"],
+    ["goals-dixon-coles", "elo-seasons"],
+    ["goals-dixon-coles", "original-calibrated"],
+    ["goals-dixon-coles", "original-with-meetings"],
+]
+# The mean of Elo and that goal model. It must also be better than the goal model alone.
+average = [
+    ["average", "elo"],
+    ["average", "elo-seasons"],
+    ["average", "original-calibrated"],
+    ["average", "original-with-meetings"],
+    ["average", "goals-dixon-coles"],
+]
+# Is each part worth having? From the simplest to the most complete.
+parts = [
+    ["goals-strength", "goals-rates"],
+    ["goals-decay", "goals-strength"],
+    ["goals-seasons", "goals-decay"],
+    ["goals-attack", "goals-seasons"],
+    ["goals-dixon-coles", "goals-attack"],
+]
+
+[variants.elo]
+model = "elo"
+
+[variants.elo-seasons]
+model = "elo"
+settings = { seasons = true }
+
+[variants.original-with-meetings]
+model = "original-engine"
+settings = { head_to_head = true }
+
+[variants.original-calibrated]
+model = "calibrated-original-engine"
+settings = { head_to_head = true }
+
+[variants.goals-rates]
+model = "goals"
+
+[variants.goals-strength]
+model = "goals"
+settings = { strength = true }
+
+[variants.goals-decay]
+model = "goals"
+settings = { strength = true, decay = true }
+
+[variants.goals-seasons]
+model = "goals"
+settings = { strength = true, decay = true, seasons = true }
+
+[variants.goals-attack]
+model = "goals"
+settings = { strength = true, decay = true, seasons = true, attack_and_defence = true }
+
+[variants.goals-dixon-coles]
+model = "goals"
+settings = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true }
+
+[variants.average]
+model = "average"
+
+[variants.average.settings]
+elo = {}
+goals = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true }

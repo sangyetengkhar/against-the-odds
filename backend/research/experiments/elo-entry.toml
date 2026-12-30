@@ -1,0 +1,19 @@
+question = "What was it worth that four Champions League forecasts used 1500 points for a team never seen before?"
+reference = "elo"
+
+# A measurement, not a choice: nothing is accepted or replaced because of it, so it runs on the first two seasons only.
+# The four matches are in these seasons. docs/elo-evaluation.md has the answer.
+[variants.elo]
+model = "elo"
+
+[variants.elo-on-time]
+model = "elo"
+settings = { on_time = true }
+
+[variants.elo-seasons]
+model = "elo"
+settings = { seasons = true }
+
+[variants.elo-seasons-on-time]
+model = "elo"
+settings = { seasons = true, on_time = true }

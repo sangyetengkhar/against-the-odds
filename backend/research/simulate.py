@@ -304,7 +304,10 @@ def try_acceptance(
     rules = {
         "version 2": (_COMPARISONS, _VERSION_2, range(_COMPARISONS)),  # every comparison at a level of its own
         "now": (_CHAINS, RELATED_WEEKS, range(_CHAINS)),  # the first step of each chain; later ones need it
+        "three chains": (3, RELATED_WEEKS, range(3)),  # as in the experiment with goal models
     }
+    # Its own chance, so that the older columns give the numbers they always gave.
+    of_its_own = np.random.default_rng([SEED, 3, *chosen, part])
     found: Counter[str] = Counter(sets=repetitions)
     for _ in range(repetitions):
         strength = random.normal(scale=0.55, size=len(matches))
@@ -332,7 +335,8 @@ def try_acceptance(
                 if interval.low <= 0:
                     continue  # the other rules cannot save it
                 passed = True
-                accepted |= _judged(matches, strength, apart[number], outcomes, level, related, random)
+                chance = of_its_own if rule == "three chains" else random
+                accepted |= _judged(matches, strength, apart[number], outcomes, level, related, chance)
             found[f"{rule}, interval"] += passed
             found[rule] += accepted
     return found
@@ -366,17 +370,19 @@ def report_acceptance(repetitions: int) -> None:
     totals = _in_parts(try_acceptance, equal, repetitions, 8) | _in_parts(try_acceptance, better, fewer, 8)
     print(f"{repetitions} invented sets of seasons each, {fewer} where a candidate is better.")
     print(f"No candidate is better. A family of {_COMPARISONS} comparisons accepts at least one: version 2 by the")
-    print("interval alone and by all rules, now by the interval alone and by all rules | weeks against independent")
+    print("interval alone and by all rules, now with two chains and with three (both ways) | weeks against independent")
     for key in equal:
         total = totals[key]
-        rates = [total[one] / repetitions for one in ("version 2, interval", "version 2", "now, interval", "now")]
+        rules = ("version 2", "now", "three chains")
+        rates = [total[one] / repetitions for rule in rules for one in (f"{rule}, interval", rule)]
         print(f"{key[0]:32}" + "".join(f"{rate:7.1%}" for rate in rates) + f" | {total['weeks'] / repetitions:.1f}")
-    print("One candidate is better. It is accepted by version 2, now | true improvement seen, spread of a match")
+    print("One candidate is better. It is accepted by version 2, now with two and with three chains | true improvement")
+    print("seen, spread of a match")
     for key in better:
         total = totals[key]
         print(
             f"{key[1]:28}+{key[2]:<6} {key[0]:28}{total['version 2'] / fewer:6.0%}"
-            f"{total['now'] / fewer:6.0%} | {total['mean'] / fewer:+.4f}, "
+            f"{total['now'] / fewer:6.0%}{total['three chains'] / fewer:6.0%} | {total['mean'] / fewer:+.4f}, "
             f"{total['deviation'] / fewer:.2f}"
         )
     print(f"Chance alone moves a rate near 5% by up to {2 * math.sqrt(0.05 * 0.95 / repetitions):.1%} and one near 50%")

@@ -37,7 +37,7 @@ from app.canonical.release import read_expected
 from app.canonical.sources import Operation
 from app.canonical.ties import Outcome
 from research.compare import Scored, Verdict, difference_document, judge
-from research.dataset import Dataset, development_data, read_dataset, read_identity, read_outcomes
+from research.dataset import Dataset, development_data, read_dataset, read_identity, read_outcomes, read_scores
 from research.experiment import (
     Family,
     Forecasted,
@@ -80,6 +80,10 @@ class Workspace:
         competitions = sorted({fixture.fixed["competition"] for fixture in dataset.fixtures})
         return read_outcomes(self.connection, competitions, years)
 
+    def scores(self, dataset: Dataset, years: Sequence[int]) -> dict[int, tuple[int, int]]:
+        competitions = sorted({fixture.fixed["competition"] for fixture in dataset.fixtures})
+        return read_scores(self.connection, competitions, years)
+
 
 def code_state() -> dict[str, Any]:
     """The code itself, not only the commit: a squash merge gives the same code another commit."""
@@ -111,7 +115,8 @@ def make_forecasts(
     dataset, fitted = workspace.dataset(confirm=confirm), dict[str, Any]()
     model, found = family.variants[variant].create(), []
     for fold in folds(confirm=confirm):
-        found += forecast_fold(dataset, model, fold, workspace.outcomes(dataset, fold.fit), timing, fitted)
+        outcomes, scores = workspace.outcomes(dataset, fold.fit), workspace.scores(dataset, fold.fit)
+        found += forecast_fold(dataset, model, fold, outcomes, timing, fitted, scores)
     return dataset, found, fitted
 
 

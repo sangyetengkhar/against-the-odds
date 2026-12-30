@@ -319,6 +319,11 @@ A complete run of the core takes 3 seconds, of the largest variant 11, with at m
 - Teams outside the five leagues are only seen in the Champions League, a few matches a year.
 - The ratings are of the club, not of the squad. A summer of transfers changes nothing until results do.
 
+## Four matches that do not follow the specification
+
+How the deviation listed above is measured (written down before looking): the family `elo-entry` repeats `elo` and `elo-seasons` beside the same variants with `on_time`, where a team enters at the intended level before its first
+match, also when the list of teams is not known yet. All four matches are in 2022-23 and 2023-24, so 2024-25 is not scored for it. The official forecasts, results and decisions above stay as they are, whatever comes out.
+
 ## What follows
 
 - **For the next models:** `elo` is the reference. `elo-seasons` is worth carrying along, because promoted teams are a known weakness of the core and there is a reason for the difference.

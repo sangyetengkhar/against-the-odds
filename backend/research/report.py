@@ -19,19 +19,19 @@ import numpy as np
 
 from app.canonical.release import read_expected
 from app.prediction.engine import EDGE_TO_SHARE, WEIGHTS, poisson_probability, scoreline_probabilities
-from research import ratings
+from research import goalreport, ratings
 from research.calibration import production_calibration
 from research.compare import Scored, difference, error_parts, losses
 from research.dataset import Dataset, development_data, read_scores
 from research.experiment import Family, digest, folds, metrics, read_family, score
 from research.ledger import Ledger, LedgerError
 from research.metrics import Floats, recalibration, reliability
-from research.protocol import protocol_fingerprint
+from research.protocol import FOLDS, protocol_fingerprint
 from research.replay import STANDARD
 from research.run import OUTPUT, Workspace, code_state, now, read_forecasts
 from research.slices import SLICES, Situation, situations
 
-GOALS: Final = 10  # scores up to 10-10, as in the engine
+GOALS: Final = 10  # scores up to 10-10, as in the engine. Only for the original algorithm: goalreport.py has the others
 EVEN: Final = 0.05  # how far the engine's edge may be from home advantage alone for two teams to count as equal
 FEWEST_FOR_INTERVAL: Final = 100
 
@@ -360,22 +360,25 @@ def build(material: Material) -> dict[str, Any]:
         "goals": {
             name: goal_metrics(material, name)
             for name, scored in material.scored.items()
-            if all(one.goals is not None for one in scored)
+            if name.startswith("original") and all(one.goals is not None for one in scored)
         },
     }
     if set(ORIGINAL) <= set(material.scored):
         found["original"] = engine_findings(material, *ORIGINAL)
     if CORE in material.scored:
         found["ratings"] = rating_findings(material)
+    if any(name.startswith(GOAL_MODELS) for name in material.scored):
+        found["goalModels"] = goal_findings(material)
     return found
 
 
 CORE: Final = "elo"  # the simplest rating model of a family
+GOAL_MODELS: Final = "goals-"
 
 
 def rating_findings(material: Material) -> dict[str, Any]:
     scored, runs = material.scored, material.runs
-    rated = [name for name in scored if "fitted" in runs[name]]
+    rated = [name for name in scored if all("outcomes" in one for one in runs[name].get("fitted", {"": {}}).values())]
     domestic = ratings.domestic_leagues(material.dataset)
     return {
         "settings": ratings.settings_table(runs),
@@ -390,6 +393,29 @@ def rating_findings(material: Material) -> dict[str, Any]:
             name: ratings.history(material.dataset, list(runs[name]["fitted"].values())[-1], domestic) for name in rated
         },
     }
+
+
+def goal_findings(material: Material) -> dict[str, Any]:
+    scored, family = material.scored, material.family
+    with_scores = {name: one for name, one in scored.items() if all(x.goals is not None for x in one)}
+    models = [name for name in with_scores if name.startswith(GOAL_MODELS)]
+    goals = np.array([material.scores[one.ref] for one in material.matches])
+    seasons = {
+        year: goalreport.frequencies(material.scores, material.years, next(f.fit for f in FOLDS if f.score == year))
+        for year in {one.start_year for one in material.matches}
+    }
+    reference = np.array([seasons[one.start_year] for one in material.matches])
+    complete = models[-1]
+    fitted = list(material.runs[complete]["fitted"].values())[-1]
+    return {
+        "settings": goalreport.settings_table(material.runs),
+        "scorelines": goalreport.quality(with_scores, goals, reference, family.chains.get("parts", ())),
+        "byPart": {name: goalreport.goals_by_part(with_scores[name], goals) for name in models},
+        "agreement": goalreport.agreement(scored, [(one, other) for one in (CORE, "elo-seasons") for other in models
+                                                   if one in scored]),
+        "strengths": goalreport.strengths(material.dataset, fitted, ratings.domestic_leagues(material.dataset)),
+        "against": ratings.against(scored, list(scored), list(scored)),
+    }  # fmt: skip
 
 
 def tables(report: Mapping[str, Any]) -> str:

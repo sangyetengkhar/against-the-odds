@@ -120,7 +120,7 @@ class Forecasted:
 
 def forecast_fold(
     dataset: Dataset, model: Model, fold: Fold, fit_outcomes: Mapping[int, Outcome], timing: Timing,
-    fitted: dict[str, Any] | None = None,
+    fitted: dict[str, Any] | None = None, fit_scores: Mapping[int, tuple[int, int]] | None = None,
 ) -> list[Forecasted]:  # fmt: skip
     """Fits on the earlier seasons, then goes through all seasons in order and forecasts those of the fold. What a model
     says about its fitted parameters is added to `fitted`."""
@@ -129,7 +129,7 @@ def forecast_fold(
         raise ValueError(f"{fold.name} would be fitted on the season it is scored on, or a later one")
     known = dataset.through(fold.score)
     _require_the_past(known, fold, timing)
-    forecaster = model.fit(Training(known, fold.fit, fit_outcomes, timing))
+    forecaster = model.fit(Training(known, fold.fit, fit_outcomes, timing, fit_scores))
     if fitted is not None and hasattr(forecaster, "fitted"):
         fitted[fold.name] = forecaster.fitted
     found = []
@@ -179,7 +179,7 @@ def score(forecasts: Iterable[Forecasted], outcomes: Mapping[int, Outcome]) -> l
             found.append(
                 Scored(
                     one.ref, one.competition, one.start_year, one.cutoff, one.teams, probabilities, outcome,
-                    one.forecast.goals, one.forecast.notes,
+                    one.forecast.goals, one.forecast.notes, one.forecast.rho,
                 )
             )  # fmt: skip
     return found
@@ -210,6 +210,8 @@ def forecasts_document(forecasts: Iterable[Forecasted]) -> str:
         more: dict[str, Any] = {}
         if one.forecast.goals is not None:
             more["goals"] = list(one.forecast.goals)
+        if one.forecast.rho is not None:
+            more["rho"] = one.forecast.rho
         if one.forecast.notes:
             more["notes"] = list(one.forecast.notes)
         line = [one.ref, one.cutoff.isoformat(), *one.forecast, *([more] if more else [])]
@@ -222,7 +224,11 @@ def read_forecast(line: str) -> tuple[str, datetime, Forecast]:
     ref, cutoff, home, draw, away, *rest = json.loads(line)
     more = rest[0] if rest else {}
     goals = tuple(more["goals"]) if "goals" in more else None
-    return ref, datetime.fromisoformat(cutoff), Forecast(home, draw, away, goals, tuple(more.get("notes", ())))
+    return (
+        ref,
+        datetime.fromisoformat(cutoff),
+        Forecast(home, draw, away, goals, tuple(more.get("notes", ())), more.get("rho")),
+    )
 
 
 def digest(value: Any) -> str:

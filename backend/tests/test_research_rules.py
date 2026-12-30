@@ -154,7 +154,7 @@ def test_only_the_reader_can_reach_results() -> None:
     outcomes = {path.name for path in RESEARCH.rglob("*.py") if "research.dataset.read_outcomes" in imports(path)}
     assert outcomes == {"run.py"}  # no model reads them
     scores = {path.name for path in RESEARCH.rglob("*.py") if "research.dataset.read_scores" in imports(path)}
-    assert scores == {"report.py"}
+    assert scores == {"report.py", "run.py"}  # the runner hands them to a fit, for the seasons fitted on only
 
 
 # ---- experiments ----

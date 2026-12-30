@@ -51,6 +51,7 @@ class Scored:
     outcome: int
     goals: tuple[float, float] | None = None  # expected, from models that forecast scores
     notes: tuple[str, ...] = ()  # what the model had to do without
+    rho: float | None = None  # with `goals`: the correction of low scores
 
 
 @dataclass(frozen=True)
