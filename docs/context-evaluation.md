@@ -238,8 +238,8 @@ Weights again, with another explanation beside the circumstance:
 | Relegation within reach | +0.18 | +0.27 | +0.18 | +0.17 | +0.18 |
 
 - **Strength** is the explanation that matters most. Beside it, the Champions League goes from about 0 to -0.08, and the new manager and relegation become somewhat larger. None becomes distinguishable from 0.
-- **Home and away team.** A recent Champions League match goes with better results for home teams (+0.31) and worse ones for away teams (-0.21). A tired team should do worse in both places. The control a week earlier shows the same pattern (+0.23 and -0.24), without a match in the days before. So this pattern, if it is one, is not about
-  those days.
+- **Home and away team.** A recent Champions League match goes with better results for home teams (+0.31) and worse ones for away teams (-0.21). A tired team should do worse in both places. The control a week earlier shows the same pattern (+0.23 and -0.24), and in 183 of its 214 cases there was no such match in the last four days as well. So this pattern, if it is one, is
+  probably not about those days.
 - **The control a week earlier** has an effect as large as the circumstance itself.
 - **Shuffled within the teams** 999 times: the real weight of the Champions League (+0.03) lies in the middle of the shuffled ones (+0.04, spread 0.15); 93% are at least as far from it.
 
