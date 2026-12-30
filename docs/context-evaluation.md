@@ -294,7 +294,7 @@ On the **assumption** that the schedule was known four days ahead. The data does
 - **Coverage.** 295 matches in which it applies to exactly one team and 60 in which it applies to both, 59 teams. All of them lie in 18 weeks of two seasons. No table was unclear.
 - **How it is known.** Only from the table of that moment: matches left, and what is still possible in points. No final table and no later decision. "Still possible" is arithmetic. **It is not motivation**: a team above the line, a settled opponent and a rival are not told apart.
 - **Observed.** The weight is +0.18 (-0.44 to +0.81), about 3 points, positive in both seasons. In the model: 0.0002 better (-0.0007 to +0.0011).
-- **What goes along with it.** Weak teams at the end of the season, often against teams with nothing left to play for. They won 0.371 points per match where 0.344 were expected. If the model is a little too hard on weak teams in general, that alone could look like this.
+- **What goes along with it.** Weak teams at the end of the season. What was at stake for their opponents was not measured. They won 0.371 points per match where 0.344 were expected. If the model is a little too hard on weak teams in general, that alone could look like this.
 - **What cannot be shown.** Under the rules used here such an effect could not be accepted even if it were real, because all its matches lie in the same few weeks. The rules were not changed for it. More seasons would help, not another method.
 
 ### What goes along with each circumstance
@@ -380,7 +380,7 @@ No dependency was added. The code is in `research/`, which the application never
 ## Limits
 
 - **Reconstructed**, in every part. For managers more than for results.
-- **Two scored seasons and one to three for fitting.** The simulation announced beforehand that a true gain of 0.002 from the Champions League alone would be found in 40% of cases.
+- **Two scored seasons, and one or two for fitting.** The simulation announced beforehand that a true gain of 0.002 from the Champions League alone would be found in 40% of cases.
 - **Only what is recorded:** league and Champions League. No domestic cups, no other European competitions, no internationals, no lineups, injuries or travel. This page measures how near a recorded match is, never how tired a team was.
 - **Nothing here is a cause.**
 - Several circumstances were looked at. Among eight, one with an interval that excludes 0 would have been no surprise. There is none.
