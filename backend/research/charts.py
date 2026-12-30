@@ -54,8 +54,8 @@ def _save(path: Path, figure: Figure) -> None:
 def _title(figure: Figure, title: str, detail: str) -> None:
     """Above the figure, in inches: saving cuts to what was drawn, so nothing has to make room."""
     height = figure.get_figheight()
-    figure.text(0.01, 1 + 0.34 / height, title, ha="left", fontsize=12, fontweight="bold", in_layout=False)
-    figure.text(0.01, 1 + 0.12 / height, detail, ha="left", fontsize=9, color=MUTED, in_layout=False)
+    figure.text(0.01, 1 + 0.34 / height, title, ha="left", fontsize=12, fontweight="bold")
+    figure.text(0.01, 1 + 0.12 / height, detail, ha="left", fontsize=9, color=MUTED)
 
 
 def _improvement(material: Material, compared: Sequence[Mapping[str, Any]]) -> Figure:
