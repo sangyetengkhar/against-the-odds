@@ -1,4 +1,4 @@
-"""What every forecast model offers, and the simplest one.
+"""What every forecast model offers, and the simplest ones: they know nothing about the teams.
 
 A model has fixed settings. fit() may learn parameters from the outcomes of earlier seasons and returns a
 Forecaster. The Forecaster then goes through all seasons from the start, in the order of time. What it does there with
@@ -6,9 +6,9 @@ learn() is not fitting: like a real forecaster it takes note of results once the
 """
 
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final, Protocol
+from typing import Final, Protocol
 
 from app.canonical.ties import Outcome
 from research.dataset import Dataset
@@ -19,11 +19,13 @@ OUTCOMES: Final = (Outcome.HOME, Outcome.DRAW, Outcome.AWAY)
 
 @dataclass(frozen=True)
 class Forecast:
-    """The probabilities of the outcome after 90 minutes."""
+    """The probabilities of the outcome after 90 minutes. The rest is only for reports."""
 
     home: float
     draw: float
     away: float
+    goals: tuple[float, float] | None = None  # expected, home first, from models that forecast scores
+    notes: tuple[str, ...] = ()  # what the model had to do without, such as "team-without-matches"
 
     def __post_init__(self) -> None:
         if not all(0 < p < 1 for p in self) or abs(self.home + self.draw + self.away - 1) > 1e-9:
@@ -75,13 +77,14 @@ class OutcomeFrequencies:
                 if (outcome := training.outcomes.get(match.fixture_id)) is not None:
                     everywhere[outcome] += 1
                     of_competition.setdefault(match.competition, Counter())[outcome] += 1
-        found = {competition: _frequencies(counts) for competition, counts in of_competition.items()}
-        return _Constant(_frequencies(everywhere), found if self.by_competition else {})
+        found = {competition: outcome_frequencies(counts) for competition, counts in of_competition.items()}
+        return _Constant(outcome_frequencies(everywhere), found if self.by_competition else {})
 
 
-def _frequencies(counts: Counter[Outcome]) -> Forecast:
+def outcome_frequencies(counts: Counter[Outcome]) -> Forecast:
     """An outcome that has not happened yet is not impossible: each counts as if seen once more than it was."""
-    return Forecast(*((counts[outcome] + 1) / (counts.total() + 3) for outcome in OUTCOMES))
+    home, draw, away = ((counts[outcome] + 1) / (counts.total() + 3) for outcome in OUTCOMES)
+    return Forecast(home, draw, away)
 
 
 @dataclass(frozen=True)
@@ -99,11 +102,9 @@ class _Constant:
         return self.of_competition.get(match.competition, self.everywhere)
 
 
-# The models an experiment may name, with their settings as keyword arguments.
-MODELS: Final[Mapping[str, Callable[..., Model]]] = {"outcome-frequencies": OutcomeFrequencies}
+@dataclass(frozen=True)
+class Uniform:
+    """One third for each outcome: what is left when nothing at all is known, not even that playing at home helps."""
 
-
-def create_model(name: str, settings: Mapping[str, Any]) -> Model:
-    if name not in MODELS:
-        raise ValueError(f"There is no model {name!r}")
-    return MODELS[name](**settings)
+    def fit(self, training: Training) -> Forecaster:
+        return _Constant(Forecast(1 / 3, 1 / 3, 1 / 3), {})

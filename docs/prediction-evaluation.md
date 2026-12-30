@@ -92,30 +92,66 @@ checks before believing it, and the command says so.
 
 ## Comparing two models
 
-The unit is the difference in log loss on the same match. Matches are not independent, so an ordinary interval would be too
-narrow. One interval allows for both reasons:
+The unit is the difference in log loss on the same match (paired). Matches are not independent, so an ordinary interval
+would be too narrow. One interval allows for three reasons:
 
 - **Teams.** All matches that share a team count as related, in every competition and however far apart.
-- **Weeks.** All matches of a week, in every competition, count as related, and those of the 11 weeks around it
+- **Leagues.** All matches of one season of a competition count as related.
+- **Weeks.** All matches of a week, in every competition, count as related, and those of the 15 weeks around it
   less and less.
 
-Both variances are added, and the limits come from a t distribution with few degrees of freedom, because three
-seasons contain only about nine separate stretches of 12 weeks.
+The larger variance of the first two is taken, because most matches that share a team also share a league and a season. The
+weeks are added. The limits come from a t distribution with few degrees of freedom, because three seasons contain only about
+seven separate stretches of 16 weeks.
 
-This replaced the first plan, a bootstrap of blocks of weeks beside a second interval for teams. Both had been tried
-on invented differences without any true effect, on the real calendar. A 95% interval should be wrong in about 5% of the cases:
+### How this method was chosen
 
-| What the invented differences share | Ordinary interval | First plan | Chosen interval |
-| --- | --- | --- | --- |
-| Nothing | 2% | 1% | 1% |
-| Teams, for a season | 32% | 8% | 2% |
-| Weeks, lasting for weeks | 51% | 21% | 7% |
-| Both | 47% | 21% | 3% |
+It is the third one. Each was tried on **invented differences without any true effect**, on the real calendar and teams of the
+three folds. No outcome is read for that, and the third was fixed before any result of a model other than outcome frequencies
+existed. A 95% interval should be wrong in 5% of the cases:
 
-(300 repetitions for the first two columns, 400 for the last.) The price is width. If single differences vary by 0.1, the
-interval reaches from ±0.003 to ±0.006. **Small real improvements will often stay unproven**, above all those of a single
-contextual factor. That is a statement about our data, not about football. An effect that lasts for years cannot
-be seen with three seasons at all.
+| What the invented differences share | Ordinary | First plan | Version 1 | **Now** | Now, at 99.5% |
+| --- | --- | --- | --- | --- | --- |
+| Nothing | 4.4% | 3.5% | 1.7% | 1.0% | 0.0% |
+| Nothing, with extreme matches | 5.8% | 4.5% | 2.1% | 1.2% | 0.0% |
+| Teams, for a season | 30.5% | 5.5% | 2.1% | 0.9% | 0.0% |
+| Teams, for three seasons | 51.7% | 5.4% | 2.5% | 1.7% | 0.0% |
+| A league, for a season | 33.9% | 24.9% | 13.0% | 2.5% | 0.0% |
+| Weeks, half gone after 2 | 45.0% | 18.5% | 7.3% | 5.2% | 0.5% |
+| Weeks, half gone after 4 | 65.9% | 36.2% | 12.4% | **8.4%** | 0.9% |
+| Weeks, half gone after 14 | 85.5% | 61.0% | 24.9% | **16.6%** | 3.4% |
+| Teams and weeks | 39.1% | 17.1% | 4.2% | 2.4% | 0.0% |
+| Teams, weeks and leagues | 43.1% | 19.4% | 5.8% | 3.1% | 0.0% |
+
+2,000 invented sets for each line, so chance moves a rate near 5% by up to 1.0 point and one near 20% by up to 1.8. Repeat it
+with `python -m research.simulate intervals` (about a minute; the same seed gives the same table). A single match varies by
+0.1, a team by 0.015 to 0.02, a league by 0.005 to 0.01, a week by 0.007 to 0.01.
+
+- **The first plan** refilled each season with random blocks of four weeks (a bootstrap) and had a second interval for teams;
+  a difference counted if both excluded zero. Blocks of four weeks treat weeks further apart than that as independent.
+  An effect that is still 70% there a week later makes the variance of the mean 5.7 times as large as that of independent weeks,
+  and blocks of four catch about half of it. Nor did it allow for how few separate stretches three seasons have. The result:
+  18.5% false alarms instead of 5%, which an earlier trial with 300 sets had put at 21%.
+- **Version 1** (milestone 2.1) had teams and 11 weeks around each. It was published here as wrong in "at most 7%". **That was
+  true only for the cases tried then.** Differences shared by a league for a season (13%) or fading slowly (12% to 25%) had not been
+  tried. Only the two outcome frequencies were compared with it.
+- **Now** is what the first section describes: rules version 2.
+
+**Is it enough for 5%?** In eight of the ten cases, yes, usually with room to spare. Not if something shared by all competitions lasts for
+months: then a single 95% interval is wrong in 8% to 17%. More weeks would not repair that, because three seasons have too few
+separate stretches of months. Three things limit the damage, and no limit was moved because of a model's result:
+
+1. Decisions are never made at 95% but at 95% divided by the number of comparisons (last column).
+2. The interval is one of several conditions. All that depend on the differences together, already at 95%, accept a model without any
+   true improvement in at most 2.5% of the cases, except for the two slow ones (4.3% and 9.3%).
+3. The final test uses a season that no decision has seen.
+
+A report also shows how much each kind of relation contributes for real differences, so that a slow case would be noticed.
+
+**The price is width.** The interval reaches from ±0.004 to ±0.012, depending on the case. A true improvement of 0.006 is accepted in
+95% of the cases if matches share nothing, but only in 20% to 40% if they do; one of 0.003 rarely, and 0.01 in 40% to 84%.
+**Small real improvements will often stay unproven**, above all those of a single contextual factor. That is a statement about our data,
+not about football. An effect that lasts for years cannot be seen with three seasons at all.
 
 ## When a model is accepted
 
@@ -124,7 +160,7 @@ All of these, on the three folds together unless stated:
 | Rule | Limit |
 | --- | --- |
 | Improvement of log loss | at least 0.001 |
-| The interval lies above zero | at 95%, stricter with every variant tried (Bonferroni) |
+| The interval lies above zero | at 95%, stricter with every comparison announced or made (Bonferroni) |
 | Improves in most folds | 2 of 3 |
 | 2024-25 is not worse | by more than 0.002 |
 | Calibration | each outcome's mean forecast within 0.02 of its frequency, slope from 0.85 to 1.15; or not further off than the reference |
@@ -132,13 +168,44 @@ All of these, on the three folds together unless stated:
 | Still better if every forecast is made at the start of the day, and if results are known only after 24 hours | difference above 0 in both |
 
 - Anything unchecked counts as not passed. If the rules are not met, the simpler reference stays.
-- **Every variant counts**, also those that failed or were removed. A family of experiments names its variants before it
-  runs (`experiments/<family>.toml`).
+- **Every comparison counts**, also of variants that failed or were removed. A family of experiments names its variants and
+  its comparisons before it runs (`experiments/<family>.toml`). Others are refused.
+- **Exploratory** are also all findings about parts of the matches (`slices.py` lists them, chosen beforehand), with ordinary 95%
+  intervals: among so many, some look remarkable by chance.
 - **Exploratory** are all results of folds 1 and 2, and every finding about a single competition. **Selection** is a decision
   by these rules: careful, but made on seasons that were looked at repeatedly. **Confirmatory** is only the final test, once.
 - "Not accepted" means not shown to be better. It does not mean shown to be useless.
 
-`protocol.py` holds these numbers. Their fingerprint is part of every run, and a test fails if they change unnoticed.
+## What a model for production must fulfil
+
+The rule about calibration above compares with a reference. That is enough to go on with research, but a model that is no worse than
+a badly calibrated one is still badly calibrated. So the model that is to be released must also fulfil **fixed** standards,
+whatever any reference does. They were set on 30 December 2026, before any candidate for production existed:
+
+| | Three folds (5,765 matches) | Premier League, three folds (1,140) | Final test (1,940) |
+| --- | --- | --- | --- |
+| Mean forecast of each outcome against its frequency | within 0.02, and the 90% interval of the gap within 0.04 | within 0.04 | within 0.035 |
+| Calibration slope | 0.9 to 1.1, and its 90% interval within 0.8 to 1.2 | 0.75 to 1.25 | 0.8 to 1.2 |
+| Mean gap of ten equal groups from low to high forecasts, for each outcome | at most 0.03 | - | at most 0.045 |
+
+The limits widen with fewer matches, because chance alone then moves the numbers more. The intervals are those of the comparison
+above, so related matches are allowed for. How often would a model pass, tried on 400 invented sets each
+(`python -m research.simulate calibration`)?
+
+| Forecasts | Three folds | Premier League | Final test |
+| --- | --- | --- | --- |
+| Right | 99% | 99% | 99% |
+| Slightly too bold (slope 0.95) | 92% | 99% | 99% |
+| Too bold (slope 0.8) | 0% | 69% | 34% |
+| Too cautious (slope 1.25) | 0% | 46% | 22% |
+| Home wins too likely by 0.02 | 48% | 92% | 89% |
+| Home wins too likely by 0.04 | 0% | 46% | 22% |
+
+A good model hardly ever fails by chance, and the three folds stop a clearly wrong one. **The Premier League alone and the final test
+can only stop severe cases**: they have too few matches for more. These sets have independent outcomes; with real, related ones a
+good model would fail somewhat more often. All three columns are needed for production, the last one once.
+
+`protocol.py` holds all numbers of this page. Their fingerprint is part of every run, and a test fails if they change unnoticed.
 
 ## Running an experiment
 
@@ -147,7 +214,8 @@ cd backend
 uv sync --locked --group research
 uv run --locked --group research python -m research.run <family>                       # folds 1 and 2
 uv run --locked --group research python -m research.run <family> --confirm             # and 2024-25
-uv run --locked --group research python -m research.run <family> <variant> --compare --confirm
+uv run --locked --group research python -m research.run <family> --compare --confirm   # what the family announced
+uv run --locked --group research python -m research.report <family> --confirm          # tables and charts
 uv run --locked --group research python -m research.run <family> --check               # the same forecasts again?
 uv run --locked --group research python -m research.ledger                             # everything ever tried
 ```
@@ -164,25 +232,28 @@ on the expected dataset.
 | `protocol.py` | Seasons, limits and the lock |
 | `dataset.py` | Reads matches and, separately, outcomes. The only module that uses the database |
 | `replay.py` | What was known at each cutoff |
-| `models.py` | What a model has to offer, and outcome frequencies |
+| `models.py` | What a model has to offer, outcome frequencies, one third each |
 | `metrics.py`, `compare.py` | How good, and whether better |
 | `experiment.py`, `run.py`, `ledger.py` | One experiment, the command, the list of all |
+| `form.py`, `original.py`, `registry.py` | The other baselines, and the names of all models |
+| `slices.py`, `report.py`, `charts.py` | Parts of the matches, tables and charts of a family |
+| `calibration.py`, `simulate.py` | The standards for production, and how often our own rules are wrong |
 
-NumPy and SciPy are in the dependency group `research`, which production does not install. The application never imports
+NumPy, SciPy and Matplotlib are in the dependency group `research`, which production does not install. The application never imports
 this package. Tests check both, and that the application starts without them. In CI the experiments run on small
 fictional seasons only.
 
 ## The first model
 
 Outcome frequencies: how often each outcome happened in the fitted seasons, the same forecast for every match or one for
-each competition. It knows nothing about the teams. It checks the whole path and is the mark that every model must beat.
+each competition. It knows nothing about the teams. It checks the whole path and is the mark that every model must beat. ([All baselines](baseline-evaluation.md).)
 
 | 2022-23 to 2024-25, 5,765 matches | Log loss | RPS | Brier | Accuracy |
 | --- | --- | --- | --- | --- |
 | The same for all competitions | 1.0704 | 0.2308 | 0.6475 | 44.1% |
 | By competition | 1.0700 | 0.2309 | 0.6474 | 44.1% |
 
-By competition is better by 0.0004 (-0.0019 to +0.0027): **not accepted**, as it should be for so little. The numbers of folds 1
+By competition is better by 0.0004 (-0.0019 to +0.0027, with the interval of version 1): **not accepted**, as it should be for so little. The numbers of folds 1
 and 2 were calculated again from the tables without this package and agree in all six decimals. These figures say nothing about
 the live forecasts, which have not been evaluated here.
 

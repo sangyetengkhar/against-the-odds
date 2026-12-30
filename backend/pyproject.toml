@@ -25,6 +25,7 @@ dev = [
 # Offline experiments only (research/). Not a default group, so neither `uv sync` nor the production build
 # (--no-dev) installs it.
 research = [
+    "matplotlib>=3.11.2,<3.12",
     "numpy>=2.5.5,<2.6",
     "scipy>=1.18.1,<2",
 ]

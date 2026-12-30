@@ -13,6 +13,7 @@ import pytest
 from canonical_support import needs_pinned_files, pinned_files
 from research_support import ARSENAL, CHELSEA_FC, EVERTON, FULHAM, LEICESTER, fill, reading
 from sqlalchemy import Connection, text
+from test_research_baselines import assert_same_as_the_application
 
 from app.canonical.availability import QueryMode
 from app.canonical.eligibility import Condition
@@ -357,6 +358,11 @@ def test_the_real_seasons_give_the_same_answers(reference: Database) -> None:
         assert assert_same_as_reference(connection, dataset, RECONSTRUCTED, chosen) == len(chosen) > 360
         some = set(sorted(chosen)[::6])
         assert assert_same_as_reference(connection, dataset, STRICT, some) == len(some)
+        # The original engine gets from the adapter what the application would give it, in every real match.
+        # One season here; all five were compared once (docs/baseline-evaluation.md).
+        asked, running = assert_same_as_the_application(dataset, [2022])
+        assert asked == 1951
+        assert running > 500
 
 
 def choose(dataset: Dataset) -> set[str]:

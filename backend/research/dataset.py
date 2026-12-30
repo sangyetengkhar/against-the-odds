@@ -17,7 +17,7 @@ from app.canonical.dataset import DatasetIdentity, dataset_identity
 from app.canonical.sources import Operation, is_allowed, require_permission
 from app.canonical.spells import APPOINTMENTS, SpellHistory, read_history
 from app.canonical.ties import Outcome
-from app.canonical.training import outcome_labels
+from app.canonical.training import outcome_labels, training_results
 from app.config import Settings
 from app.db.engine import Database, open_application_database
 from research.protocol import require_readable
@@ -175,6 +175,20 @@ def read_outcomes(
         for competition in sorted(competitions)
         for number, label in outcome_labels(connection, competition, year).items()
         if label.after_90_minutes is not None
+    }
+
+
+def read_scores(
+    connection: Connection, competitions: Sequence[str], years: Iterable[int], *, freeze: Path | None = None
+) -> dict[int, tuple[int, int]]:
+    """The goals after 90 minutes of the same matches, for models that forecast scores."""
+    years = sorted(set(years))
+    require_readable(years, freeze)
+    return {
+        fixture["fixture_id"]: (fixture["full_time_home"], fixture["full_time_away"])
+        for year in years
+        for competition in sorted(competitions)
+        for fixture in training_results(connection, competition, year).usable
     }
 
 

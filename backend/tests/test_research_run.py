@@ -13,14 +13,14 @@ from sqlalchemy import Connection, text
 from app.canonical.eligibility import Use
 from app.canonical.ties import Outcome
 from app.db.engine import Database
-from research import models
+from research import registry
 from research.dataset import read_dataset, read_identity, read_outcomes
 from research.experiment import Family, Variant, forecast_fold, score
 from research.ledger import Ledger, LedgerError
 from research.models import Forecast, Forecaster, Training
 from research.protocol import FOLDS, Fold
 from research.replay import STANDARD, TIMINGS, Match, Result, Season
-from research.run import Workspace, check, compare, run
+from research.run import Workspace, check, compare, comparisons_tried, run
 
 pytestmark = pytest.mark.database
 
@@ -107,7 +107,7 @@ class Broken:
 def test_a_failed_attempt_stays_in_the_ledger(
     seasons: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(models, "MODELS", {**models.MODELS, "broken": Broken})
+    monkeypatch.setattr(registry, "MODELS", {**registry.MODELS, "broken": Broken})
     family = replace(FAMILY, variants={**FAMILY.variants, "broken": Variant("broken", {})})
     with reading(seasons) as connection:
         place = workspace(connection, tmp_path)
@@ -122,24 +122,26 @@ def test_a_comparison_needs_equal_conditions(seasons: Database, tmp_path: Path) 
     with reading(seasons) as connection:
         place = workspace(connection, tmp_path)
         with pytest.raises(LedgerError, match="no finished run"):
-            compare(place, FAMILY, "by-competition", confirm=True)
+            compare(place, FAMILY, "by-competition", "everywhere", confirm=True)
         for name in FAMILY.variants:
             for timing in TIMINGS.values():
                 run(place, FAMILY, name, timing, confirm=True)
-        verdict, entry = compare(place, FAMILY, "by-competition", confirm=True)
-        assert (entry["event"], entry["accepted"], entry["variantsTried"]) == ("compared", False, 1)
+        verdict, entry = compare(place, FAMILY, "by-competition", "everywhere", confirm=True)
+        assert (entry["event"], entry["accepted"], entry["tried"]) == ("compared", False, 1)
         assert set(entry["slices"]) == {"2022-23", "2023-24", "2024-25", "champions-league", "premier-league"}
         assert verdict.pooled.matches == 11 + 14 + 12
         # A variant tried earlier still counts after it has been removed from the file.
         smaller = replace(FAMILY, variants={"everywhere": FAMILY.variants["everywhere"], "new": Variant(
             "outcome-frequencies", {"by_competition": True})})  # fmt: skip
         assert place.ledger.variants_tried("test") >= {one.fingerprint for one in smaller.variants.values()}
-        with pytest.raises(ValueError, match="itself"):
-            compare(place, FAMILY, "everywhere", confirm=True)
+        assert comparisons_tried(place.ledger, FAMILY) == 1
+        assert comparisons_tried(place.ledger, replace(smaller, name="test")) == 2
+        with pytest.raises(ValueError, match="did not announce"):
+            compare(place, FAMILY, "everywhere", "by-competition", confirm=True)
         # Another version of the code: the two sides are no longer comparable.
         run(replace(place, code=CODE | {"code": "other"}), FAMILY, "everywhere", STANDARD, confirm=True)
         with pytest.raises(LedgerError, match="differ in"):
-            compare(place, FAMILY, "by-competition", confirm=True)
+            compare(place, FAMILY, "by-competition", "everywhere", confirm=True)
 
 
 def test_changed_forecasts_are_noticed(seasons: Database, tmp_path: Path) -> None:
@@ -150,7 +152,7 @@ def test_changed_forecasts_are_noticed(seasons: Database, tmp_path: Path) -> Non
         path = place.output / f"{finished['forecasts']}.jsonl"
         path.write_text(path.read_text().replace("0.", "0.0", 1))
         with pytest.raises(LedgerError, match="missing or were changed"):
-            compare(place, FAMILY, "by-competition", confirm=False)
+            compare(place, FAMILY, "by-competition", "everywhere", confirm=False)
 
 
 @dataclass
