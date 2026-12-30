@@ -154,7 +154,6 @@ def test_every_source_states_a_decision_for_every_operation() -> None:
 def test_no_value_rests_on_wikipedia() -> None:
     urls = [entry.reference_url for entry in decisions.POINTS]
     urls += [entry.reference_url for entry in decisions.RULINGS]
-    urls += [entry.reference_url for entry in decisions.GROUPS]
     urls += [entry.reference_url for entry in decisions.REPORTS]
     urls += [entry.reference_url for entry in decisions.EVENTS]
     assert urls

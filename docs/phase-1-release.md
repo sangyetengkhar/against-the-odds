@@ -131,7 +131,7 @@ Rows without a source of their own (teams, fixtures, managers and so on) belong 
   Wikidata*; they are Wikidata's statements, and no model may use them.
 - **UEFA:** its terms allow private viewing only. Two results that had been entered by hand as evidence were removed on 29
   December 2026. The project's own note remains: these two matches are disputed, with a link to each report. The groups
-  of 2023-24 were entered as UEFA drew them; our fixtures give the same groups without it, except for their letters.
+  of 2023-24, once entered as UEFA drew them, have been removed as well: they follow from our fixtures.
   UEFA's regulations are linked as the evidence for rules.
 - **football-data.org:** its numbers for the six competitions were removed too, because its terms do not say that they may be
   stored. The saved matches need only the Premier League's, which the application's configuration has had since version 1.
@@ -146,6 +146,8 @@ On a disposable PostgreSQL 18 server that accepts only verified TLS, with synthe
 from production's state: the version of `main`, its schema at `0001_baseline`. All 109 checks passed, and all three with
 visitors during the real upgrade and load ([tools](../backend/tests/release_rehearsal/README.md)).
 Everything was repeated with the final dataset, after the corrections of the same day, with the same results.
+Repeated on 30 December 2026 with today's dataset (43,796 rows, without the entered groups): all checks passed again. The times below
+are those of 29 December.
 
 | Rehearsed | Result |
 | --- | --- |
@@ -156,7 +158,7 @@ Everything was repeated with the final dataset, after the corrections of the sam
 | Load before the upgrade, or with another confirmation | refused |
 | Load killed, stopped with Ctrl-C, connection closed by the server, database server crashed | nothing stored; users unaffected; the next load works |
 | Connection silent in the middle of a load | a second load is refused; the server ends the first by itself |
-| Load, with visitors | 43,828 rows, the expected dataset; their slowest request 70 ms |
+| Load, with visitors | the complete expected dataset (43,828 rows that day); their slowest request 70 ms |
 | Load again | nothing written |
 | One score changed by hand | `verify` reports it, and a load over it is refused |
 | Accounts, matches, predictions and their sequences after every step | unchanged |

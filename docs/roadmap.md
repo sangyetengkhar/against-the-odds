@@ -66,7 +66,8 @@ Goal: reliable, well-licensed football data in PostgreSQL that later phases can 
 Goal: better forecasts, proven by measurement.
 
 - A backtesting harness that replays past seasons and scores forecasts (log loss, Brier score,
-  calibration) against the current model as the baseline.
+  calibration) against the current model as the baseline. The harness and its rules exist
+  ([How forecasts are evaluated](prediction-evaluation.md)); the current model has not been measured with it yet.
 - New factors and models (see below), each added only if it improves the backtest.
 - Machine learning experiments trained offline; the production app loads results or parameters
   and never trains.

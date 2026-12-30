@@ -47,7 +47,7 @@ Scope: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champi
 | `data_issues` | Missing scores and matches, cancellations, awards, corrections and conflicts, open until resolved, with the decision taken meanwhile |
 | `standings_adjustments` | Points taken from a team or given back, with the dates of decision, publication and effect |
 | `fixture_rulings` | Decisions that set, confirmed or annulled a match's result, with the score that counted before |
-| `stage_groups` | The groups of a season whose source lists its group matches without them |
+| `stage_groups` | Unused and empty. Groups that the source does not state follow from who plays whom (`standings.derived_groups`) |
 | `fixture_events` | Planned kick-off, kick-off, abandonment, resumption and end, for matches where one time hides a difference. Empty: no usable source yet |
 | `managers`, `manager_external_ids` | People who were in charge of a team, and their Wikidata items |
 | `appointments`, `appointment_versions` | One spell of one manager at one team, and every statement and version of its dates and role |

@@ -15,6 +15,9 @@ Nothing here predicts anything, and the live application does not use it. The ap
 
 They read the existing tables through the existing functions. There is no new table, cache or service.
 
+Experiments go through all seasons at once with a faster reader that must give the same answers
+([How forecasts are evaluated](prediction-evaluation.md)).
+
 ## Asking a question
 
 ```python
@@ -54,8 +57,8 @@ that a score was entered with a later ruling). They are for filtering and for re
 assumptions. Unknown times are used by neither, and strict mode never falls back: it answers `insufficient`. When
 strict mode has something, a list is at most `partial`, because it cannot know what else there was.
 
-Strict mode is honest but nearly empty today. The only verified times are those of 7 rulings, 12 points
-decisions and one season's groups. Everything imported in bulk was first seen by us in December 2026.
+Strict mode is honest but nearly empty today. The only verified times are those of 7 rulings and 12 points
+decisions. Everything imported in bulk was first seen by us in December 2026.
 
 > An evaluation in reconstructed mode is an approximation. It is **not proven free of leakage**, and every
 > result based on it must say so.
@@ -65,7 +68,7 @@ decisions and one season's groups. Everything imported in bulk was first seen by
 | Result | 3 hours after kick-off | an assumption, not the time of publication |
 | Date and kick-off | from the start of the match day | the source has the final date only |
 | Season, its rules and teams | on the first day of the season | often public earlier |
-| Group members | before the first group match | the draw is earlier |
+| Group members, where the source does not state them | when the matches known so far connect all teams of a group | derived from who plays whom; the draw is earlier |
 | Manager or ground, start and end | at the end of the stated day | often announced earlier, and a date may be the contract's |
 | Ground of a season | on the first day of the season | confirmed after the season |
 
@@ -142,9 +145,9 @@ policy, and gives the whole an id. Keep the record with the result. A changed ro
 another id. A changed policy must raise `POLICY_VERSION`, which a test enforces, and a query that
 answers differently must raise `QUERY_VERSION`, which is up to the author. The code itself is named by its Git commit.
 
-The dataset of 29 December 2026: `df325be979f93e6e43a0939e1f8d6a4c31e78cd9dc65af8621b6816d8b703481`, 43,828 rows, 681
-source revisions, policy 2, query version 2. Policy 1 was never used for an experiment, and
-neither was the dataset of 28 December (`ab995235…`), which still held two scores of UEFA and six numbers of football-data.org.
+The dataset of 29 December 2026: `d515a4efcfc0134a8f71013232497dc59b91fe3d7492b2c563a688c56b6d717a`, 43,796 rows, 681
+source revisions, policy 2, query version 3. No earlier one was used for an experiment: `ab995235…` still held two scores of
+UEFA and six numbers of football-data.org, and `df325be9…` UEFA's letters for the 32 group places of 2023-24.
 `app/canonical/expected_dataset.json` holds this identity and the rows of each table: a [release](phase-1-release.md)
 loads exactly this, and a test keeps it current.
 

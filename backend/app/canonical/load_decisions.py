@@ -27,6 +27,7 @@ from app.canonical.identity import TeamReference, resolve_team
 from app.canonical.ingestion import ImportResult, IngestionError, run_import
 from app.canonical.load_reference import SOURCE, refuse_unexpected, save_row
 from app.canonical.openfootball import SOURCE as OPENFOOTBALL
+from app.canonical.standings import StandingsError, current_standings
 from app.config import Settings
 from app.db.engine import Database
 
@@ -38,6 +39,12 @@ _STAGE: Final = text("""
     SELECT st.id, st.season_id, c.time_zone FROM stages st
     JOIN seasons s ON s.id = st.season_id JOIN competitions c ON c.id = s.competition_id
     WHERE c.key = :competition AND s.start_year = :start_year AND st.key = :stage
+""")
+
+_WITHOUT_GROUPS: Final = text("""
+    SELECT s.id, c.key, s.start_year FROM data_issues i
+    JOIN seasons s ON s.id = i.season_id JOIN competitions c ON c.id = s.competition_id
+    WHERE i.kind = 'group_not_stated' AND i.resolved_at IS NULL
 """)
 
 
@@ -99,24 +106,9 @@ def _load(connection: Connection, result: ImportResult, decisions: Decisions) ->
                      season_id=season_id, fixture_id=fixture_id)  # fmt: skip
     refuse_unexpected(connection, "fixture_rulings", "id", {}, rulings)
 
-    grouped = set()
-    for groups in decisions.groups:
-        stage_id, season_id, zone = _stage(connection, groups.competition, groups.start_year, groups.stage)
-        for label, teams in groups.teams.items():
-            for team in teams:
-                key = {"stage_id": stage_id, "team_id": _team(connection, season_id, team)}
-                values = {
-                    "season_id": season_id,
-                    "group_label": label,
-                    "status": "official",
-                    "reference_url": groups.reference_url,
-                    **_known_from(groups.announced_on, zone),
-                }
-                grouped.add(save_row(connection, result, "stage_groups", key, values))
-        _resolve(
-            connection, result, ("group_not_stated",), "Groups entered from the official draw", season_id=season_id
-        )
-    refuse_unexpected(connection, "stage_groups", "stage_id", {}, grouped)
+    # Groups are computed (standings.py). Rows of an earlier version were entered from an official draw.
+    refuse_unexpected(connection, "stage_groups", "stage_id", {}, set())
+    _resolve_derived_groups(connection, result)
 
     for report in decisions.reports:
         _record_report(connection, result, report)
@@ -130,6 +122,16 @@ def _load(connection: Connection, result: ImportResult, decisions: Decisions) ->
 
     for missing in decisions.missing_matches:
         _record_missing(connection, result, missing)
+
+
+def _resolve_derived_groups(connection: Connection, result: ImportResult) -> None:
+    """Closes the note that a source does not name the groups, once its matches show every one of them."""
+    for season in connection.execute(_WITHOUT_GROUPS).all():
+        try:
+            current_standings(connection, season.key, season.start_year)
+        except StandingsError:
+            continue  # still open: the matches do not show the groups either
+        _resolve(connection, result, ("group_not_stated",), "The groups follow from the matches", season_id=season.id)
 
 
 def _known_from(announced_on: date, zone: str) -> dict[str, Any]:

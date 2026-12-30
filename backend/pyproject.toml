@@ -22,6 +22,12 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
+# Offline experiments only (research/). Not a default group, so neither `uv sync` nor the production build
+# (--no-dev) installs it.
+research = [
+    "numpy>=2.5.5,<2.6",
+    "scipy>=1.18.1,<2",
+]
 
 [tool.uv]
 # This is an application, not a library: nothing is built or installed as a package.
@@ -72,6 +78,8 @@ select = [
 python_version = "3.14"
 strict = true
 files = ["app", "tests", "migrations"]
+# Checked separately, with the research libraries installed (see the CI workflow).
+exclude = ["^tests/(test_)?research_"]
 plugins = ["pydantic.mypy"]
 
 [tool.pydantic-mypy]

@@ -71,7 +71,7 @@ storage and transfer small) and Render's billing page (still $0, no card on file
 | 27 Dec | ok/ok | yes (45 s apart) | no deploys; one normal wake (28 Dec 00:16 UTC, evening of the 27th in New York) after a clean spin-down on 26 Dec 08:30 UTC; no errors | ok | first request 23 s; sync off, 380 saved matches |
 | 28 Dec | ok/ok | yes | no deploys; normal wakes (05:48 and 06:08 UTC), each after a clean spin-down; no errors | ok | first request 27 s; sync off, 380 saved matches; both restore points present, without expiry |
 | 29 Dec | ok/ok | yes (45 s apart) | no deploys; one normal wake (04:30 UTC) in the last hour's logs; no errors | ok | first request 28 s; sync off, 380 saved matches; both restore points present, without expiry |
-| 30 Dec | | | | | |
+| 30 Dec | ok/ok | yes (45 s apart) | no deploys; normal wakes (29 Dec 06:36 and 30 Dec 06:01 UTC), each after a clean spin-down; no errors | ok | first request 23 s; sync off, 380 saved matches; both restore points present, without expiry |
 | 31 Dec | | | | | review: close the monitoring period |
 
 At the end of the week, if nothing needed action:

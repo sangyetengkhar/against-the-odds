@@ -19,6 +19,7 @@ app.test_database_guard must pass before a connection is opened. They then use e
 import ipaddress
 import socket
 from collections.abc import Iterator
+from importlib.util import find_spec
 
 import psycopg
 import pytest
@@ -28,6 +29,9 @@ from database_lifecycle import LostTestDatabaseLockError, ProtectedTestDatabase
 from app.canonical.load_reference import load_reference
 from app.config import Settings
 from app.db.engine import Database
+
+# The tests of the offline experiments need the dependency group `research`, which nothing else here may need.
+collect_ignore_glob = [] if find_spec("numpy") and find_spec("scipy") else ["test_research_*.py"]
 
 
 def pytest_configure(config: pytest.Config) -> None:

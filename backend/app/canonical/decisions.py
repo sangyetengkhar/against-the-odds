@@ -1,13 +1,12 @@
 """Facts entered by hand: decisions by leagues and sports courts, and official reports that contradict
 our source.
 
-Six kinds, each with the page it was checked against:
+Five kinds, each with the page it was checked against:
 
 - POINTS: points taken from a team or given back.
 - RULINGS: the result of a match was set, confirmed or annulled by a decision. The match data of
   our source shows only the final score, so without these a table of the weeks before the decision
   would already use it.
-- GROUPS: the groups of a season whose source lists the matches without them.
 - REPORTS: matches on which the organiser's report contradicts our source. Only the link and what differs are
   kept, as an open conflict that marks the match as disputed. The organiser's score is not: its terms do not
   allow storing it. Nothing in our source's version changes.
@@ -57,16 +56,6 @@ class Ruling:
     reason: str
     reference_url: str
     status: str = "official"
-
-
-@dataclass(frozen=True)
-class Groups:
-    competition: str
-    start_year: int
-    stage: str
-    announced_on: date
-    reference_url: str
-    teams: dict[str, tuple[Team, ...]]
 
 
 @dataclass(frozen=True)
@@ -184,34 +173,6 @@ RULINGS: Final = (
            "https://ligue1.com/fr/articles/l1_article_5189-"),
 )  # fmt: skip
 
-GROUPS: Final = (
-    Groups(
-        "champions-league",
-        2023,
-        "group-stage",
-        date(2023, 8, 31),
-        "https://www.uefa.com/uefachampionsleague/news/"
-        "0284-18de4e22476b-4b75a3318d8f-1000--champions-league-group-stage-draw-bayern-vs-man-united-n/",
-        {
-            "A": (("GER", "FC Bayern M\u00fcnchen"), ("ENG", "Manchester United FC"), ("DEN", "FC K\u00f8benhavn"),
-                  ("TUR", "Galatasaray SK")),
-            "B": (("ESP", "Sevilla FC"), ("ENG", "Arsenal FC"), ("NED", "PSV"), ("FRA", "Racing Club de Lens")),
-            "C": (("ITA", "SSC Napoli"), ("ESP", "Real Madrid CF"), ("POR", "Sporting Clube de Braga"),
-                  ("GER", "1. FC Union Berlin")),
-            "D": (("POR", "Sport Lisboa e Benfica"), ("ITA", "FC Internazionale Milano"),
-                  ("AUT", "FC Red Bull Salzburg"), ("ESP", "Real Sociedad de F\u00fatbol")),
-            "E": (("NED", "Feyenoord Rotterdam"), ("ESP", "Club Atl\u00e9tico de Madrid"), ("ITA", "SS Lazio"),
-                  ("SCO", "Celtic FC")),
-            "F": (("FRA", "Paris Saint-Germain FC"), ("GER", "Borussia Dortmund"), ("ITA", "AC Milan"),
-                  ("ENG", "Newcastle United FC")),
-            "G": (("ENG", "Manchester City FC"), ("GER", "RB Leipzig"), ("SRB", "FK Crvena Zvezda"),
-                  ("SUI", "BSC Young Boys")),
-            "H": (("ESP", "FC Barcelona"), ("POR", "FC Porto"), ("UKR", "FK Shakhtar Donetsk"),
-                  ("BEL", "Royal Antwerp FC")),
-        },
-    ),
-)  # fmt: skip
-
 _ANOTHER_SCORE: Final = "The organiser's match report gives a different score after 90 minutes. Its score is not stored"
 _NOT_USABLE: Final = (
     "Open since 27 December 2026: the organiser's report is the better evidence, but its terms do not allow using it. "
@@ -252,10 +213,9 @@ MISSING_MATCHES: Final = (
 class Decisions:
     points: tuple[PointsDecision, ...] = ()
     rulings: tuple[Ruling, ...] = ()
-    groups: tuple[Groups, ...] = ()
     reports: tuple[Report, ...] = ()
     events: tuple[MatchEvents, ...] = ()
     missing_matches: tuple[MissingMatch, ...] = ()
 
 
-ALL_DECISIONS: Final = Decisions(POINTS, RULINGS, GROUPS, REPORTS, EVENTS, MISSING_MATCHES)
+ALL_DECISIONS: Final = Decisions(POINTS, RULINGS, REPORTS, EVENTS, MISSING_MATCHES)

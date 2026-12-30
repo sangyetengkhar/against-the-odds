@@ -407,16 +407,29 @@ def _fixtures(
     found = []
     for row in connection.execute(season, parameters).mappings():
         due = result_due(row["kickoff_at"], row["kickoff_date"], as_of)
-        fixture = dict(row) | {
-            "result_basis": None if row["outcome"] is None else ResultBasis.SOURCE,
-            "result_due": due,
-        }
-        if fixture["fixture_id"] in rulings:
-            _apply_rulings(fixture, rulings[fixture["fixture_id"]], played=may_use_reconstructed and due)
-        if fixture["kickoff_date"] is None and fixture["outcome"] is None:
-            continue  # nothing about it was known yet
-        found.append(_with_half_time(fixture))
+        fixture = fixture_as_known(
+            dict(row), rulings.get(row["fixture_id"], []), due=due, may_use_reconstructed=may_use_reconstructed
+        )
+        if fixture is not None:
+            found.append(fixture)
     return found
+
+
+def fixture_as_known(
+    row: Mapping[str, Any], rulings: Sequence[Mapping[str, Any]], *, due: bool, may_use_reconstructed: bool
+) -> dict[str, Any] | None:
+    """The match from the versions known at a moment, all its rulings (each says if it was `known`), and whether a
+    result was due by then. None if nothing about it was known."""
+    fixture: dict[str, Any] = {
+        **row,
+        "result_basis": None if row["outcome"] is None else ResultBasis.SOURCE,
+        "result_due": due,
+    }
+    if rulings:
+        _apply_rulings(fixture, rulings, played=may_use_reconstructed and due)
+    if fixture["kickoff_date"] is None and fixture["outcome"] is None:
+        return None
+    return _with_half_time(fixture)
 
 
 def result_due(kickoff_at: datetime | None, kickoff_date: date | None, as_of: datetime) -> bool:
