@@ -148,6 +148,10 @@ def shuffled(
 
     If the effect belongs to the teams and not to the moment, the shuffled values have it as well: `shuffledMean` is
     then as far from 0. This answers one other explanation only, that of lasting differences between teams.
+
+    It says something only about what does not depend on results, like the calendar. Form, a new manager and the table
+    follow from results: exchanging them gives a match a value that its own result has shaped, and finds an effect
+    where there is none.
     """
     sides = np.array([_numbers(one.circumstances.get(name)) for one in matches])
     form = column(matches, "form")[0]

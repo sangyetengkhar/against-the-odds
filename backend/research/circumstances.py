@@ -131,13 +131,15 @@ def _cup_match(question: Question, days: tuple[int, int]) -> Sides | None:
 
 
 def cup_season(question: Question) -> Sides | None:
-    """A control: the team takes part in this season's Champions League, near this match or not."""
+    """A control: the team takes part in this season's Champions League, near this match or not. Not known before that
+    season's first match, when nobody can tell from the data who takes part."""
     if not question.in_a_league:
         return None
+    announced = bool(question.facts.season_teams(CUP, question.match.start_year))
 
     def of(team: int) -> float | None:
         known = question.facts.participation(team).value
-        if known is None:
+        if known is None or not announced:
             return None
         return float(any((one.competition, one.start_year) == (CUP, question.match.start_year) for one in known))
 

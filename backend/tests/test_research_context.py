@@ -86,6 +86,7 @@ class Calendar:
     """Fixtures with the same assumptions about time as the import makes."""
 
     def __init__(self, *, rules: League | None = None) -> None:
+        self.known_from: dict[str, datetime] = {}  # when the teams of a competition are, if not on 1 August
         self.fixtures: list[FixtureVersions] = []
         self.managers: list[_Version] = []
         self.decisions: list[dict[str, Any]] = []
@@ -142,7 +143,7 @@ class Calendar:
         rows = tuple(
             {"team_id": team, "competition": where, "kind": "x", "start_year": year, "availability": "reconstructed",
              "availability_basis": "first day of the season", "source": "openfootball",
-             "available_at": datetime(year, 8, 1, tzinfo=UTC)}
+             "available_at": self.known_from.get(where, datetime(year, 8, 1, tzinfo=UTC))}
             for (where, year), teams in self.teams.items() for team in teams
         )  # fmt: skip
         names = {number: f"XXX Team {number}" for number in range(1, 40)}
@@ -255,6 +256,16 @@ def test_days_since_a_match_in_the_champions_league(before: int, near: float, we
     assert seen["cup-week-earlier"] == (0.0, week_earlier)
     assert seen["cup-season"] == (1.0, 1.0)
     assert apart(seen["cup-before"]) == -near
+
+
+def test_who_takes_part_is_not_known_before_the_season_of_the_champions_league() -> None:
+    calendar = Calendar()
+    early = calendar.play(RED, GREEN, day(20))
+    calendar.play(RED, ABROAD, day(27), where=CUP, stage="group-stage")
+    calendar.known_from[CUP] = datetime.combine(day(27), datetime.min.time(), UTC)
+    late = calendar.play(RED, GREEN, day(30))
+    assert calendar.observe(early)["cup-season"] == (None, None)
+    assert calendar.observe(late)["cup-season"] == (1.0, 0.0)
 
 
 def test_other_matches_say_nothing_about_the_champions_league() -> None:
