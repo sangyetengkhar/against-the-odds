@@ -17,7 +17,7 @@ INK: Final = "#191919"
 MUTED: Final = "#666666"
 GRID: Final = "#e4e4e4"
 # A colour belongs to a model in every chart.
-COLOURS: Final = {"original-with-meetings": "#257de0", "original-calibrated": "#f47230"}
+COLOURS: Final = {"original-with-meetings": "#257de0", "original-calibrated": "#f47230", "original": "#00b894"}
 NAMES: Final = {
     "uniform": "One third each",
     "frequencies": "Outcome frequencies",
@@ -52,8 +52,10 @@ def _save(path: Path, figure: Figure) -> None:
 
 
 def _title(figure: Figure, title: str, detail: str) -> None:
-    figure.suptitle(title, x=0.01, y=1.06, ha="left", fontsize=12, fontweight="bold")
-    figure.text(0.01, 0.975, detail, ha="left", va="top", fontsize=9, color=MUTED)
+    """Above the figure, in inches: saving cuts to what was drawn, so nothing has to make room."""
+    height = figure.get_figheight()
+    figure.text(0.01, 1 + 0.34 / height, title, ha="left", fontsize=12, fontweight="bold", in_layout=False)
+    figure.text(0.01, 1 + 0.12 / height, detail, ha="left", fontsize=9, color=MUTED, in_layout=False)
 
 
 def _improvement(material: Material, compared: Sequence[Mapping[str, Any]]) -> Figure:
@@ -88,7 +90,8 @@ def _calibration(material: Material) -> Figure:
         zip(panels, ("Home win", "Draw", "Away win"), (0.85, 0.45, 0.85), strict=True)
     ):
         axes.plot([0, limit], [0, limit], color=MUTED, linewidth=1.5, linestyle=(0, (4, 3)))
-        for name, colour in COLOURS.items():
+        for name in ("original-with-meetings", "original-calibrated"):
+            colour = COLOURS[name]
             scored = material.scored[name]
             groups = reliability(
                 np.array([one.probabilities[index] for one in scored]),
@@ -99,6 +102,8 @@ def _calibration(material: Material) -> Figure:
             axes.errorbar(x, y, yerr=errors, fmt="o", color=colour, markersize=7, markeredgecolor=SURFACE,
                           markeredgewidth=1.2, elinewidth=1, label=NAMES[name])  # fmt: skip
         axes.set(title=title, xlim=(0, limit), ylim=(0, limit), xlabel="Forecast", aspect="equal")
+        axes.set_xticks(np.arange(0, limit, 0.2 if limit > 0.5 else 0.1))
+        axes.set_yticks(np.arange(0, limit, 0.2 if limit > 0.5 else 0.1))
         axes.xaxis.set_major_formatter("{x:.0%}")
         axes.yaxis.set_major_formatter("{x:.0%}")
     panels[0].set_ylabel("How often it happened")
@@ -110,13 +115,14 @@ def _calibration(material: Material) -> Figure:
 
 
 def _season_start(parts: Mapping[str, Mapping[str, Any]]) -> Figure:
-    names = [name for name, one in parts.items() if one["matches"]]
-    figure = Figure(figsize=(7.4, 3.4), layout="constrained")
+    names = [name for name, one in parts.items() if one["matches"] and name != "1 or more"]
+    figure = Figure(figsize=(7.4, 3.6), layout="constrained")
     axes = figure.subplots()
-    colour, place = COLOURS["original-with-meetings"], np.arange(len(names))
-    means = [parts[name]["original-with-meetings"]["home"] for name in names]
-    axes.plot(place, means, "-o", color=colour, linewidth=2, markersize=8, markeredgecolor=SURFACE, markeredgewidth=2,
-              label="Mean forecast of the original")  # fmt: skip
+    place = np.arange(len(names))
+    for variant in ("original", "original-with-meetings"):
+        means = [parts[name][variant]["home"] for name in names]
+        axes.plot(place, means, "-o", color=COLOURS[variant], linewidth=2, markersize=8, markeredgecolor=SURFACE,
+                  markeredgewidth=2, label=f"Forecast: {NAMES[variant].lower()}")  # fmt: skip
     rates = [parts[name]["homeFrequency"] for name in names]
     errors = [1.96 * (r * (1 - r) / parts[name]["matches"]) ** 0.5 for r, name in zip(rates, names, strict=True)]
     axes.errorbar(
@@ -128,5 +134,9 @@ def _season_start(parts: Mapping[str, Mapping[str, Any]]) -> Figure:
     axes.grid(axis="x", visible=False)
     axes.set_xlabel("Results known this season for the team with fewer (number of matches)")
     axes.legend(loc="upper right")
-    _title(figure, "Home wins at the start of a season", "Share of home wins, all competitions")
+    _title(
+        figure,
+        "Home wins at the start of a season",
+        "Mean forecast of a home win and share of home wins, all competitions",
+    )
     return figure

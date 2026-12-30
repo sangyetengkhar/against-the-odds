@@ -24,7 +24,7 @@ from research.compare import Scored, difference, error_parts, losses
 from research.dataset import Dataset, development_data, read_scores
 from research.experiment import Family, digest, folds, metrics, read_family, score
 from research.ledger import Ledger, LedgerError
-from research.metrics import Floats, reliability
+from research.metrics import Floats, recalibration, reliability
 from research.protocol import protocol_fingerprint
 from research.replay import STANDARD
 from research.run import OUTPUT, Workspace, code_state, now, read_forecasts
@@ -187,6 +187,7 @@ def engine_findings(material: Material, plain: str, meetings: str, corrected: st
     scored, matches = material.scored[plain], material.matches
     known = [material.situations[one.ref].known for one in scored]
     lowest = np.array([min(one) for one in known])
+    years = np.array([one.start_year for one in scored])
 
     def part(chosen: Iterable[int], variants: Sequence[str] = (plain, meetings, corrected)) -> dict[str, Any]:
         index = list(chosen)
@@ -201,7 +202,11 @@ def engine_findings(material: Material, plain: str, meetings: str, corrected: st
             some = [material.scored[variant][i] for i in index]
             means = np.mean([one.probabilities for one in some], axis=0)
             gain, interval = _gain(some, losses(reference) - losses(some))
+            slope = recalibration(
+                np.array([one.probabilities for one in some]), np.array([one.outcome for one in some])
+            )
             found[variant] = {
+                "slope": None if slope is None else [slope.slope, slope.standard_error],  # as if independent
                 "home": float(means[0]), "draw": float(means[1]), "away": float(means[2]),
                 "logLoss": float(losses(some).mean()), "gain": gain, "interval": interval,
             }  # fmt: skip
@@ -210,6 +215,7 @@ def engine_findings(material: Material, plain: str, meetings: str, corrected: st
     start = {
         "0": lowest == 0, "1": lowest == 1, "2": lowest == 2, "3": lowest == 3, "4": lowest == 4,
         "5 to 9": (lowest >= 5) & (lowest <= 9), "10 or more": lowest >= 10,
+        "1 or more": lowest >= 1,  # this one and startBySeason were added after the first look at the results
     }  # fmt: skip
     # Without meetings, home advantage has this part of the edge as soon as both teams have played.
     at_home = round(WEIGHTS["home"] / (1 - WEIGHTS["h2h"]), 3)
@@ -222,6 +228,9 @@ def engine_findings(material: Material, plain: str, meetings: str, corrected: st
     gained = without - losses(with_meetings)
     return {
         "resultsKnown": {name: part(np.flatnonzero(chosen)) for name, chosen in start.items()},
+        "startBySeason": {
+            str(year): part(np.flatnonzero((lowest == 0) & (years == year))) for year in sorted(set(years.tolist()))
+        },
         "evenTeams": {
             **part(even),
             "expectedGoals": [float(value) for value in expected.mean(axis=0)] if even else None,
