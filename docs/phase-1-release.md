@@ -146,6 +146,8 @@ On a disposable PostgreSQL 18 server that accepts only verified TLS, with synthe
 from production's state: the version of `main`, its schema at `0001_baseline`. All 109 checks passed, and all three with
 visitors during the real upgrade and load ([tools](../backend/tests/release_rehearsal/README.md)).
 Everything was repeated with the final dataset, after the corrections of the same day, with the same results.
+Repeated on 30 December 2026 with today's dataset (43,796 rows, without the entered groups): all checks passed again. The times below
+are those of 29 December.
 
 | Rehearsed | Result |
 | --- | --- |
@@ -156,7 +158,7 @@ Everything was repeated with the final dataset, after the corrections of the sam
 | Load before the upgrade, or with another confirmation | refused |
 | Load killed, stopped with Ctrl-C, connection closed by the server, database server crashed | nothing stored; users unaffected; the next load works |
 | Connection silent in the middle of a load | a second load is refused; the server ends the first by itself |
-| Load, with visitors | 43,828 rows, the expected dataset; their slowest request 70 ms |
+| Load, with visitors | the complete expected dataset (43,828 rows that day); their slowest request 70 ms |
 | Load again | nothing written |
 | One score changed by hand | `verify` reports it, and a load over it is refused |
 | Accounts, matches, predictions and their sequences after every step | unchanged |
