@@ -5,6 +5,7 @@ expects would not prove that the match tired them: the model may be wrong about 
 measured again beside other explanations, and against its own values shuffled within the same team.
 """
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -22,6 +23,7 @@ SHUFFLES: Final = 999
 SEED: Final = 20261230
 OBSERVED: Final = "observed"
 _FEWEST: Final = 100  # matches that a circumstance must make differ before an interval says anything
+_FEWEST_ALIKE: Final = 20  # matches of a month or a competition, for a home advantage of its own
 _SIGNS: Final = np.array([0.5, 0.0, -0.5])
 
 type Columns = Mapping[str, Floats]
@@ -91,7 +93,10 @@ def controls(matches: Sequence[Scored]) -> dict[str, dict[str, Floats]]:
 
 
 def _dummies(labels: Sequence[str]) -> dict[str, Floats]:
-    return {label: np.array([float(one == label) for one in labels]) for label in sorted(set(labels))}
+    """One column for each label. A label of a few matches gets none: if they all end alike, no number is the best one.
+    June, for example, has only the final of the Champions League."""
+    large = sorted(label for label, count in Counter(labels).items() if count >= _FEWEST_ALIKE)
+    return {label: np.array([float(one == label) for one in labels]) for label in large}
 
 
 def effects(matches: Sequence[Scored]) -> dict[str, Any]:

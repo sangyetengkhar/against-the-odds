@@ -906,6 +906,14 @@ def test_effects_are_estimated_with_an_interval() -> None:
     assert Relations(matches).count == 6000
 
 
+def test_a_month_with_a_single_match_does_not_stop_the_report() -> None:
+    matches = described(3000, lambda _, teams, near: -0.5 * (near[:, 0] - near[:, 1]))
+    alone = replace(matches[-1], cutoff=datetime(2024, 6, 1, 19, tzinfo=UTC), outcome=0)
+    found = contextreport.effects([*matches[:-1], alone])["cup-before"]["ways"]
+    assert "beside home advantage by month" in found
+    assert not any("2024-06" in columns for columns in contextreport.controls([*matches[:-1], alone]).values())
+
+
 def test_coverage_keeps_unknown_apart_from_no() -> None:
     rows = contextreport.coverage(described(500, lambda _, teams, near: np.zeros(len(near))))
     [manager] = [one for one in rows if one["circumstance"] == "new-manager" and one["part"] == "all"]
