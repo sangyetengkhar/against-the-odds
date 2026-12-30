@@ -106,12 +106,13 @@ def _git(*arguments: str) -> str:
 
 def make_forecasts(
     workspace: Workspace, family: Family, variant: str, timing: Timing, *, confirm: bool
-) -> tuple[Dataset, list[Forecasted]]:
-    dataset = workspace.dataset(confirm=confirm)
+) -> tuple[Dataset, list[Forecasted], dict[str, Any]]:
+    """Also what was fitted in each fold, from models that say it."""
+    dataset, fitted = workspace.dataset(confirm=confirm), dict[str, Any]()
     model, found = family.variants[variant].create(), []
     for fold in folds(confirm=confirm):
-        found += forecast_fold(dataset, model, fold, workspace.outcomes(dataset, fold.fit), timing)
-    return dataset, found
+        found += forecast_fold(dataset, model, fold, workspace.outcomes(dataset, fold.fit), timing, fitted)
+    return dataset, found, fitted
 
 
 def run(workspace: Workspace, family: Family, variant: str, timing: Timing, *, confirm: bool) -> dict[str, Any]:
@@ -140,7 +141,7 @@ def run(workspace: Workspace, family: Family, variant: str, timing: Timing, *, c
     started = workspace.ledger.add("started", record)
     try:
         clock = perf_counter()
-        dataset, forecasts = make_forecasts(workspace, family, variant, timing, confirm=confirm)
+        dataset, forecasts, fitted = make_forecasts(workspace, family, variant, timing, confirm=confirm)
         seconds = perf_counter() - clock
         # Outcomes of the scored seasons are read only now, when every forecast has been made.
         outcomes = workspace.outcomes(dataset, [fold.score for fold in folds(confirm=confirm)])
@@ -155,6 +156,7 @@ def run(workspace: Workspace, family: Family, variant: str, timing: Timing, *, c
             "seconds": round(seconds, 1),  # to read the data, fit and forecast
             "notes": dict(sorted(Counter(note for one in scored for note in one.notes).items())),
             "metrics": metrics(scored),
+            **({"fitted": fitted} if fitted else {}),
         }
     except BaseException as error:
         workspace.ledger.add("failed", {**setup, "at": now(), "run": started["number"], "error": type(error).__name__})
@@ -167,7 +169,7 @@ def run(workspace: Workspace, family: Family, variant: str, timing: Timing, *, c
 def check(workspace: Workspace, family: Family, variant: str, timing: Timing, *, confirm: bool) -> bool:
     """Whether a repeated run gives the forecasts in the ledger, to the last digit."""
     last = _last(workspace.ledger, family, variant, timing, confirm=confirm)
-    _, forecasts = make_forecasts(workspace, family, variant, timing, confirm=confirm)
+    _, forecasts, _ = make_forecasts(workspace, family, variant, timing, confirm=confirm)
     return bool(digest(forecasts_document(forecasts)) == last["forecasts"])
 
 
@@ -200,8 +202,11 @@ def compare(
         raise LedgerError("the runs differ in protocol, data or code: run both variants again")
     if used[0]["protocol"] != protocol_fingerprint():
         raise LedgerError("the runs were made under other rules: run both variants again")
-    tried = comparisons_tried(workspace.ledger, family)
-    verdict = judge(first, second, tried=tried, sensitivity=sensitivity)
+    chains = chains_counted(workspace.ledger, family)
+    earlier = all(
+        _accepted(entries, family, step, workspace, confirm=confirm) for step in family.before(variant, reference)
+    )
+    verdict = judge(first, second, chains=chains, earlier=earlier, sensitivity=sensitivity)
     official = all(one["official"] for one in used)
     entry = workspace.ledger.add(
         "compared",
@@ -212,7 +217,9 @@ def compare(
             "reference": reference,
             "confirm": confirm,
             "official": official,
-            "tried": tried,
+            "protocol": protocol_fingerprint(),
+            "code": workspace.code["code"],
+            "chains": chains,
             "accepted": verdict.accepted and official,
             "pooled": difference_document(verdict.pooled),
             "slices": {name: difference_document(found) for name, found in verdict.slices.items()},
@@ -222,10 +229,24 @@ def compare(
     return verdict, entry
 
 
-def comparisons_tried(ledger: Ledger, family: Family) -> int:
-    """What was announced counts even if it was never run. What was run counts even if it was removed since."""
+def chains_counted(ledger: Ledger, family: Family) -> int:
+    """How many share the level. What was announced counts even if it was never run. What was run counts even if it was
+    removed since: every variant or comparison outside the chains is one more."""
     removed = ledger.variants_tried(family.name) - {one.fingerprint for one in family.variants.values()}
-    return len(set(family.comparisons) | ledger.comparisons_made(family.name)) + len(removed)
+    others = ledger.comparisons_made(family.name) - set(family.comparisons)
+    return len(family.ordered) + len(others) + len(removed)
+
+
+def _accepted(
+    entries: Sequence[Mapping[str, Any]], family: Family, step: tuple[str, str], workspace: Workspace, *, confirm: bool
+) -> bool:
+    """Whether the last decision on this comparison, by the same code and rules, was to accept."""
+    wanted = {
+        "event": "compared", "family": family.name, "variant": step[0], "reference": step[1], "confirm": confirm,
+        "code": workspace.code["code"], "protocol": protocol_fingerprint(),
+    }  # fmt: skip
+    found = [entry for entry in entries if wanted.items() <= entry.items()]
+    return bool(found and found[-1]["accepted"])
 
 
 def _last(ledger: Ledger, family: Family, variant: str, timing: Timing, *, confirm: bool) -> dict[str, Any]:
@@ -311,18 +332,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     ledger.require_committed_beginning()
     with development_data() as connection:
         workspace = Workspace(connection, ledger, OUTPUT, read_expected().dataset_id, code_state())
-        for name in names:
+        for name in names if not chosen.compare else ():
             if chosen.check:
                 same = check(workspace, family, name, timing, confirm=chosen.confirm)
                 print(f"{family.name}/{name}: {'the same forecasts' if same else 'DIFFERENT forecasts'}")
                 if not same:
                     return 1
-            elif not chosen.compare:
-                write_result(run(workspace, family, name, timing, confirm=chosen.confirm), sys.stdout)
             else:
-                for one, other in family.comparisons:
-                    if one == name:
-                        write_verdict(compare(workspace, family, one, other, confirm=chosen.confirm)[1], sys.stdout)
+                write_result(run(workspace, family, name, timing, confirm=chosen.confirm), sys.stdout)
+        for one, other in family.comparisons if chosen.compare else ():
+            if one in names:  # in the order of the chains: a step counts only if those before it were accepted
+                write_verdict(compare(workspace, family, one, other, confirm=chosen.confirm)[1], sys.stdout)
     return 0
 
 

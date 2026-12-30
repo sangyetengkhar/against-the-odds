@@ -1,6 +1,7 @@
 """The charts of a report. SVG files that are the same for the same numbers."""
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
@@ -10,14 +11,18 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from research.metrics import reliability
-from research.report import ORIGINAL, Material
+from research.ratings import recommended
+from research.report import CORE, ORIGINAL, Material
 
 SURFACE: Final = "#ffffff"
 INK: Final = "#191919"
 MUTED: Final = "#666666"
 GRID: Final = "#e4e4e4"
 # A colour belongs to a model in every chart.
-COLOURS: Final = {"original-with-meetings": "#257de0", "original-calibrated": "#f47230", "original": "#00b894"}
+COLOURS: Final = {
+    "original-with-meetings": "#257de0", "original-calibrated": "#f47230", "original": "#00b894",
+    **dict.fromkeys(("elo", "elo-seasons", "elo-margin", "elo-home", "elo-leagues"), "#7a5cd6"),
+}  # fmt: skip
 NAMES: Final = {
     "uniform": "One third each",
     "frequencies": "Outcome frequencies",
@@ -26,6 +31,11 @@ NAMES: Final = {
     "original": "Original, without meetings",
     "original-with-meetings": "Original, with meetings",
     "original-calibrated": "Original, calibrated",
+    "elo": "Elo",
+    "elo-seasons": "Elo + seasons",
+    "elo-margin": "Elo + seasons, margin",
+    "elo-home": "Elo + seasons, margin, home",
+    "elo-leagues": "Elo + all extensions",
 }
 _STYLE: Final[Any] = {
     "svg.fonttype": "none", "svg.hashsalt": "against-the-odds", "font.family": "sans-serif", "font.size": 10,
@@ -40,10 +50,18 @@ def draw_all(
     folder: Path, material: Material, report: Mapping[str, Any], compared: Sequence[Mapping[str, Any]]
 ) -> None:
     with mpl.rc_context(_STYLE):
-        if compared:
+        if material.family.chains:
+            _save(folder / "comparisons.svg", _comparisons(material, compared))
+        elif compared:
             _save(folder / "improvement.svg", _improvement(material, compared))
+        if CORE in material.scored:
+            shown = recommended(material.family.chains["extensions"], compared) or CORE
+            ratings, pair = report["ratings"], ("original-calibrated", shown)
+            _save(folder / "calibration.svg", _calibration(material, pair))
+            _save(folder / "parts.svg", _parts(ratings["parts"], ("original-with-meetings", shown)))
+            _save(folder / "history.svg", _history(ratings["history"][shown], shown))
         if set(ORIGINAL) <= set(material.scored):
-            _save(folder / "calibration.svg", _calibration(material))
+            _save(folder / "calibration.svg", _calibration(material, ("original-with-meetings", "original-calibrated")))
             _save(folder / "season-start.svg", _season_start(report["original"]["resultsKnown"]))
 
 
@@ -76,21 +94,91 @@ def _improvement(material: Material, compared: Sequence[Mapping[str, Any]]) -> F
     axes.set_ylim(-0.6, len(shown) - 0.3)
     axes.grid(axis="y", visible=False)
     axes.set_xlabel("Log loss per match below that of the outcome frequencies (right: better)")
-    share = 1 - 0.05 / shown[0]["tried"]
+    share = 1 - 0.05 / shown[0]["chains"]
     _title(figure, "Which models beat plain outcome frequencies?",
            f"{shown[0]['pooled']['matches']:,} matches. Lines: {share:.2%} intervals, corrected for "
-           f"{shown[0]['tried']} comparisons")  # fmt: skip
+           f"{shown[0]['chains']} comparisons")  # fmt: skip
     return figure
 
 
-def _calibration(material: Material) -> Figure:
+def _comparisons(material: Material, compared: Sequence[Mapping[str, Any]]) -> Figure:
+    """Every announced comparison, chain by chain, with the interval of the decision."""
+    last = {(one["variant"], one["reference"]): one for one in compared}
+    rows = [step for chain in material.family.chains.values() for step in chain if step in last]
+    figure = Figure(figsize=(7.8, 0.55 * len(rows) + 0.9), layout="constrained")
+    axes = figure.subplots()
+    axes.axvline(0, color=MUTED, linewidth=1.5, linestyle=(0, (4, 3)))
+    for row, step in enumerate(reversed(rows)):
+        one, colour = last[step], COLOURS["elo"]
+        (low, high), mean = one["pooled"]["interval"], one["pooled"]["mean"]
+        axes.plot([low, high], [row, row], color=colour, linewidth=2, solid_capstyle="round")
+        axes.plot(mean, row, "o", color=colour if one["accepted"] else SURFACE, markersize=9, markeredgecolor=colour,
+                  markeredgewidth=2)  # fmt: skip
+        axes.annotate(f"{mean:+.4f}", (mean, row), (0, 8), textcoords="offset points", ha="center", fontsize=9)
+    labels = [f"{NAMES.get(one, one)}\nagainst {NAMES.get(other, other).lower()}" for one, other in reversed(rows)]
+    axes.set_yticks(range(len(rows)), labels, color=INK, fontsize=9)
+    axes.set_ylim(-0.6, len(rows) - 0.3)
+    axes.grid(axis="y", visible=False)
+    axes.set_xlabel("Log loss per match below that of the other model (right: better)")
+    chains = last[rows[0]]["chains"]
+    _title(figure, "Are the ratings better, and what does each part add?",
+           f"{last[rows[0]]['pooled']['matches']:,} matches. Lines: {1 - 0.05 / chains:.1%} intervals. "
+           "Filled: accepted by all rules")  # fmt: skip
+    return figure
+
+
+def _parts(parts: Mapping[str, Mapping[str, Any]], variants: tuple[str, str]) -> Figure:
+    names = [name for name, one in parts.items() if one["matches"]]
+    figure = Figure(figsize=(7.8, 3.6), layout="constrained")
+    axes = figure.subplots()
+    place = np.arange(len(names))[::-1]
+    for variant, shift in zip(variants, (0.16, -0.16), strict=True):
+        axes.plot([parts[name][variant]["forecast"][0] for name in names], place + shift, "o",
+                  color=COLOURS[variant], markersize=9, markeredgecolor=SURFACE, markeredgewidth=1.5,
+                  label=f"Forecast: {NAMES[variant]}")  # fmt: skip
+    rates = [parts[name]["happened"][0] for name in names]
+    errors = [1.96 * (r * (1 - r) / parts[name]["matches"]) ** 0.5 for r, name in zip(rates, names, strict=True)]
+    axes.errorbar(rates, place, xerr=errors, fmt="s", color=INK, markersize=7, elinewidth=1, label="Happened (95%)")
+    axes.set_yticks(place, [f"{name}\n({parts[name]['matches']:,})" for name in names], color=INK)
+    axes.xaxis.set_major_formatter("{x:.0%}")
+    axes.grid(axis="y", visible=False)
+    axes.set_xlabel("Home wins")
+    figure.legend(*axes.get_legend_handles_labels(), loc="outside lower center", ncols=3)
+    _title(figure, "Where the original algorithm was wrong",
+           "Mean forecast of a home win and share of home wins. Bars: matches taken as independent")  # fmt: skip
+    return figure
+
+
+def _history(history: Mapping[str, Any], variant: str) -> Figure:
+    """The largest rises and falls among teams that were there in every season. Each line has its name at its end."""
+    figure = Figure(figsize=(7.8, 3.9), layout="constrained")
+    axes = figure.subplots()
+    months = np.array(history["months"], dtype="datetime64[D]").astype(datetime)
+    colours = ("#257de0", "#00b894", "#f47230", "#7a5cd6")
+    ends = sorted((values[-1], team) for team, values in history["shown"].items())
+    heights: dict[str, float] = {}
+    for value, team in ends:  # labels at least 22 points apart
+        heights[team] = max(value, max(heights.values(), default=-np.inf) + 22)
+    for (team, values), colour in zip(history["shown"].items(), colours, strict=False):
+        axes.plot(months, values, color=colour, linewidth=2)
+        axes.plot(months[-1], values[-1], "o", color=colour, markersize=7, markeredgecolor=SURFACE)
+        axes.annotate(f"{team.split(maxsplit=1)[1]} {values[-1]:.0f}", (months[-1], heights[team]), (9, 0),
+                      textcoords="offset points", va="center", fontsize=9, annotation_clip=False)  # fmt: skip
+    axes.axhline(1500, color=MUTED, linewidth=1, linestyle=(0, (4, 3)))
+    axes.set_ylabel("Rating")
+    _title(figure, "Four ratings over five seasons",
+           f"{NAMES[variant]}. The two largest rises and falls among teams in every season")  # fmt: skip
+    return figure
+
+
+def _calibration(material: Material, variants: Sequence[str]) -> Figure:
     figure = Figure(figsize=(9.2, 3.5), layout="constrained")
     panels: Sequence[Axes] = figure.subplots(1, 3)
     for index, (axes, title, limit) in enumerate(
         zip(panels, ("Home win", "Draw", "Away win"), (0.85, 0.45, 0.85), strict=True)
     ):
         axes.plot([0, limit], [0, limit], color=MUTED, linewidth=1.5, linestyle=(0, (4, 3)))
-        for name in ("original-with-meetings", "original-calibrated"):
+        for name in variants:
             colour = COLOURS[name]
             scored = material.scored[name]
             groups = reliability(

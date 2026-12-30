@@ -393,7 +393,7 @@ def test_the_report(reference: Database, tmp_path: Path) -> None:
         entries = [compare(place, BASELINES, one, other, confirm=True)[1] for one, other in BASELINES.comparisons]
         material, found = report(place, BASELINES, confirm=True)
         again = report(place, BASELINES, confirm=True)[1]
-    assert {entry["tried"] for entry in entries} == {9}
+    assert {entry["chains"] for entry in entries} == {9}
     assert not any(entry["accepted"] for entry in entries)
     assert json.dumps(found) == json.dumps(again)
     last = place.ledger.entries()[-1]

@@ -1,6 +1,7 @@
 """How often are our own rules wrong? Tried on invented numbers whose truth is known.
 
-    uv run --locked --group research python -m research.simulate intervals      # false alarms and what is found
+    uv run --locked --group research python -m research.simulate intervals      # false alarms of one interval
+    uv run --locked --group research python -m research.simulate acceptance     # and of the whole decision
     uv run --locked --group research python -m research.simulate calibration    # who passes the production standards
 
 Only the calendar and the teams of the three folds are real. No outcome is read, so nothing here depends on how good a
@@ -11,22 +12,23 @@ import argparse
 import math
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy.stats import norm  # type: ignore[import-untyped]  # SciPy has no type information
 from scipy.stats import t as student
 
 from research.calibration import measure
-from research.compare import PREMIER_LEAGUE, Scored, difference, error_by_teams, error_by_weeks, week_of
+from research.compare import PREMIER_LEAGUE, Relations, Scored, judge, week_of
 from research.dataset import development_data, read_dataset
-from research.metrics import Floats
-from research.protocol import ACCEPTANCE, CONFIRMING_FOLD, FOLDS, PRODUCTION_CALIBRATION, WARM_UP
-from research.replay import STANDARD
+from research.metrics import Floats, log_losses
+from research.protocol import ACCEPTANCE, CONFIRMING_FOLD, FOLDS, PRODUCTION_CALIBRATION, RELATED_WEEKS, WARM_UP
+from research.replay import SENSITIVITY, STANDARD
 
 SEED: Final = 20261230
 _SINGLE: Final = 0.1  # how much the difference of a single match varies
@@ -105,7 +107,9 @@ def invent(matches: Sequence[Scored], shared: Shared, random: np.random.Generato
     return np.array(values)
 
 
-def first_plan(matches: Sequence[Scored], values: Floats, seed: int, *, samples: int = 1000, block: int = 4) -> bool:
+def first_plan(
+    matches: Sequence[Scored], relations: Relations, values: Floats, seed: int, *, samples: int = 1000, block: int = 4
+) -> bool:
     """The method first proposed: seasons refilled with runs of four weeks (bootstrap), and beside it an interval for
     teams. It called a difference real if both 95% intervals excluded 0."""
     seasons: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
@@ -121,73 +125,262 @@ def first_plan(matches: Sequence[Scored], values: Floats, seed: int, *, samples:
         totals += sums[chosen].sum(axis=1)
         counts += sizes[chosen].sum(axis=1)
     low, high = np.quantile(totals / counts, [0.025, 0.975])
-    teams = abs(np.mean(values)) > norm.ppf(0.975) * error_by_teams(matches, values)
+    teams = abs(np.mean(values)) > norm.ppf(0.975) * relations.error_by_teams(values)
     return bool(teams and (low > 0 or high < 0))
 
 
-def version_1(matches: Sequence[Scored], values: Floats) -> bool:
+def version_1(relations: Relations, values: Floats) -> bool:
     """The interval of protocol 1: teams, and weeks up to 12 apart."""
-    by_weeks, weeks = error_by_weeks(matches, values, 12)
-    variance = error_by_teams(matches, values) ** 2 + max(by_weeks**2 - float(np.var(values)) / len(values), 0)
-    return bool(abs(np.mean(values)) > student.ppf(0.975, max(weeks / 12 - 1, 1)) * math.sqrt(variance))
+    alone = float(np.var(values)) / len(values)
+    variance = relations.error_by_teams(values) ** 2 + max(relations.error_by_weeks(values, 12) ** 2 - alone, 0)
+    return bool(abs(np.mean(values)) > student.ppf(0.975, max(relations.weeks / 12 - 1, 1)) * math.sqrt(variance))
 
 
-IMPROVEMENTS: Final = (0.0, 0.003, 0.006, 0.01)
-_COMPARISONS: Final = 10  # to see how the correction for many comparisons does
+_VERSION_2: Final = 16  # weeks
 
 
 def try_intervals(matches: Sequence[Scored], repetitions: int, job: tuple[str, int]) -> Counter[str]:
     """`repetitions` invented sets for one scenario, and how often each method finds something."""
     name, part = job
     random = np.random.default_rng([SEED, list(SCENARIOS).index(name), part])
-    years = np.array([one.start_year for one in matches])
+    relations = Relations(matches)
     found: Counter[str] = Counter(sets=repetitions)
     for number in range(repetitions):
         values = invent(matches, SCENARIOS[name], random)
         mean = float(np.mean(values))
         found["ordinary"] += abs(mean) > norm.ppf(0.975) * float(np.std(values)) / math.sqrt(len(values))
-        found["first plan"] += first_plan(matches, values, number)
-        found["version 1"] += version_1(matches, values)
-        interval = difference(matches, values).interval
-        reach = interval.high - mean
-        found["now"] += abs(mean) > reach
-        strict = difference(matches, values, confidence=1 - ACCEPTANCE.significance / _COMPARISONS).interval
-        found["now, one of ten"] += strict.low > 0 or strict.high < 0
-        found["reach"] += reach  # type: ignore[assignment]  # a sum, for the mean
-        folds = {fold.score: float(np.mean(values[years == fold.score])) for fold in FOLDS}
-        for extra in IMPROVEMENTS:
-            found[f"accepted at {extra}"] += (
-                interval.low + extra > 0
-                and mean + extra >= ACCEPTANCE.minimum_improvement
-                and sum(fold + extra > 0 for fold in folds.values()) >= ACCEPTANCE.folds_improved
-                and folds[CONFIRMING_FOLD.score] + extra >= -ACCEPTANCE.confirming_fold_tolerance
-            )
+        found["first plan"] += first_plan(matches, relations, values, number)
+        found["version 1"] += version_1(relations, values)
+        for method, related, confidence in (
+            ("version 2", _VERSION_2, 0.95), ("now", RELATED_WEEKS, 0.95), ("now, two chains", RELATED_WEEKS, 0.975),
+        ):  # fmt: skip
+            interval = relations.difference(values, confidence=confidence, related=related).interval
+            found[method] += interval.low > 0 or interval.high < 0
+            found[f"reach, {method}"] += interval.high - mean  # type: ignore[assignment]  # a sum, for the mean
     return found
 
 
+METHODS: Final = ("ordinary", "first plan", "version 1", "version 2", "now", "now, two chains")
+
+
 def report_intervals(repetitions: int) -> None:
-    parts = 4
-    jobs = [(name, part) for name in SCENARIOS for part in range(parts)]
-    with ProcessPoolExecutor() as pool:
-        results = list(pool.map(partial(try_intervals, calendar(), repetitions // parts), jobs))
-    print(f"{repetitions} invented sets each. A 95% interval should be wrong in 5% of them.")
-    print("False alarms: ordinary, first plan, version 1, now, now at 99.5% | reach of the interval | accepted if the")
-    print("true improvement is", ", ".join(str(extra) for extra in IMPROVEMENTS))
-    for name in SCENARIOS:
-        total: Counter[str] = sum((one for job, one in zip(jobs, results, strict=True) if job[0] == name), Counter())
-        sets = total["sets"]
-        wrong = [total[method] / sets for method in ("ordinary", "first plan", "version 1", "now", "now, one of ten")]
-        accepted = [total[f"accepted at {extra}"] / sets for extra in IMPROVEMENTS]
+    totals = _in_parts(try_intervals, list(SCENARIOS), repetitions)
+    print(f"{repetitions} invented sets each. A 95% interval should be wrong in 5% of them, the last one in 2.5%.")
+    print(f"False alarms: {', '.join(METHODS)} | mean reach of version 2 and now")
+    for name, total in totals.items():
         print(
-            f"{name:32}" + "".join(f"{rate:7.1%}" for rate in wrong)
-            + f" | {total['reach'] / sets:.4f} |" + "".join(f"{rate:6.0%}" if rate >= 0.1 else f"{rate:6.1%}"
-                                                          for rate in accepted)
+            f"{name:32}" + "".join(f"{total[method] / repetitions:7.1%}" for method in METHODS)
+            + " |" + "".join(f" {total[f'reach, {method}'] / repetitions:.4f}" for method in ("version 2", "now"))
         )  # fmt: skip
-    worst = max(math.sqrt(rate * (1 - rate) / repetitions) for rate in (0.05, 0.2))
-    print(
-        f"Chance alone moves these rates by up to {2 * math.sqrt(0.05 * 0.95 / repetitions):.1%} near 5% and by up to"
-    )
-    print(f"{2 * worst:.1%} near 20%.")
+    print(f"Chance alone moves a rate near 5% by up to {2 * math.sqrt(0.05 * 0.95 / repetitions):.1%}.")
+
+
+def _in_parts[Name: Hashable](
+    study: Callable[[Sequence[Scored], int, tuple[Name, int]], Counter[str]],
+    names: Sequence[Name],
+    repetitions: int,
+    parts: int = 4,
+) -> dict[Name, Counter[str]]:
+    """The same study in independent parts at once. Their number is fixed, so that every computer gives the same."""
+    jobs = [(name, part) for name in names for part in range(parts)]
+    with ProcessPoolExecutor() as pool:
+        results = list(pool.map(partial(study, calendar(), repetitions // parts), jobs))
+    totals: dict[Name, Counter[str]] = {name: Counter() for name in names}
+    for (name, _), one in zip(jobs, results, strict=True):
+        totals[name].update(one)
+    return totals
+
+
+# ---- the whole decision ----
+
+
+@dataclass(frozen=True)
+class Drift:
+    """How reality moves away from what the models assume, unknown to all of them, in the units of a team's strength
+    below. 0.1 is worth about 4 percentage points for a home win between equal teams."""
+
+    teams: float = 0  # the strength of a team, for a season
+    leagues: float = 0  # home advantage in one season of a competition
+    weeks: float = 0  # home advantage everywhere, a new push each week
+    lasting: float = 0.7
+
+
+REALITIES: Final[Mapping[str, Drift]] = {
+    "as the models assume": Drift(),
+    "teams change, for a season": Drift(teams=0.25),
+    "home advantage by league": Drift(leagues=0.12),
+    "weeks, half gone after 2": Drift(weeks=0.15),
+    "weeks, half gone after 4": Drift(weeks=0.15, lasting=0.85),
+    "small weeks, half gone after 14": Drift(weeks=0.05, lasting=0.95),
+    "weeks, half gone after 14": Drift(weeks=0.15, lasting=0.95),
+    "all of them": Drift(teams=0.2, leagues=0.06, weeks=0.1),
+    "all of them, slow weeks": Drift(teams=0.2, leagues=0.06, weeks=0.1, lasting=0.95),
+}
+_COMPARISONS: Final = 8  # as many as the experiment with ratings announces
+_CHAINS: Final = 2  # and in how many chains
+# How far two models are apart, and by how much one of them is truly better, in log loss per match.
+_APART: Final[Mapping[str, tuple[float, tuple[float, ...]]]] = {
+    "two different models": (0.25, (0.005, 0.01, 0.02, 0.03)),
+    "a model with one more part": (0.07, (0.001, 0.002, 0.004)),
+}
+_TIMES: Final = 0.03  # how much a forecast changes under other assumptions about time
+_INFORMATION: Final = 0.64  # what the true mean of a difference is, for each unit of it below
+
+
+class World:
+    """The calendar, prepared for inventing seasons."""
+
+    def __init__(self, matches: Sequence[Scored]) -> None:
+        self.relations, self.count = Relations(matches), len(matches)
+        sides = [[(one.teams[side], one.start_year) for one in matches] for side in (0, 1)]
+        self._seasonal = _index([*sides[0], *sides[1]])
+        self._always = _index([(team,) for side in sides for team, _ in side])
+        self._leagues = _index([(one.competition, one.start_year) for one in matches])
+        weeks = [(one.start_year, week_of(one.cutoff)) for one in matches]
+        self._weeks = _index(weeks)
+        self._years = [year for year, _ in sorted(set(weeks))]
+
+    def _per_team(self, index: tuple[NDArray[np.int64], int], random: np.random.Generator) -> Floats:
+        """Home minus away, for values that belong to a team."""
+        values = random.normal(size=index[1])[index[0]]
+        found: Floats = values[: self.count] - values[self.count :]
+        return found
+
+    def drift(self, reality: Drift, random: np.random.Generator) -> Floats:
+        effects, value = np.zeros(len(self._years)), 0.0
+        for number, year in enumerate(self._years):
+            if number == 0 or year != self._years[number - 1]:
+                value = float(random.normal()) / math.sqrt(1 - reality.lasting**2)
+            else:
+                value = reality.lasting * value + float(random.normal())
+            effects[number] = reality.weeks * value
+        leagues, count = self._leagues
+        found: Floats = (
+            reality.teams * self._per_team(self._seasonal, random)
+            + reality.leagues * random.normal(size=count)[leagues]
+            + effects[self._weeks[0]]
+        )
+        return found
+
+    def disagreement(self, random: np.random.Generator) -> Floats:
+        """What two models see differently: a third each about home advantage, about teams, and by match."""
+        about_teams = self._per_team(self._always, random) / math.sqrt(2)
+        home = float(random.choice((-1.0, 1.0)))
+        found: Floats = (home + about_teams + random.normal(size=self.count)) / math.sqrt(3)
+        return found
+
+
+def _index(keys: Sequence[tuple[Any, ...]]) -> tuple[NDArray[np.int64], int]:
+    numbers = {key: number for number, key in enumerate(sorted(set(keys)))}
+    return np.array([numbers[key] for key in keys]), len(numbers)
+
+
+def probabilities_of(strength: Floats) -> Floats:
+    """Home, draw and away for a home team that is stronger by this much."""
+    scores = np.stack([0.25 + strength, np.full(len(strength), -0.12), -strength], axis=1)
+    powers = np.exp(scores - scores.max(axis=1, keepdims=True))
+    found: Floats = powers / powers.sum(axis=1, keepdims=True)
+    return found
+
+
+def _with(matches: Sequence[Scored], probabilities: Floats, outcomes: Any) -> list[Scored]:
+    return [
+        replace(one, probabilities=(float(p[0]), float(p[1]), float(p[2])), outcome=int(outcome))
+        for one, p, outcome in zip(matches, probabilities, outcomes, strict=True)
+    ]
+
+
+def try_acceptance(
+    matches: Sequence[Scored], repetitions: int, job: tuple[tuple[str, str, float], int]
+) -> Counter[str]:
+    """Pairs of models on the same invented seasons, judged by the real rules. In each pair the two are equally wrong
+    on average, except that the first candidate may be truly better."""
+    (name, kind, better), part = job
+    world, size = World(matches), _APART[kind][0] * 1.25
+    chosen = [list(REALITIES).index(name), list(_APART).index(kind), round(better * 10_000)]
+    random = np.random.default_rng([SEED, 2, *chosen, part])
+    # The truth is moved towards the first candidate, which makes it better by this much on average.
+    towards = better / (2 * _INFORMATION * (size / 2) ** 2) if better else 0.0
+    rules = {
+        "version 2": (_COMPARISONS, _VERSION_2, range(_COMPARISONS)),  # every comparison at a level of its own
+        "now": (_CHAINS, RELATED_WEEKS, range(_CHAINS)),  # the first step of each chain; later ones need it
+    }
+    found: Counter[str] = Counter(sets=repetitions)
+    for _ in range(repetitions):
+        strength = random.normal(scale=0.55, size=len(matches))
+        apart = [size * world.disagreement(random) / 2 for _ in range(1 if better else _COMPARISONS)]
+        truth = probabilities_of(strength + world.drift(REALITIES[name], random) + towards * apart[0])
+        outcomes = (random.random((len(matches), 1)) > np.cumsum(truth, axis=1)).sum(axis=1).clip(0, 2)
+        gains = [
+            log_losses(probabilities_of(strength - one), outcomes)
+            - log_losses(probabilities_of(strength + one), outcomes)
+            for one in apart
+        ]
+        found["mean"] += float(np.mean(gains[0]))  # type: ignore[assignment]  # sums, for the means
+        found["deviation"] += float(np.std(gains[0]))  # type: ignore[assignment]
+        found["weeks"] += (  # type: ignore[assignment]
+            world.relations.error_by_weeks(gains[0]) / float(np.std(gains[0])) * math.sqrt(len(matches))
+        )
+        for rule, (level, related, some) in rules.items():
+            accepted = passed = False
+            for number in some:
+                if number >= len(apart):
+                    break
+                interval = world.relations.difference(
+                    gains[number], confidence=1 - ACCEPTANCE.significance / level, related=related
+                ).interval
+                if interval.low <= 0:
+                    continue  # the other rules cannot save it
+                passed = True
+                accepted |= _judged(matches, strength, apart[number], outcomes, level, related, random)
+            found[f"{rule}, interval"] += passed
+            found[rule] += accepted
+    return found
+
+
+def _judged(
+    matches: Sequence[Scored], strength: Floats, apart: Floats, outcomes: Any, chains: int, related: int,
+    random: np.random.Generator,
+) -> bool:  # fmt: skip
+    def both(change: float) -> tuple[list[Scored], list[Scored]]:
+        first, second = (
+            _with(matches, probabilities_of(strength + side + change * random.normal(size=len(matches))), outcomes)
+            for side in (apart, -apart)
+        )
+        return first, second
+
+    candidate, reference = both(0)
+    timings = {timing.name: both(_TIMES) for timing in SENSITIVITY}
+    return judge(candidate, reference, chains=chains, sensitivity=timings, related=related).accepted
+
+
+_FOR_POWER: Final = ("as the models assume", "teams change, for a season", "weeks, half gone after 4",
+                     "all of them, slow weeks")  # fmt: skip
+
+
+def report_acceptance(repetitions: int) -> None:
+    some = "two different models"
+    equal = [(name, some, 0.0) for name in REALITIES]
+    better = [(name, kind, gain) for kind, (_, gains) in _APART.items() for gain in gains for name in _FOR_POWER]
+    fewer = repetitions // 4  # how often something is found need not be known as closely
+    totals = _in_parts(try_acceptance, equal, repetitions, 8) | _in_parts(try_acceptance, better, fewer, 8)
+    print(f"{repetitions} invented sets of seasons each, {fewer} where a candidate is better.")
+    print(f"No candidate is better. A family of {_COMPARISONS} comparisons accepts at least one: version 2 by the")
+    print("interval alone and by all rules, now by the interval alone and by all rules | weeks against independent")
+    for key in equal:
+        total = totals[key]
+        rates = [total[one] / repetitions for one in ("version 2, interval", "version 2", "now, interval", "now")]
+        print(f"{key[0]:32}" + "".join(f"{rate:7.1%}" for rate in rates) + f" | {total['weeks'] / repetitions:.1f}")
+    print("One candidate is better. It is accepted by version 2, now | true improvement seen, spread of a match")
+    for key in better:
+        total = totals[key]
+        print(
+            f"{key[1]:28}+{key[2]:<6} {key[0]:28}{total['version 2'] / fewer:6.0%}"
+            f"{total['now'] / fewer:6.0%} | {total['mean'] / fewer:+.4f}, "
+            f"{total['deviation'] / fewer:.2f}"
+        )
+    print(f"Chance alone moves a rate near 5% by up to {2 * math.sqrt(0.05 * 0.95 / repetitions):.1%} and one near 50%")
+    print(f"by up to {1 / math.sqrt(fewer):.1%}.")
 
 
 # ---- calibration ----
@@ -215,10 +408,7 @@ def try_calibration(matches: Sequence[Scored], repetitions: int, job: tuple[str,
         outcomes = (random.random((len(matches), 1)) > np.cumsum(truth, axis=1)).sum(axis=1)
         given = truth**power / (truth**power).sum(axis=1, keepdims=True)
         given = given * (1 - shift / (1 - given[:, :1].mean())) + np.array([shift / (1 - given[:, 0].mean()), 0, 0])
-        scored = [
-            replace(one, probabilities=(float(p[0]), float(p[1]), float(p[2])), outcome=int(outcome))
-            for one, p, outcome in zip(matches, given, outcomes, strict=True)
-        ]
+        scored = _with(matches, given, outcomes)
         parts = {
             "three folds": scored,
             "Premier League, three folds": [one for one in scored if one.competition == PREMIER_LEAGUE],
@@ -230,19 +420,16 @@ def try_calibration(matches: Sequence[Scored], repetitions: int, job: tuple[str,
 
 
 def report_calibration(repetitions: int) -> None:
-    parts = 4
-    jobs = [(name, part) for name in FORECASTERS for part in range(parts)]
-    with ProcessPoolExecutor() as pool:
-        results = list(pool.map(partial(try_calibration, calendar(), repetitions // parts), jobs))
+    totals = _in_parts(try_calibration, list(FORECASTERS), repetitions)
     print(f"{repetitions} invented sets each. How often the standards are fulfilled:")
     print(f"{'forecasts':34}" + "".join(f"{name:>30}" for name in PRODUCTION_CALIBRATION))
-    for name in FORECASTERS:
-        total: Counter[str] = sum((one for job, one in zip(jobs, results, strict=True) if job[0] == name), Counter())
+    for name, total in totals.items():
         print(f"{name:34}" + "".join(f"{total[one] / repetitions:30.1%}" for one in PRODUCTION_CALIBRATION))
 
 
 STUDIES: Final[Mapping[str, tuple[Callable[[int], None], int]]] = {
     "intervals": (report_intervals, 2000),
+    "acceptance": (report_acceptance, 1600),
     "calibration": (report_calibration, 400),
 }
 

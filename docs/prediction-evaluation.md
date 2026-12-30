@@ -97,31 +97,31 @@ would be too narrow. One interval allows for three reasons:
 
 - **Teams.** All matches that share a team count as related, in every competition and however far apart.
 - **Leagues.** All matches of one season of a competition count as related.
-- **Weeks.** All matches of a week, in every competition, count as related, and those of the 15 weeks around it
+- **Weeks.** All matches of a week, in every competition, count as related, and those of the 23 weeks around it
   less and less.
 
 The larger variance of the first two is taken, because most matches that share a team also share a league and a season. The
 weeks are added. The limits come from a t distribution with few degrees of freedom, because three seasons contain only about
-seven separate stretches of 16 weeks.
+five separate stretches of 24 weeks.
 
 ### How this method was chosen
 
-It is the third one. Each was tried on **invented differences without any true effect**, on the real calendar and teams of the
-three folds. No outcome is read for that, and the third was fixed before any result of a model other than outcome frequencies
-existed. A 95% interval should be wrong in 5% of the cases:
+It is the fourth one. Each was tried on **invented differences without any true effect**, on the real calendar and teams of the
+three folds. No outcome is read for that. The fourth was fixed on 30 December 2026, after the baselines and before any rating model had
+seen a real match. A 95% interval should be wrong in 5% of the cases:
 
-| What the invented differences share | Ordinary | First plan | Version 1 | **Now** | Now, at 99.5% |
-| --- | --- | --- | --- | --- | --- |
-| Nothing | 4.4% | 3.5% | 1.7% | 1.0% | 0.0% |
-| Nothing, with extreme matches | 5.8% | 4.5% | 2.1% | 1.2% | 0.0% |
-| Teams, for a season | 30.5% | 5.5% | 2.1% | 0.9% | 0.0% |
-| Teams, for three seasons | 51.7% | 5.4% | 2.5% | 1.7% | 0.0% |
-| A league, for a season | 33.9% | 24.9% | 13.0% | 2.5% | 0.0% |
-| Weeks, half gone after 2 | 45.0% | 18.5% | 7.3% | 5.2% | 0.5% |
-| Weeks, half gone after 4 | 65.9% | 36.2% | 12.4% | **8.4%** | 0.9% |
-| Weeks, half gone after 14 | 85.5% | 61.0% | 24.9% | **16.6%** | 3.4% |
-| Teams and weeks | 39.1% | 17.1% | 4.2% | 2.4% | 0.0% |
-| Teams, weeks and leagues | 43.1% | 19.4% | 5.8% | 3.1% | 0.0% |
+| What the invented differences share | Ordinary | First plan | Version 1 | Version 2 | **Now** | Now, two chains |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nothing | 4.4% | 3.5% | 1.7% | 1.0% | 0.2% | 0.0% |
+| Nothing, with extreme matches | 5.8% | 4.5% | 2.1% | 1.2% | 0.3% | 0.0% |
+| Teams, for a season | 30.5% | 5.5% | 2.1% | 0.9% | 0.2% | 0.1% |
+| Teams, for three seasons | 51.7% | 5.4% | 2.5% | 1.7% | 0.5% | 0.1% |
+| A league, for a season | 33.9% | 24.9% | 13.0% | 2.5% | 1.1% | 0.2% |
+| Weeks, half gone after 2 | 45.0% | 18.5% | 7.3% | 5.2% | 4.0% | 1.1% |
+| Weeks, half gone after 4 | 65.9% | 36.2% | 12.4% | 8.4% | **5.6%** | 2.3% |
+| Weeks, half gone after 14 | 85.5% | 61.0% | 24.9% | 16.6% | **10.7%** | 5.5% |
+| Teams and weeks | 39.1% | 17.1% | 4.2% | 2.4% | 0.9% | 0.1% |
+| Teams, weeks and leagues | 43.1% | 19.4% | 5.8% | 3.1% | 1.4% | 0.1% |
 
 2,000 invented sets for each line, so chance moves a rate near 5% by up to 1.0 point and one near 20% by up to 1.8. Repeat it
 with `python -m research.simulate intervals` (about a minute; the same seed gives the same table). A single match varies by
@@ -130,28 +130,63 @@ with `python -m research.simulate intervals` (about a minute; the same seed give
 - **The first plan** refilled each season with random blocks of four weeks (a bootstrap) and had a second interval for teams;
   a difference counted if both excluded zero. Blocks of four weeks treat weeks further apart than that as independent.
   An effect that is still 70% there a week later makes the variance of the mean 5.7 times as large as that of independent weeks,
-  and blocks of four catch about half of it. Nor did it allow for how few separate stretches three seasons have. The result:
-  18.5% false alarms instead of 5%, which an earlier trial with 300 sets had put at 21%.
+  and blocks of four catch about half of it. Nor did it allow for how few separate stretches three seasons have.
 - **Version 1** (milestone 2.1) had teams and 11 weeks around each. It was published here as wrong in "at most 7%". **That was
-  true only for the cases tried then.** Differences shared by a league for a season (13%) or fading slowly (12% to 25%) had not been
-  tried. Only the two outcome frequencies were compared with it.
-- **Now** is what the first section describes: rules version 2.
+  true only for the cases tried then.** Only the two outcome frequencies were compared with it.
+- **Version 2** (milestone 2.2) added leagues and 15 weeks around each. Several comparisons shared the 5% equally (Bonferroni).
+  The [baselines](baseline-evaluation.md) were decided with it, and those decisions stay as they are.
+- **Version 3** is what this page describes: 23 weeks around each, and chains of comparisons instead of equal shares.
 
-**Is it enough for 5%?** In eight of the ten cases, yes, usually with room to spare. Not if something shared by all competitions lasts for
-months: then a single 95% interval is wrong in 8% to 17%. More weeks would not repair that, because three seasons have too few
-separate stretches of months. Three things limit the damage, and no limit was moved because of a model's result:
+### Several comparisons: chains
 
-1. Decisions are never made at 95% but at 95% divided by the number of comparisons (last column).
-2. The interval is one of several conditions. All that depend on the differences together, already at 95%, accept a model without any
-   true improvement in at most 2.5% of the cases, except for the two slow ones (4.3% and 9.3%).
-3. The final test uses a season that no decision has seen.
+Dividing 5% by the number of comparisons sounds safe, but it leans on the far ends of the distribution, and with about five separate
+stretches of time those ends are the least reliable part. With 15 comparisons, some false acceptance appeared in 16% of the invented
+families instead of 2.5%, in the worst case of the table above.
 
-A report also shows how much each kind of relation contributes for real differences, so that a slow case would be noticed.
+So a family now announces its comparisons as **chains**. The level is divided by the number of *chains*. In a chain, a
+comparison counts only if every one before it was accepted. That needs no further correction, because a false acceptance later in
+the chain needs a decision there at the full level of the chain, and nothing after a failure counts, however good it
+looks. The order is written down before the first run and says what matters most. A family without chains is decided as before.
 
-**The price is width.** The interval reaches from ±0.004 to ±0.012, depending on the case. A true improvement of 0.006 is accepted in
-95% of the cases if matches share nothing, but only in 20% to 40% if they do; one of 0.003 rarely, and 0.01 in 40% to 84%.
-**Small real improvements will often stay unproven**, above all those of a single contextual factor. That is a statement about our data,
-not about football. An effect that lasts for years cannot be seen with three seasons at all.
+### How often is the whole procedure wrong?
+
+An interval is one of several rules. `python -m research.simulate acceptance` therefore makes the **complete decision** on
+invented forecasts and outcomes: improvement, interval, folds, 2024-25, calibration, Premier League, both other assumptions about
+when results are known, chains. A family has 8 comparisons in 2 chains, as the one for [Elo](elo-evaluation.md). No candidate is
+really better. How many families accept at least one?
+
+| What the forecasts have wrong in common | Version 2 | **Now** | Error of the mean through weeks, against independent matches |
+| --- | --- | --- | --- |
+| Nothing, or teams for a season | 0.0% | 0.0% | 0.9 |
+| Home advantage of a league, for a season | 0.3% | 0.1% | 1.0 |
+| Weeks, half gone after 2 | 0.8% | 0.6% | 1.5 |
+| Weeks, half gone after 4 | 2.9% | 2.1% | 2.4 |
+| Small effects of weeks, half gone after 14 | 4.4% | 2.4% | 1.8 |
+| Weeks, half gone after 14 | 5.2% | **4.2%** | 4.3 |
+| All together | 0.4% | 0.2% | 1.3 |
+| All together, slow weeks | 5.4% | **2.8%** | 3.0 |
+
+1,600 families for each line (chance: up to 1.1 points near 5%). Only improvements are accepted, so the intended rate is **2.5%**, half of
+5%. **It is not guaranteed.** It holds in seven of the nine cases, is about reached in the eighth, and is exceeded in the one where something shared by all
+matches lasts for months. More rules hardly help there: almost all of the protection comes from the interval. An effect that lasts
+longer still would do more harm. What speaks against the bad cases is the last column: for the real comparisons of the baselines it
+was 1.0 to 1.7, and 2.7 once. Every report shows it, so that a slow case would be noticed.
+
+**What is missed?** How often a model that is really better is accepted (400 families, chance up to 5 points):
+
+| True improvement of log loss | As the models assume | Teams change | Weeks, 4 | All, slow weeks |
+| --- | --- | --- | --- | --- |
+| Two different models: 0.01 | 14% | 3% | 6% | 5% |
+| 0.02 | 84% | 60% | 21% | 14% |
+| 0.03 | 98% | 92% | 41% | 24% |
+| A model with one more part: 0.002 | 4% | 2% | 4% | 6% |
+| 0.004 | 56% | 34% | 14% | 8% |
+
+**Small real improvements will often stay unproven**, above all those of a single part or contextual factor. The caution costs that, and it is a
+statement about our data, not about football. An effect that lasts for years cannot be seen with three seasons at all.
+
+The limits are the assumptions: all effects are invented, and nobody knows how real errors are related. No rule was moved because of the
+result of a model, and the standards for production below did not change: they keep the interval of version 2 with 16 weeks.
 
 ## When a model is accepted
 
@@ -160,7 +195,8 @@ All of these, on the three folds together unless stated:
 | Rule | Limit |
 | --- | --- |
 | Improvement of log loss | at least 0.001 |
-| The interval lies above zero | at 95%, stricter with every comparison announced or made (Bonferroni) |
+| The interval lies above zero | at 95%, stricter with every chain announced (5% divided by their number) |
+| Every comparison before it in its chain | was accepted |
 | Improves in most folds | 2 of 3 |
 | 2024-25 is not worse | by more than 0.002 |
 | Calibration | each outcome's mean forecast within 0.02 of its frequency, slope from 0.85 to 1.15; or not further off than the reference |
@@ -168,7 +204,7 @@ All of these, on the three folds together unless stated:
 | Still better if every forecast is made at the start of the day, and if results are known only after 24 hours | difference above 0 in both |
 
 - Anything unchecked counts as not passed. If the rules are not met, the simpler reference stays.
-- **Every comparison counts**, also of variants that failed or were removed. A family of experiments names its variants and
+- **Every comparison is announced**, also of variants that fail. A family of experiments names its variants and
   its comparisons before it runs (`experiments/<family>.toml`). Others are refused.
 - **Exploratory** are also all findings about parts of the matches (`slices.py` lists them, chosen beforehand), with ordinary 95%
   intervals: among so many, some look remarkable by chance.
@@ -188,8 +224,8 @@ whatever any reference does. They were set on 30 December 2026, before any candi
 | Calibration slope | 0.9 to 1.1, and its 90% interval within 0.8 to 1.2 | 0.75 to 1.25 | 0.8 to 1.2 |
 | Mean gap of ten equal groups from low to high forecasts, for each outcome | at most 0.03 | - | at most 0.045 |
 
-The limits widen with fewer matches, because chance alone then moves the numbers more. The intervals are those of the comparison
-above, so related matches are allowed for. How often would a model pass, tried on 400 invented sets each
+The limits widen with fewer matches, because chance alone then moves the numbers more. The intervals allow for related matches as
+in the comparison above, with 16 weeks. How often would a model pass, tried on 400 invented sets each
 (`python -m research.simulate calibration`)?
 
 | Forecasts | Three folds | Premier League | Final test |
@@ -223,9 +259,13 @@ uv run --locked --group research python -m research.ledger                      
 The database is only read. Each run writes to `research/ledger.jsonl` before it starts and when it ends, also when it
 fails. Every line contains the hash of the line before it, and the committed lines must stay the beginning of the file. A run
 records the identity of the data, the rules, the settings, the code (a hash of its files, which survives a squash merge),
-the lock file, the versions of Python and the libraries, the kind of system, the result and the hash of all forecasts. The
+the lock file, what was fitted, the versions of Python and the libraries, the kind of system, the result and the hash of all forecasts. The
 forecasts themselves stay in `research/output/`, which Git ignores. A run is official only from committed code and
 on the expected dataset.
+
+**Uses of 2024-25** are counted by kind: *decisions* (announced comparisons), *exploratory* (forecasts and reports to read), *sensitivity* (other
+assumptions about when results are known) and *identical repeats*, which show nothing new. The rules changed twice after the season had been used; decisions
+made before are not made again under new ones, because that would be another look.
 
 | Module (`backend/research/`) | Purpose |
 | --- | --- |
@@ -236,6 +276,7 @@ on the expected dataset.
 | `metrics.py`, `compare.py` | How good, and whether better |
 | `experiment.py`, `run.py`, `ledger.py` | One experiment, the command, the list of all |
 | `form.py`, `original.py`, `registry.py` | The other baselines, and the names of all models |
+| `elo.py`, `ratings.py` | [Elo ratings](elo-evaluation.md), and what a report says about them |
 | `slices.py`, `report.py`, `charts.py` | Parts of the matches, tables and charts of a family |
 | `calibration.py`, `simulate.py` | The standards for production, and how often our own rules are wrong |
 
@@ -267,3 +308,6 @@ a complete run about 3 (227 MB of memory).
 - Times of publication are assumptions, tested with two others.
 - Seasons before the final one are looked at many times. Correcting for the number of variants does not undo that.
 - The intervals rest on simulations with invented effects, not on knowledge of how real errors are related.
+- On 30 December 2026 one database test failed once while it filled its tables: a constraint of the test data was violated. It did not come back in 3 runs of the
+  same test, 200 repeats of the same setup and all complete runs since. The cause is unknown and nothing was changed because of it. If it returns, the complete
+  output has to be kept.

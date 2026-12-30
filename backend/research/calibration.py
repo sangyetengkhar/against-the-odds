@@ -12,7 +12,7 @@ import numpy as np
 from research.compare import PREMIER_LEAGUE, Interval, Rule, Scored, difference, outcome_gaps
 from research.metrics import group_gap, recalibration
 from research.models import OUTCOMES
-from research.protocol import PRODUCTION_CALIBRATION, CalibrationStandard
+from research.protocol import CALIBRATION_WEEKS, PRODUCTION_CALIBRATION, CalibrationStandard
 
 CONFIDENCE: Final = 0.9
 
@@ -30,7 +30,7 @@ def measure(scored: Sequence[Scored], standard: CalibrationStandard) -> tuple[Ru
     rules = []
     for index, (outcome, gap) in enumerate(zip(OUTCOMES, outcome_gaps(scored), strict=True)):
         off = probabilities[:, index] - (outcomes == index)
-        reach = difference(scored, off, confidence=CONFIDENCE).interval
+        reach = difference(scored, off, confidence=CONFIDENCE, related=CALIBRATION_WEEKS).interval
         limit = standard.outcome_gap_interval
         rules.append(
             Rule(
@@ -43,7 +43,8 @@ def measure(scored: Sequence[Scored], standard: CalibrationStandard) -> tuple[Ru
     if found is None:
         rules.append(Rule("slope", None, "cannot be estimated: the forecasts hardly differ"))
     else:
-        reach = difference(scored, found.slope + found.influence, confidence=CONFIDENCE).interval
+        slopes = found.slope + found.influence
+        reach = difference(scored, slopes, confidence=CONFIDENCE, related=CALIBRATION_WEEKS).interval
         rules.append(
             Rule(
                 "slope",
