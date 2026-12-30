@@ -280,6 +280,7 @@ made before are not made again under new ones, because that would be another loo
 | `experiment.py`, `run.py`, `ledger.py` | One experiment, the command, the list of all |
 | `form.py`, `original.py`, `registry.py` | The other baselines, and the names of all models |
 | `elo.py`, `ratings.py` | [Elo ratings](elo-evaluation.md), and what a report says about them |
+| `goals.py`, `scorelines.py`, `average.py`, `goalreport.py` | [Goal models](goal-model-evaluation.md), distributions of scores, the average with Elo |
 | `slices.py`, `report.py`, `charts.py` | Parts of the matches, tables and charts of a family |
 | `calibration.py`, `simulate.py` | The standards for production, and how often our own rules are wrong |
 
