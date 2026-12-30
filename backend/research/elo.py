@@ -65,8 +65,10 @@ class Settings:
 class Ratings:
     """The ratings as they are at one moment. Used in the same way for fitting and for forecasting."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, *, on_time: bool = False) -> None:
         self.settings = settings
+        self._on_time = on_time
+        self._started: set[tuple[str, int]] = set()
         self.of_team: dict[int, float] = {}
         self.of_league: dict[str, float] = {}
         self._league: dict[int, tuple[str, int]] = {}  # the last domestic league of a team, and its season
@@ -80,8 +82,9 @@ class Ratings:
 
     def start_season(self, season: Season) -> None:
         self._end_day()
+        self._started.add((season.competition, season.start_year))
         if season.competition == CUP:
-            self._start_cup(season)
+            self._start_cup(season.teams, season.start_year)
         else:
             self._start_league(season)
         self._last_season.update(dict.fromkeys(season.teams, season.start_year))
@@ -100,12 +103,21 @@ class Ratings:
                 self._enter(team, mean - self.settings.promoted, season.start_year)
                 self._settling[team] = SETTLING
 
-    def _start_cup(self, season: Season) -> None:
+    def arrive(self, match: Match | Result) -> None:
+        """The first evening of a Champions League season is forecast two hours before the list of its teams counts as
+        known. The official variants then rate a team never seen before at START (docs/elo-evaluation.md, limits). With
+        `on_time` it enters at the level that was meant."""
+        teams, year = (match.home_team_id, match.away_team_id), match.start_year
+        if self._on_time and match.competition == CUP and (CUP, year) not in self._started:
+            waiting = tuple(team for team in teams if self._last_season.get(team) != year)
+            self._start_cup(waiting, year)
+            self._last_season.update(dict.fromkeys(waiting, year))
+
+    def _start_cup(self, teams: Sequence[int], year: int) -> None:
         """Teams of the five leagues bring their rating along. The others are not seen between two of these seasons."""
-        year = season.start_year
         inside = [self.rating(team) for team, (_, last) in self._league.items() if last == year]
         level = (fmean(inside) if inside else START) - self.settings.abroad
-        for team in season.teams:
+        for team in teams:
             if self._league.get(team, ("", 0))[1] != year:
                 if team not in self.of_team:
                     self._settling[team] = SETTLING
@@ -140,6 +152,7 @@ class Ratings:
         return found
 
     def learn(self, result: Result) -> None:
+        self.arrive(result)
         if result.kickoff_date != self._day:
             self._end_day()
             self._day = result.kickoff_date
@@ -250,11 +263,12 @@ class Elo:
     margin: bool = False
     home_by_competition: bool = False
     leagues: bool = False
+    on_time: bool = False  # corrects Ratings.arrive, to measure what the deviation was worth
 
     def fit(self, training: Training) -> Forecaster:
-        past = _Past(training)
+        past = _Past(training, on_time=self.on_time)
         settings, outcomes, loss = past.search(self._choices(past.competitions))
-        return EloForecaster(settings, outcomes, matches=past.count, loss=loss)
+        return EloForecaster(settings, outcomes, matches=past.count, loss=loss, on_time=self.on_time)
 
     def _choices(self, competitions: Sequence[str]) -> list[tuple[str, tuple[float, ...]]]:
         """What is searched, in this order: name of the setting and its values."""
@@ -275,7 +289,8 @@ class Elo:
 class _Past:
     """The seasons to learn from, replayed once and then used for every setting that is tried."""
 
-    def __init__(self, training: Training) -> None:
+    def __init__(self, training: Training, *, on_time: bool = False) -> None:
+        self._on_time = on_time
         self._steps: list[Step] = []
         happened = []
         for moment in training.replay():
@@ -288,13 +303,14 @@ class _Past:
         self._tried: dict[str, tuple[float, Outcomes, float]] = {}
 
     def differences(self, settings: Settings) -> Floats:
-        ratings, found = Ratings(settings), []
+        ratings, found = Ratings(settings, on_time=self._on_time), []
         for step in self._steps:
             for one in step:
                 if isinstance(one, Result):
                     ratings.learn(one)
                 elif isinstance(one, Match):
                     ratings.before_forecasts()
+                    ratings.arrive(one)
                     found.append(ratings.difference(one))
                 else:
                     ratings.start_season(one)
@@ -341,8 +357,10 @@ def _price(settings: Settings) -> float:
 
 
 class EloForecaster:
-    def __init__(self, settings: Settings, outcomes: Outcomes, *, matches: int = 0, loss: float = 0.0) -> None:
-        self.ratings = Ratings(settings)
+    def __init__(
+        self, settings: Settings, outcomes: Outcomes, *, matches: int = 0, loss: float = 0.0, on_time: bool = False
+    ) -> None:
+        self.ratings = Ratings(settings, on_time=on_time)
         self.outcomes = outcomes
         # What fitting found, for the ledger. Numbers only: it can be read again without this code.
         self.fitted: dict[str, Any] = {
@@ -360,6 +378,7 @@ class EloForecaster:
 
     def forecast(self, match: Match) -> Forecast:
         self.ratings.before_forecasts()
+        self.ratings.arrive(match)
         notes = []
         if not (self.ratings.has_played(match.home_team_id) and self.ratings.has_played(match.away_team_id)):
             notes.append(NO_RESULT)

@@ -1,0 +1,19 @@
+question = "What does the complete goal model lose without home advantage, without a scoring rate for each competition, and without the matches between leagues?"
+reference = "goals-dixon-coles"
+
+# Exploratory and for the first two seasons only: nothing is chosen from it. The other parts are in goals.toml.
+[variants.goals-dixon-coles]
+model = "goals"
+settings = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true }
+
+[variants.without-home-advantage]
+model = "goals"
+settings = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true, home = false }
+
+[variants.without-rates]
+model = "goals"
+settings = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true, rates = false }
+
+[variants.without-cup-results]
+model = "goals"
+settings = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true, cup = false }

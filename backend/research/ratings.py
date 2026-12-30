@@ -250,6 +250,7 @@ def settings_table(runs: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]
         {"variant": variant, "fold": fold, **{name: one["settings"][name] for name in names}, **one["outcomes"]}
         for variant, run in runs.items()
         for fold, one in run.get("fitted", {}).items()
+        if "outcomes" in one  # a rating model
     ]
 
 

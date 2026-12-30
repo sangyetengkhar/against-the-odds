@@ -22,6 +22,7 @@ GRID: Final = "#e4e4e4"
 COLOURS: Final = {
     "original-with-meetings": "#257de0", "original-calibrated": "#f47230", "original": "#00b894",
     **dict.fromkeys(("elo", "elo-seasons", "elo-margin", "elo-home", "elo-leagues"), "#7a5cd6"),
+    "goals-attack": "#0a9a78", "goals-dixon-coles": "#d9731a",
 }  # fmt: skip
 NAMES: Final = {
     "uniform": "One third each",
@@ -36,6 +37,13 @@ NAMES: Final = {
     "elo-margin": "Elo + seasons, margin",
     "elo-home": "Elo + seasons, margin, home",
     "elo-leagues": "Elo + all extensions",
+    "goals-rates": "Goals, without teams",
+    "goals-strength": "Goals + strength",
+    "goals-decay": "Goals + strength, time",
+    "goals-seasons": "Goals + strength, time, seasons",
+    "goals-attack": "Goals + attack and defence",
+    "goals-dixon-coles": "Goals, complete (Dixon-Coles)",
+    "average": "Average of Elo and goals",
 }
 _STYLE: Final[Any] = {
     "svg.fonttype": "none", "svg.hashsalt": "against-the-odds", "font.family": "sans-serif", "font.size": 10,
@@ -54,7 +62,13 @@ def draw_all(
             _save(folder / "comparisons.svg", _comparisons(material, compared))
         elif compared:
             _save(folder / "improvement.svg", _improvement(material, compared))
-        if CORE in material.scored:
+        if "goalModels" in report:
+            found = report["goalModels"]
+            _save(folder / "calibration.svg", _calibration(material, (CORE, "goals-dixon-coles")))
+            _save(folder / "scores.svg", _scores(found["scorelines"]["variants"]))
+            _save(folder / "strengths.svg", _strengths(found["strengths"]["teams"]))
+            _save(folder / "half-life.svg", _half_life(found["settings"]))
+        elif CORE in material.scored:
             shown = recommended(material.family.chains["extensions"], compared) or CORE
             ratings, pair = report["ratings"], ("original-calibrated", shown)
             _save(folder / "calibration.svg", _calibration(material, pair))
@@ -121,7 +135,8 @@ def _comparisons(material: Material, compared: Sequence[Mapping[str, Any]]) -> F
     axes.grid(axis="y", visible=False)
     axes.set_xlabel("Log loss per match below that of the other model (right: better)")
     chains = last[rows[0]]["chains"]
-    _title(figure, "Are the ratings better, and what does each part add?",
+    asked = "Are the ratings better" if "extensions" in material.family.chains else "Do goal models or an average win"
+    _title(figure, f"{asked}, and what does each part add?",
            f"{last[rows[0]]['pooled']['matches']:,} matches. Lines: {1 - 0.05 / chains:.1%} intervals. "
            "Filled: accepted by all rules")  # fmt: skip
     return figure
@@ -199,6 +214,69 @@ def _calibration(material: Material, variants: Sequence[str]) -> Figure:
     _title(figure, "Do the probabilities come true?",
            "Ten equal groups from low to high forecasts. On the dashed line a forecast is right. Bars: 95%, matches "
            "taken as independent")  # fmt: skip
+    return figure
+
+
+def _scores(variants: Mapping[str, Mapping[str, Any]]) -> Figure:
+    """The most common scores: how likely with and without the correction, and how often they happened."""
+    names = ("goals-attack", "goals-dixon-coles")
+    figure = Figure(figsize=(7.8, 3.5), layout="constrained")
+    axes = figure.subplots()
+    cells = variants[names[0]]["scores"]
+    place = np.arange(len(cells))
+    for name, shift, label in zip(names, (-0.14, 0.14), ("independent goals", "with Dixon-Coles"), strict=True):
+        axes.plot(place + shift, [one[0] for one in variants[name]["scores"].values()], "o", color=COLOURS[name],
+                  markersize=9, markeredgecolor=SURFACE, markeredgewidth=1.5, label=f"Forecast: {label}")  # fmt: skip
+    rates = [one[1] for one in cells.values()]
+    matches = sum(one["matches"] for one in variants[names[0]]["overGroups"])
+    errors = [1.96 * (rate * (1 - rate) / matches) ** 0.5 for rate in rates]
+    axes.errorbar(place, rates, yerr=errors, fmt="s", color=INK, markersize=6, elinewidth=1, label="Happened (95%)")
+    axes.set_xticks(place, list(cells), color=INK)
+    axes.set_ylim(0)
+    axes.yaxis.set_major_formatter("{x:.0%}")
+    axes.grid(axis="x", visible=False)
+    figure.legend(*axes.get_legend_handles_labels(), loc="outside lower center", ncols=3)
+    _title(figure, "How often do the common scores happen?",
+           "Mean probability of each score after 90 minutes. The correction changes the first four only")  # fmt: skip
+    return figure
+
+
+def _strengths(teams: Sequence[Mapping[str, Any]]) -> Figure:
+    """Attack against defence, with the names of the strongest and weakest teams."""
+    figure = Figure(figsize=(7.8, 5.2), layout="constrained")
+    axes = figure.subplots()
+    axes.axhline(0, color=MUTED, linewidth=1, linestyle=(0, (4, 3)))
+    axes.axvline(0, color=MUTED, linewidth=1, linestyle=(0, (4, 3)))
+    axes.plot([one["attack"] for one in teams], [one["defence"] for one in teams], "o", color=COLOURS["goals-attack"],
+              markersize=8, markeredgecolor=SURFACE, markeredgewidth=1.5)  # fmt: skip
+    for one in (*teams[:7], *teams[-3:]):
+        axes.annotate(one["team"].split(maxsplit=1)[1], (one["attack"], one["defence"]), (7, 0),
+                      textcoords="offset points", va="center", fontsize=8.5, annotation_clip=False)  # fmt: skip
+    axes.set_xlabel("Attack (right: more goals)")
+    axes.set_ylabel("Defence (up: fewer goals against)")
+    _title(figure, "Attack and defence at the end of 2024-25",
+           "The complete goal model, teams of the five leagues. 0: the middle of all teams")  # fmt: skip
+    return figure
+
+
+def _half_life(settings: Sequence[Mapping[str, Any]]) -> Figure:
+    """What each half-life costs against the best, in the seasons that each fold was fitted on."""
+    rows = [one for one in settings if one["variant"] == "goals-dixon-coles"]
+    figure = Figure(figsize=(7.4, 3.2), layout="constrained")
+    axes = figure.subplots()
+    for row, colour in zip(rows, ("#0a9a78", "#7a5cd6", "#d9731a"), strict=False):
+        costs = {float(days): price for days, price in row["around"]["half_life"].items()}
+        lowest = min(costs.values())
+        axes.plot(range(len(costs)), [price - lowest for price in costs.values()], "-o", color=colour, linewidth=2,
+                  markersize=8, markeredgecolor=SURFACE, markeredgewidth=1.5,
+                  label=f"Fitted for {row['fold']} ({row['matches']:,} matches)")  # fmt: skip
+        axes.set_xticks(range(len(costs)), [f"{days:.0f}" for days in costs])
+    axes.set_xlabel("Half-life in days")
+    axes.set_ylabel("Log loss above the best")
+    axes.set_ylim(0)
+    axes.legend(loc="upper center")
+    _title(figure, "How fast does an old match lose its value?",
+           "Forecasts of the seasons that were learned from, the other settings as chosen")  # fmt: skip
     return figure
 
 

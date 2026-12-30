@@ -185,6 +185,9 @@ was 1.0 to 1.7, and 2.7 once. Every report shows it, so that a slow case would b
 **Small real improvements will often stay unproven**, above all those of a single part or contextual factor. The caution costs that, and it is a
 statement about our data, not about football. An effect that lasts for years cannot be seen with three seasons at all.
 
+**With three chains**, as for the [goal models](goal-model-evaluation.md), each interval is at 98.33%. The same simulation then gives 0.0% to 3.4% wrong acceptances in the nine cases (at most 4.2% with two chains), and a little
+less power: 77% instead of 84% for a true improvement of 0.02 when errors are as the models assume, 4% instead of 14% for 0.01, 36% instead of 56% for 0.004 by one more part.
+
 The limits are the assumptions: all effects are invented, and nobody knows how real errors are related. No rule was moved because of the
 result of a model, and the standards for production below did not change: they keep the interval of version 2 with 16 weeks.
 
@@ -277,6 +280,7 @@ made before are not made again under new ones, because that would be another loo
 | `experiment.py`, `run.py`, `ledger.py` | One experiment, the command, the list of all |
 | `form.py`, `original.py`, `registry.py` | The other baselines, and the names of all models |
 | `elo.py`, `ratings.py` | [Elo ratings](elo-evaluation.md), and what a report says about them |
+| `goals.py`, `scorelines.py`, `average.py`, `goalreport.py` | [Goal models](goal-model-evaluation.md), distributions of scores, the average with Elo |
 | `slices.py`, `report.py`, `charts.py` | Parts of the matches, tables and charts of a family |
 | `calibration.py`, `simulate.py` | The standards for production, and how often our own rules are wrong |
 

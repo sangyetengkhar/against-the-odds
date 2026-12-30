@@ -26,6 +26,7 @@ class Forecast:
     away: float
     goals: tuple[float, float] | None = None  # expected, home first, from models that forecast scores
     notes: tuple[str, ...] = ()  # what the model had to do without, such as "team-without-matches"
+    rho: float | None = None  # with `goals`: how low scores differ from independence (scorelines.py)
 
     def __post_init__(self) -> None:
         if not all(0 < p < 1 for p in self) or abs(self.home + self.draw + self.away - 1) > 1e-9:
@@ -36,14 +37,18 @@ class Forecast:
 
 
 class Training:
-    """What fit() may use: the past through the last season to learn from, and the outcomes of `years` only."""
+    """What fit() may use: the past through the last season to learn from, and what happened in `years` only."""
 
-    def __init__(self, dataset: Dataset, years: Sequence[int], outcomes: Mapping[int, Outcome], timing: Timing) -> None:
+    def __init__(
+        self, dataset: Dataset, years: Sequence[int], outcomes: Mapping[int, Outcome], timing: Timing,
+        scores: Mapping[int, tuple[int, int]] | None = None,
+    ) -> None:  # fmt: skip
         self._dataset = dataset.through(max(years))
         self.years = tuple(years)
         self.outcomes = {
             f.id: outcomes[f.id] for f in self._dataset.fixtures if f.start_year in years and f.id in outcomes
         }
+        self.scores = {number: goals for number, goals in (scores or {}).items() if number in self.outcomes}
         self._timing = timing
 
     def replay(self) -> Iterator[Moment]:
