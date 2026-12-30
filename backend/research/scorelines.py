@@ -6,8 +6,12 @@ of Dixon and Coles (1997) moves probability between 0-0, 1-0, 0-1 and 1-1 only, 
 normalised, the expected goals of each team stay the same, and rho = 0 gives independence.
 
 Expected goals here are what a model forecasts from earlier scores. They are not measured from shots.
+
+If another model gives home, draw and away, the scores can be made to agree with it: every score keeps its share within
+its outcome, and the three outcomes get the wanted probabilities. This changes the expected goals of both teams.
 """
 
+from collections.abc import Sequence
 from typing import Final
 
 import numpy as np
@@ -72,6 +76,39 @@ def score_losses(home: Floats, away: Floats, scores: Integers, rho: float = 0.0)
     logs = first * np.log(home) - home - gammaln(first + 1) + second * np.log(away) - away - gammaln(second + 1)
     found: Floats = -logs - np.log(correction(home, away, scores, rho))
     return found
+
+
+def outcome_of(scores: Integers) -> Integers:
+    """0 home, 1 draw, 2 away."""
+    found: Integers = 1 - np.sign(scores[:, 0] - scores[:, 1])
+    return found
+
+
+def conditioned_losses(home: Floats, away: Floats, scores: Integers, wanted: Floats, rho: float = 0.0) -> Floats:
+    """As score_losses(), for scores that were rescaled to the wanted home, draw and away. In logarithms, so that an
+    outcome with next to no probability does no harm."""
+    rows, happened = np.arange(len(scores)), outcome_of(scores)
+    own = outcomes(home, away, rho)
+    _require_positive(own, wanted)
+    found: Floats = score_losses(home, away, scores, rho) + np.log(own[rows, happened]) - np.log(wanted[rows, happened])
+    return found
+
+
+def conditioned_table(home: float, away: float, wanted: Sequence[float], rho: float = 0.0, most: int = MOST) -> Floats:
+    """As table(), for such scores. The factors come from the complete distribution, not from the table, so what lies
+    beyond `most` is rescaled like the rest and still only left out."""
+    own = outcomes(np.array([home]), np.array([away]), rho)
+    _require_positive(own, np.array([wanted]))
+    win, draw, loss = np.asarray(wanted) / own[0]
+    size = most + 1
+    factors = np.tril(np.full((size, size), win), -1) + np.triu(np.full((size, size), loss), 1) + np.eye(size) * draw
+    found: Floats = table(home, away, rho, most) * factors
+    return found
+
+
+def _require_positive(own: Floats, wanted: Floats) -> None:
+    if not (np.all(own > 0) and np.all(wanted > 0) and np.allclose(wanted.sum(axis=1), 1, rtol=0, atol=1e-9)):
+        raise ValueError("scores can only be rescaled between possible outcomes that add up to 1")
 
 
 def table(home: float, away: float, rho: float = 0.0, most: int = MOST) -> Floats:

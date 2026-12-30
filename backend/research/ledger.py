@@ -106,6 +106,9 @@ def write_list(entries: Sequence[Mapping[str, Any]], out: TextIO) -> None:
             case "compared":
                 verdict = "accepted" if entry["accepted"] else "not accepted"
                 print(f"{name} against {entry['reference']}: {entry['pooled']['mean']:+.4f}, {verdict}", file=out)
+            case "gate":
+                verdict = "passed" if entry["passed"] else "not passed"
+                print(f"{name}gate against {entry['reference']}: {entry['improvement']:+.5f}, {verdict}", file=out)
             case "reported":
                 print(f"{name}report on {len(entry['variants'])} variants", file=out)
 

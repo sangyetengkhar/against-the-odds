@@ -19,7 +19,7 @@ import numpy as np
 
 from app.canonical.release import read_expected
 from app.prediction.engine import EDGE_TO_SHARE, WEIGHTS, poisson_probability, scoreline_probabilities
-from research import goalreport, ratings
+from research import contextreport, goalreport, ratings
 from research.calibration import production_calibration
 from research.compare import Scored, difference, error_parts, losses
 from research.dataset import Dataset, development_data, read_scores
@@ -369,6 +369,8 @@ def build(material: Material) -> dict[str, Any]:
         found["ratings"] = rating_findings(material)
     if any(name.startswith(GOAL_MODELS) for name in material.scored):
         found["goalModels"] = goal_findings(material)
+    if any("weights" in fold for run in material.runs.values() for fold in run.get("fitted", {}).values()):
+        found["context"] = contextreport.findings(material.scored, material.runs)
     return found
 
 
@@ -406,10 +408,13 @@ def goal_findings(material: Material) -> dict[str, Any]:
     }
     reference = np.array([seasons[one.start_year] for one in material.matches])
     complete = models[-1]
+    rescaled = [(name, complete) for name, one in with_scores.items() if all(x.conditioned for x in one)]
+    if {"context", contextreport.OBSERVED} <= set(with_scores):  # rescaled by the correction, and without it
+        rescaled.append(("context", contextreport.OBSERVED))
     fitted = list(material.runs[complete]["fitted"].values())[-1]
     return {
         "settings": goalreport.settings_table(material.runs),
-        "scorelines": goalreport.quality(with_scores, goals, reference, family.chains.get("parts", ())),
+        "scorelines": goalreport.quality(with_scores, goals, reference, (*family.chains.get("parts", ()), *rescaled)),
         "byPart": {name: goalreport.goals_by_part(with_scores[name], goals) for name in models},
         "agreement": goalreport.agreement(scored, [(one, other) for one in (CORE, "elo-seasons") for other in models
                                                    if one in scored]),

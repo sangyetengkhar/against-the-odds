@@ -7,12 +7,14 @@ learn() is not fitting: like a real forecaster it takes note of results once the
 
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Protocol
 
 from app.canonical.ties import Outcome
 from research.dataset import Dataset
 from research.replay import Match, Moment, Result, Season, Timing, replay
+
+type Sides = tuple[float | None, float | None]
 
 OUTCOMES: Final = (Outcome.HOME, Outcome.DRAW, Outcome.AWAY)
 
@@ -27,6 +29,11 @@ class Forecast:
     goals: tuple[float, float] | None = None  # expected, home first, from models that forecast scores
     notes: tuple[str, ...] = ()  # what the model had to do without, such as "team-without-matches"
     rho: float | None = None  # with `goals`: how low scores differ from independence (scorelines.py)
+    # `goals` and `rho` are those of a goal model whose scores are rescaled to these three probabilities
+    # (scorelines.conditioned_table). Without this, home, draw and away follow from the goals themselves.
+    conditioned: bool = False
+    # What a model knew about the circumstances of each team, home first. None: not known, which is not the same as 0.
+    circumstances: Mapping[str, Sides] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not all(0 < p < 1 for p in self) or abs(self.home + self.draw + self.away - 1) > 1e-9:

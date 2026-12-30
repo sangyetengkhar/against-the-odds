@@ -8,13 +8,14 @@ available before one cutoff. Replay goes through all of them in the order in whi
 - A fact counts if it was available before the cutoff, not at it.
 - The order never depends on generated ids: events are sorted by time and by the match's own name.
 
-What was known about a team comes as `facts` with each match: a History whose five team reads are answered from
-memory. Tables, knockout ties and grounds are not replayed: ask History for them.
+What was known about a team comes as `facts` with each match: a History whose reads about teams, about the matches of a
+season and about points decisions are answered from memory. Tables, knockout ties and grounds are not replayed: ask
+History for them.
 """
 
 from bisect import insort
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta
 from heapq import merge
 from typing import Any, Final, NoReturn
@@ -23,10 +24,10 @@ from zoneinfo import ZoneInfo
 from app.canonical.availability import ACCEPTED, Availability, QueryMode
 from app.canonical.eligibility import Use
 from app.canonical.fixtures import RESULT_KNOWN_AFTER, fixture_as_known
-from app.canonical.history import History, PastMatch, Query, past_match
+from app.canonical.history import Answer, History, PastMatch, PointsDecision, Query, Reason, Sufficiency, past_match
 from app.canonical.managers import ManagerAnswer, in_charge, kickoff_moment
 from app.canonical.sources import Operation
-from research.dataset import Dataset, FixtureVersions, Row
+from research.dataset import Dataset, FixtureVersions, League, Row
 
 _TICK: Final = timedelta(microseconds=1)  # the smallest step of a time in PostgreSQL and Python
 _NO_SCHEDULE: Final = dict.fromkeys(
@@ -204,6 +205,7 @@ class _State:
         self._accepted = frozenset(status.value for status in ACCEPTED[mode])
         self._known: dict[int, tuple[tuple[bool, date, bool, datetime, int], PastMatch]] = {}
         self._by_team: dict[int, list[tuple[tuple[bool, date, bool, datetime, int], int]]] = {}
+        self._by_season: dict[tuple[str, int], set[int]] = {}
         self._reported: set[int] = set()
         self._teams: dict[tuple[str, int], set[int]] = {}
         self._participation: dict[int, list[Row]] = {}
@@ -291,6 +293,8 @@ class _State:
 
     def _store(self, fixture: FixtureVersions, match: PastMatch | None) -> None:
         teams = (fixture.fixed["home_team_id"], fixture.fixed["away_team_id"])
+        season = self._by_season.setdefault((fixture.fixed["competition"], fixture.start_year), set())
+        season.discard(fixture.id)
         if fixture.id in self._known:
             key, _ = self._known.pop(fixture.id)
             for team in teams:
@@ -306,6 +310,7 @@ class _State:
             fixture.id,
         )
         self._known[fixture.id] = (key, match)
+        season.add(fixture.id)
         for team in teams:
             insort(self._by_team.setdefault(team, []), (key, fixture.id))
 
@@ -332,6 +337,20 @@ class _State:
     def team_matches(self, team_id: int) -> list[PastMatch]:
         """Oldest first."""
         return [self._known[number][1] for _, number in self._by_team.get(team_id, [])]
+
+    def season_matches(self, competition: str, start_year: int) -> list[PastMatch]:
+        """Oldest first."""
+        return [match for _, match in sorted(
+            (self._known[number] for number in self._by_season.get((competition, start_year), ())),
+            key=lambda one: one[0],
+        )]  # fmt: skip
+
+    def points_decisions(self, competition: str, start_year: int, moment: datetime) -> list[Row]:
+        return [
+            row for row in self.dataset.points_decisions
+            if (row["competition"], row["start_year"]) == (competition, start_year)
+            and row["availability"] in self._accepted and row["available_at"] <= moment
+        ]  # fmt: skip
 
     # ---- seasons ----
 
@@ -391,6 +410,40 @@ class ReplayedHistory(History):
         if self._state.moment != self.query.last_moment:
             raise ExpiredFactsError(f"these facts were for {self.query.cutoff:%Y-%m-%d %H:%M}")
         return self._state
+
+    def season_matches(self, competition: str, start_year: int) -> Answer[tuple[PastMatch, ...]]:
+        return self._matches(self._current().season_matches(competition, start_year))
+
+    def points_decisions(self, competition: str, start_year: int) -> Answer[tuple[PointsDecision, ...]]:
+        if not self._may_use(["project"]):
+            return Answer(Sufficiency.INSUFFICIENT, None, (Reason.SOURCE_NOT_ALLOWED,))
+        rows = self._current().points_decisions(competition, start_year, self.query.last_moment)
+        if not rows:
+            return Answer(Sufficiency.INSUFFICIENT, None, (Reason.NO_FACTS,))
+        found = tuple(PointsDecision(**{f.name: row[f.name] for f in fields(PointsDecision)}) for row in rows)
+        return self._answer(found, [], sources=["project"], assumptions=[], is_list=True)
+
+    def season_teams(self, competition: str, start_year: int) -> frozenset[int]:
+        return self._season_teams(competition, start_year)
+
+    def match_day(self, match: Match) -> date | None:
+        """The day of the match itself, where it is played. Known from the start of that day."""
+        schedule = self._schedule({"home_team_id": match.home_team_id, "fixture_id": match.fixture_id}).value
+        return None if schedule is None else schedule.kickoff_date
+
+    def league(self, competition: str, start_year: int) -> League | None:
+        """The rules of a domestic league's season. None before its first day, and for the Champions League."""
+        state = self._current()
+        return (
+            state.dataset.leagues.get((competition, start_year))
+            if self._season_teams(competition, start_year)
+            else None
+        )
+
+    def with_hindsight(self) -> Dataset:
+        """NOT what was known at the time: everything in the data. Only assumed.py may use it, for experiments that say
+        so in their name (a test checks that nothing else does)."""
+        return self._current().dataset
 
     def _read_team_matches(self, team_id: int) -> list[PastMatch]:
         return self._current().team_matches(team_id)

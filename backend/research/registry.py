@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from research.average import Average
+from research.context import Context
 from research.elo import Elo
 from research.form import RecentForm
 from research.goals import GoalModel
@@ -19,6 +20,7 @@ MODELS: Final[Mapping[str, Callable[..., Model]]] = {
     "elo": Elo,
     "goals": GoalModel,
     "average": Average,
+    "context": Context,
 }
 
 

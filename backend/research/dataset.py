@@ -7,7 +7,7 @@ season (protocol.py), and both refuse data whose source does not allow training.
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -48,12 +48,24 @@ class FixtureVersions:
 
 
 @dataclass(frozen=True)
+class League:
+    """What the rules of a domestic league's season say, published before its first match."""
+
+    matches: int  # of each team
+    points_win: int
+    points_draw: int
+    in_danger: int  # places at the end of the table that lead down, or to a play-off against going down
+
+
+@dataclass(frozen=True)
 class Dataset:
     fixtures: tuple[FixtureVersions, ...]  # by ref
     season_teams: tuple[Row, ...]
     team_refs: Mapping[int, str]
     managers: SpellHistory
     allowed_sources: frozenset[str]  # for training
+    points_decisions: tuple[Row, ...] = ()  # points deducted or given back, with the day each was published
+    leagues: Mapping[tuple[str, int], League] = field(default_factory=dict)  # by competition and season
 
     @property
     def years(self) -> tuple[int, ...]:
@@ -65,6 +77,8 @@ class Dataset:
             self,
             fixtures=tuple(fixture for fixture in self.fixtures if fixture.start_year <= year),
             season_teams=tuple(row for row in self.season_teams if row["start_year"] <= year),
+            points_decisions=tuple(row for row in self.points_decisions if row["start_year"] <= year),
+            leagues={key: rules for key, rules in self.leagues.items() if key[1] <= year},
         )
 
 
@@ -101,6 +115,23 @@ _SEASON_TEAMS: Final = text("""
     JOIN seasons s ON s.id = m.season_id JOIN competitions c ON c.id = s.competition_id
     JOIN data_sources d ON d.id = m.source_id
     WHERE s.start_year = ANY(:years) ORDER BY s.start_year, c.key, m.team_id
+""")
+_POINTS_DECISIONS: Final = text("""
+    SELECT c.key AS competition, s.start_year, a.team_id, st.key AS stage, a.points, a.decided_on, a.effective_on,
+           a.availability, a.available_at
+    FROM standings_adjustments a
+    JOIN stages st ON st.id = a.stage_id
+    JOIN seasons s ON s.id = a.season_id JOIN competitions c ON c.id = s.competition_id
+    WHERE s.start_year = ANY(:years) ORDER BY a.decided_on, a.team_id, a.id
+""")
+_LEAGUES: Final = text("""
+    SELECT c.key AS competition, s.start_year, st.matches_per_team, st.points_win, st.points_draw,
+           (SELECT count(*) FROM stage_outcomes o
+            WHERE o.stage_id = st.id AND o.outcome IN ('relegated', 'relegation_play_off')) AS in_danger
+    FROM stages st
+    JOIN seasons s ON s.id = st.season_id JOIN competitions c ON c.id = s.competition_id
+    WHERE c.kind = 'domestic_league' AND st.kind = 'league' AND s.start_year = ANY(:years)
+    ORDER BY s.start_year, c.key
 """)
 _TEAMS: Final = text("SELECT id, country_code, name FROM teams")
 _SOURCES: Final = text("SELECT key FROM data_sources")
@@ -160,7 +191,16 @@ def read_dataset(connection: Connection, years: Iterable[int], *, freeze: Path |
         team_refs=teams,
         managers=read_history(connection, APPOINTMENTS, sorted(teams)),
         allowed_sources=allowed,
-    )
+        points_decisions=tuple(
+            dict(row) for row in connection.execute(_POINTS_DECISIONS, {"years": years}).mappings()
+        ),
+        leagues={
+            (row.competition, row.start_year): League(
+                row.matches_per_team, row.points_win, row.points_draw, row.in_danger
+            )
+            for row in connection.execute(_LEAGUES, {"years": years})
+        },
+    )  # fmt: skip
 
 
 def read_outcomes(

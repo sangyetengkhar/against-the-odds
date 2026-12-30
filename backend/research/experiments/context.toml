@@ -1,0 +1,36 @@
+question = "Do recent form beyond Elo and a Champions League match a few days earlier improve the average of Elo and goals?"
+reference = "elo"
+
+# docs/context-evaluation.md has the definitions, the reasons and what follows from each answer. One model, one chain:
+# the first refusal ends it. `elo` stays the primary reference, `elo-seasons` the secondary one, `average` is the
+# strongest model so far and what `context` corrects.
+[chains]
+context = [
+    ["context", "average"],
+    ["context", "elo-seasons"],
+    ["context", "elo"],
+]
+
+# All 3,828 matches of 2022-23 and 2023-24 together, standard timing. Below this nothing here looks at 2024-25.
+[gate]
+variant = "context"
+reference = "average"
+improvement = 0.001
+
+[variants.elo]
+model = "elo"
+
+[variants.elo-seasons]
+model = "elo"
+settings = { seasons = true }
+
+[variants.average]
+model = "average"
+
+[variants.average.settings]
+elo = {}
+goals = { strength = true, decay = true, seasons = true, attack_and_defence = true, low_scores = true }
+
+[variants.context]
+model = "context"
+settings = { uses = ["form", "cup-before"] }

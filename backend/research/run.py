@@ -3,11 +3,14 @@
     uv run --locked --group research python -m research.run <family> [<variant>] [--timing <name>] [--confirm]
     uv run --locked --group research python -m research.run <family> <variant> --check
     uv run --locked --group research python -m research.run <family> [<variant>] --compare [--confirm]
+    uv run --locked --group research python -m research.run <family> --gate
 
 - A run forecasts 2022-23 and 2023-24. `--confirm` adds 2024-25: only when a milestone decides, because every look
   makes that season less independent. There is no option for 2025-26 (see protocol.py).
 - `--check` repeats the last run and compares the forecasts. It writes nothing.
 - `--compare` applies the acceptance rules to the comparisons that the family announced (those of the variant).
+- `--gate` says whether a family that announced a gate may look at 2024-25. Without it `--confirm` is refused, and a
+  family marked as exploratory never gets it.
 
 Every run is written to ledger.jsonl, before it starts and when it ends. The forecasts of each match go to output/,
 which Git ignores; the ledger has their hash. A run counts as official only on the expected dataset and from
@@ -120,8 +123,46 @@ def make_forecasts(
     return dataset, found, fitted
 
 
+class NotToBeConfirmedError(LedgerError):
+    """The family may not look at 2024-25: it is exploratory, or its gate was not passed."""
+
+
+def measure_gate(workspace: Workspace, family: Family) -> dict[str, Any]:
+    """The gate against the last runs. They must be official and by the present code, rules and data."""
+    if family.gate is None:
+        raise ValueError(f"{family.name} announced no gate")
+    gate, entries, found = family.gate, workspace.ledger.entries(), {}
+    for name in (gate.variant, gate.reference):
+        last = _last(workspace.ledger, family, name, STANDARD, confirm=False)
+        started = entries[last["run"] - 1]
+        same = (started["environment"]["code"], started["protocol"], started["data"]["dataset"])
+        if not last["official"] or same != (
+            workspace.code["code"], protocol_fingerprint(), workspace.expected_dataset
+        ):  # fmt: skip
+            raise NotToBeConfirmedError(f"{family.name}/{name} has no official run by the present code, rules and data")
+        found[name] = last["metrics"]["all"]
+    matches = {one["matches"] for one in found.values()}
+    if len(matches) != 1:
+        raise NotToBeConfirmedError("the two runs scored different matches")
+    improvement = found[gate.reference]["logLoss"] - found[gate.variant]["logLoss"]
+    return {
+        "variant": gate.variant, "reference": gate.reference, "matches": matches.pop(), "needed": gate.improvement,
+        "improvement": improvement, "passed": improvement >= gate.improvement,
+    }  # fmt: skip
+
+
+def _require_confirmable(workspace: Workspace, family: Family, *, confirm: bool) -> None:
+    if not confirm:
+        return
+    if family.exploratory:
+        raise NotToBeConfirmedError(f"{family.name} is exploratory: it never looks at 2024-25")
+    if family.gate and not measure_gate(workspace, family)["passed"]:
+        raise NotToBeConfirmedError(f"{family.name} did not pass its gate: 2024-25 stays closed")
+
+
 def run(workspace: Workspace, family: Family, variant: str, timing: Timing, *, confirm: bool) -> dict[str, Any]:
     """One run, from the entry that it starts to the entry with its result."""
+    _require_confirmable(workspace, family, confirm=confirm)
     identity = read_identity(workspace.connection)
     chosen = family.variants[variant]
     setup = {
@@ -184,6 +225,7 @@ def compare(
     """The variant against another one, by the rules of the protocol. Only what was announced can be compared."""
     if (variant, reference) not in family.comparisons:
         raise ValueError(f"{family.name} did not announce a comparison of {variant!r} with {reference!r}")
+    _require_confirmable(workspace, family, confirm=confirm)
     dataset = workspace.dataset(confirm=confirm)
     outcomes = workspace.outcomes(dataset, [fold.score for fold in folds(confirm=confirm)])
     entries = workspace.ledger.entries()
@@ -328,6 +370,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--check", action="store_true", help="repeat the last run and compare")
     action.add_argument("--compare", action="store_true", help="apply the acceptance rules")
+    action.add_argument("--gate", action="store_true", help="whether 2024-25 may be looked at")
     chosen = parser.parse_args(argv)
     family, timing = read_family(chosen.family), TIMINGS[chosen.timing]
     names = [chosen.variant] if chosen.variant else list(family.variants)
@@ -337,6 +380,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     ledger.require_committed_beginning()
     with development_data() as connection:
         workspace = Workspace(connection, ledger, OUTPUT, read_expected().dataset_id, code_state())
+        if chosen.gate:
+            found = measure_gate(workspace, family)
+            ledger.add("gate", {"at": now(), "family": family.name, "code": workspace.code["code"], **found})
+            verdict = "passed" if found["passed"] else "NOT passed: 2024-25 stays closed"
+            print(
+                f"{found['variant']} against {found['reference']}, {found['matches']} matches: "
+                f"{found['improvement']:+.5f}, needed {found['needed']:+.5f}: {verdict}"
+            )
+            return 0
         for name in names if not chosen.compare else ():
             if chosen.check:
                 same = check(workspace, family, name, timing, confirm=chosen.confirm)

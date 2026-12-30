@@ -22,7 +22,7 @@ GRID: Final = "#e4e4e4"
 COLOURS: Final = {
     "original-with-meetings": "#257de0", "original-calibrated": "#f47230", "original": "#00b894",
     **dict.fromkeys(("elo", "elo-seasons", "elo-margin", "elo-home", "elo-leagues"), "#7a5cd6"),
-    "goals-attack": "#0a9a78", "goals-dixon-coles": "#d9731a",
+    "goals-attack": "#0a9a78", "goals-dixon-coles": "#d9731a", "context": "#0a9a78",
 }  # fmt: skip
 NAMES: Final = {
     "uniform": "One third each",
@@ -44,6 +44,27 @@ NAMES: Final = {
     "goals-attack": "Goals + attack and defence",
     "goals-dixon-coles": "Goals, complete (Dixon-Coles)",
     "average": "Average of Elo and goals",
+    "context": "Average + form and Champions League",
+    "form-alone": "Average + form",
+    "cup-alone": "Average + Champions League before",
+    "control-week-earlier": "Control: Champions League a week earlier",
+    "control-cup-season": "Control: in the Champions League",
+    "context-on-elo": "Elo + form and Champions League",
+    "context-on-goals": "Goals + form and Champions League",
+    "assumed-cup-after": "Champions League after (assumed)",
+    "with-new-manager": "New manager",
+    "control-manager-unknown": "Control: manager not known",
+    "with-relegation": "Relegation within reach",
+}
+CIRCUMSTANCES: Final = {
+    "form": "Form beyond Elo (per 0.1)",
+    "cup-before": "Champions League 1-4 days before",
+    "cup-week-earlier": "Control: Champions League 8-11 days before",
+    "cup-season": "Control: in this season's Champions League",
+    "assumed-cup-after": "Champions League 1-4 days after (assumed)",
+    "new-manager": "Manager in charge for at most 45 days",
+    "manager-unknown": "Control: manager not known",
+    "relegation": "Relegation within reach, last 8 matches",
 }
 _STYLE: Final[Any] = {
     "svg.fonttype": "none", "svg.hashsalt": "against-the-odds", "font.family": "sans-serif", "font.size": 10,
@@ -58,11 +79,18 @@ def draw_all(
     folder: Path, material: Material, report: Mapping[str, Any], compared: Sequence[Mapping[str, Any]]
 ) -> None:
     with mpl.rc_context(_STYLE):
-        if material.family.chains:
+        if compared and material.family.chains:  # nothing is compared where a gate was not passed
             _save(folder / "comparisons.svg", _comparisons(material, compared))
         elif compared:
             _save(folder / "improvement.svg", _improvement(material, compared))
-        if "goalModels" in report:
+        if "context" in report:
+            found = report["context"]
+            if CORE in material.scored and "context" in material.scored:
+                _save(folder / "calibration.svg", _calibration(material, (CORE, "context")))
+            _save(folder / "gains.svg", _gains(found["steps"]))
+            if "effects" in found:
+                _save(folder / "effects.svg", _effects(found["effects"]))
+        elif "goalModels" in report:
             found = report["goalModels"]
             # A family need not have every model that a chart can show: each draws those that are there.
             _save(folder / "calibration.svg", _calibration(material, _there(material, (CORE, "goals-dixon-coles"))))
@@ -141,9 +169,61 @@ def _comparisons(material: Material, compared: Sequence[Mapping[str, Any]]) -> F
     axes.set_xlabel("Log loss per match below that of the other model (right: better)")
     chains = last[rows[0]]["chains"]
     asked = "Are the ratings better" if "extensions" in material.family.chains else "Do goal models or an average win"
-    _title(figure, f"{asked}, and what does each part add?",
+    title = "Do circumstances add anything?" if "context" in last[rows[0]]["variant"] else ""
+    _title(figure, title or f"{asked}, and what does each part add?",
            f"{last[rows[0]]['pooled']['matches']:,} matches. Lines: {1 - 0.05 / chains:.1%} intervals. "
            "Filled: accepted by all rules")  # fmt: skip
+    return figure
+
+
+def _gains(steps: Sequence[Mapping[str, Any]]) -> Figure:
+    """What each variant wins against the one it extends. Ordinary intervals: nothing is decided with them."""
+    return _intervals(
+        [
+            (f"{NAMES.get(one['variant'], one['variant'])}\nagainst: {NAMES.get(one['against'], one['against'])}",
+             one["gain"], one["interval"], f"{one['gain']:+.4f}")
+            for one in steps if one["against"] not in ("elo-seasons", "elo") or one["variant"] != "context"
+        ],
+        "What does each circumstance add to a forecast?",
+        f"{steps[0]['matches']:,} matches. Lines: 95% intervals, exploratory",
+        "Log loss per match below that of the other model (right: better)",
+    )  # fmt: skip
+
+
+def _effects(effects: Mapping[str, Mapping[str, Any]]) -> Figure:
+    """The size of each circumstance in the scored seasons, beside form: what a fit without penalty finds."""
+    rows = []
+    for name, label in CIRCUMSTANCES.items():
+        ways = effects.get(name, {}).get("ways", {})
+        one = ways.get("beside form", ways.get("alone"))
+        if one and one["interval"]:
+            size = 0.1 if name == "form" else 1.0
+            interval = [size * end for end in one["interval"]]
+            rows.append((f"{label}\n{one['matches']:,} matches", size * one["weight"], interval,
+                         f"{size * one['weight']:+.2f}"))  # fmt: skip
+    return _intervals(
+        rows, "How much does the team with the circumstance do better or worse than forecast?",
+        "Scored seasons, beside form. Lines: 95% intervals, exploratory. 0.1 is about 1.9 points for a home win",
+        "Shift of the logarithm of the odds, for the team it applies to (left: worse)",
+    )  # fmt: skip
+
+
+def _intervals(
+    rows: Sequence[tuple[str, float, Sequence[float], str]], title: str, detail: str, measured: str
+) -> Figure:
+    figure = Figure(figsize=(7.8, 0.52 * len(rows) + 0.9), layout="constrained")
+    axes, colour = figure.subplots(), "#257de0"
+    axes.axvline(0, color=MUTED, linewidth=1.5, linestyle=(0, (4, 3)))
+    for row, (_, value, (low, high), text) in enumerate(reversed(rows)):
+        axes.plot([low, high], [row, row], color=colour, linewidth=2, solid_capstyle="round")
+        axes.plot(value, row, "o", color=colour, markersize=8, markeredgecolor=SURFACE, markeredgewidth=1.5)
+        axes.annotate(text, (value, row), (0, 7), textcoords="offset points", ha="center", fontsize=8.5,
+                      bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 0.6})  # fmt: skip
+    axes.set_yticks(range(len(rows)), [label for label, *_ in reversed(rows)], color=INK, fontsize=8.5)
+    axes.set_ylim(-0.6, len(rows) - 0.3)
+    axes.grid(axis="y", visible=False)
+    axes.set_xlabel(measured)
+    _title(figure, title, detail)
     return figure
 
 

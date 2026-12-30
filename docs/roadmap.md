@@ -116,14 +116,18 @@ on data that Phase 1 must provide.
 | Expected goals where available | xG data (paid, or offline research data) |
 | Injuries and suspensions | Availability data |
 | Missing key players | Players, minutes and availability |
+| Player ratings | Players and their performances |
 | New signings and transfers | Transfer data |
 | Team chemistry and lineup continuity | Lineups over time |
+| Rotation and minutes played | Lineups and substitutions |
+| Tactics and formations | Formations, event data |
 | New managers and managerial changes | Manager tenures |
-| Stadium changes | Venue per match |
+| Stadium changes and travel | Venue per match (grounds usable for models are known for a quarter of the matches) |
 | Competition importance | Competition and stage, league tables |
 | Competition-specific team strengths | Results by competition |
 | Two-leg ties and aggregate-score incentives | Knockout ties, first-leg results |
-| Fatigue, rest and rotation | Fixture dates across competitions, lineups |
+| Fatigue and rest | Fixture dates of all competitions, cups included |
+| Coming fixtures | When each date was published and changed ([why](context-evaluation.md#the-champions-league-match-to-come)) |
 | Historical tendencies | Long history (for example head-to-head, venue records) |
 | Backtesting and probability calibration | Historical results and stored forecasts |
 | Machine learning experiments | All of the above, trained offline |

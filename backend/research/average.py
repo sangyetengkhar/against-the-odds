@@ -49,7 +49,15 @@ class AverageForecaster:
         for model in self._models.values():
             model.learn(result)
 
+    def parts(self, match: Match) -> dict[str, Forecast]:
+        """What each of the two models says."""
+        return {name: model.forecast(match) for name, model in self._models.items()}
+
     def forecast(self, match: Match) -> Forecast:
-        found = [model.forecast(match) for model in self._models.values()]
+        return self.mean(self.parts(match))
+
+    @staticmethod
+    def mean(parts: Mapping[str, Forecast]) -> Forecast:
+        found = list(parts.values())
         home, draw, away = (sum(values) / len(found) for values in zip(*found, strict=True))
         return Forecast(home, draw, away, notes=tuple(sorted({note for one in found for note in one.notes})))

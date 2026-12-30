@@ -16,7 +16,7 @@ is wrong.
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Final
 
@@ -25,7 +25,7 @@ from numpy.typing import NDArray
 from scipy.stats import t as student  # type: ignore[import-untyped]  # SciPy has no type information
 
 from research.metrics import Floats, log_losses, recalibration
-from research.models import OUTCOMES
+from research.models import OUTCOMES, Sides
 from research.protocol import (
     ACCEPTANCE,
     CONFIRMING_FOLD,
@@ -52,6 +52,8 @@ class Scored:
     goals: tuple[float, float] | None = None  # expected, from models that forecast scores
     notes: tuple[str, ...] = ()  # what the model had to do without
     rho: float | None = None  # with `goals`: the correction of low scores
+    conditioned: bool = False  # the scores are rescaled to `probabilities`
+    circumstances: Mapping[str, Sides] = field(default_factory=dict)  # of each team, home first; None: not known
 
 
 @dataclass(frozen=True)
