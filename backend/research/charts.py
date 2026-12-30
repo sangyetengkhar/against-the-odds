@@ -64,7 +64,8 @@ def draw_all(
             _save(folder / "improvement.svg", _improvement(material, compared))
         if "goalModels" in report:
             found = report["goalModels"]
-            _save(folder / "calibration.svg", _calibration(material, (CORE, "goals-dixon-coles")))
+            # A family need not have every model that a chart can show: each draws those that are there.
+            _save(folder / "calibration.svg", _calibration(material, _there(material, (CORE, "goals-dixon-coles"))))
             _save(folder / "scores.svg", _scores(found["scorelines"]["variants"]))
             _save(folder / "strengths.svg", _strengths(found["strengths"]["teams"]))
             _save(folder / "half-life.svg", _half_life(found["settings"]))
@@ -77,6 +78,10 @@ def draw_all(
         if set(ORIGINAL) <= set(material.scored):
             _save(folder / "calibration.svg", _calibration(material, ("original-with-meetings", "original-calibrated")))
             _save(folder / "season-start.svg", _season_start(report["original"]["resultsKnown"]))
+
+
+def _there(material: Material, names: Sequence[str]) -> list[str]:
+    return [name for name in names if name in material.scored]
 
 
 def _save(path: Path, figure: Figure) -> None:
@@ -219,14 +224,16 @@ def _calibration(material: Material, variants: Sequence[str]) -> Figure:
 
 def _scores(variants: Mapping[str, Mapping[str, Any]]) -> Figure:
     """The most common scores: how likely with and without the correction, and how often they happened."""
-    names = ("goals-attack", "goals-dixon-coles")
+    labels = {"goals-attack": "independent goals", "goals-dixon-coles": "with Dixon-Coles"}
+    names = [name for name in labels if name in variants]
     figure = Figure(figsize=(7.8, 3.5), layout="constrained")
     axes = figure.subplots()
     cells = variants[names[0]]["scores"]
     place = np.arange(len(cells))
-    for name, shift, label in zip(names, (-0.14, 0.14), ("independent goals", "with Dixon-Coles"), strict=True):
+    for name, shift in zip(names, (-0.14, 0.14) if len(names) > 1 else (0.0,), strict=True):
         axes.plot(place + shift, [one[0] for one in variants[name]["scores"].values()], "o", color=COLOURS[name],
-                  markersize=9, markeredgecolor=SURFACE, markeredgewidth=1.5, label=f"Forecast: {label}")  # fmt: skip
+                  markersize=9, markeredgecolor=SURFACE, markeredgewidth=1.5,
+                  label=f"Forecast: {labels[name]}")  # fmt: skip
     rates = [one[1] for one in cells.values()]
     matches = sum(one["matches"] for one in variants[names[0]]["overGroups"])
     errors = [1.96 * (rate * (1 - rate) / matches) ** 0.5 for rate in rates]

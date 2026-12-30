@@ -58,7 +58,7 @@ Home, draw and away are sums over the complete distribution, not over a table th
 
 ### Fitting
 
-- **When.** Before the first forecast of each day (UTC), to every result known by then. This was fixed here and is the same in the scored season: it is taking note of results, not choosing anything.
+- **When.** Before the first forecast of each day (UTC), to every result known by then. Again on the same day only if the level assumed for a team without a history has changed ([exactly](#when-the-model-fits-more-than-once-a-day)). This was fixed here and is the same in the scored season: it is taking note of results, not choosing anything.
 - **What.** The largest value of the weighted Poisson likelihood minus the squared distance of each number from its middle value, divided by twice its assumed variance. Such a function has exactly one maximum. Without the second part it
   would have none: adding the same to all strengths changes no forecast.
 - **How.** Newton's method with exact derivatives, from the solution of the day before. A step that does not help is halved. It ends when no number moves by more than 0.000001, or after 50 steps.
@@ -403,10 +403,9 @@ added to the dependencies.
 
 - **Reconstructed**, and no price of a bookmaker or other forecast of that time was available for comparison.
 - **2024-25 is not unseen.** The models were chosen by someone who knew the Elo results for it. The ledger now counts 99 uses: 25 decisions, 23 exploratory, 30 sensitivity runs and 21 identical repeats. This milestone added 27 of them: 7, 8, 6 and 6.
-- **Fitting is not strictly once a day, as written above.** On the first Champions League evenings, matches are forecast before the list of teams counts as known. When a team's assumed level changes through that, the model fits a second time on the same day. It uses only results
-  known at that moment. This affects a few matches a season at most; the second calculation, which handles that evening a little differently, found one match where it shows. The code was left as it was.
-- **The report on the ablations stops before its charts,** because it looks for `elo`, which is not in that family. Its numbers are complete. Correcting it would change the fingerprint of the code, and all official runs would have to be repeated, so it waits for the next
-  change of the code.
+- **Fitting is not strictly once a day,** which this page first said. [What happens](#when-the-model-fits-more-than-once-a-day) uses nothing from the future, and the official results stay.
+- **The report on the ablations stopped before its charts.** Two charts expected models that are not in that family. Its numbers were complete. Corrected on 30 December 2026: the report was made again from the stored forecasts,
+  without fitting anything, and its numbers have the same checksum as before.
 - Elo was compared with the original algorithm in an exploratory way only. That gap stays.
 - Neutral grounds other than finals are not known. Neither are missing players, managers, rest or transfers.
 - "Not established" often means "too small to see here". The simulations said so beforehand.
@@ -437,3 +436,24 @@ uv run --locked --group research python -m research.simulate acceptance         
 
 The runs, the fitted numbers, the comparisons and the hashes of all forecasts are in [`research/ledger.jsonl`](../backend/research/ledger.jsonl), the settings in
 [`research/experiments/goals.toml`](../backend/research/experiments/goals.toml).
+
+## When the model fits more than once a day
+
+The rule that the code follows, and that belongs to every official result above:
+
+1. Before a match is forecast, its two teams get their assumed level if the list of teams of that season is not known yet.
+2. If that changes the level of one of them, or if the day (UTC) is another one than at the last fit, the model fits to all results known at that cutoff.
+
+The first condition is only met on the first evening of a Champions League season, whose matches are forecast up to two hours before the list of teams counts as known. Checked for the forecasts of 2022-23 and 2023-24, with the
+seasons before them:
+
+| Evening | Fits | Cutoffs (UTC) |
+| --- | --- | --- |
+| 19 October 2020 | 2 | 16:30, 22:00 |
+| 13 September 2021 | 3 | 18:00, 22:00 twice |
+| 5 September 2022 | 2 | 16:30, 22:00 |
+| 18 September 2023 | 4 | 16:30, 22:00 three times |
+
+- On all other of the 626 and 834 days there was exactly one fit. **None of the results used was known only at or after its cutoff.**
+- Fits at the same cutoff use the same results. They differ in the assumed level of a newcomer that has just been met, so the matches of that evening get slightly different strengths, in the fixed order of their names.
+- Whether a model for the application should place all teams of an evening first and then fit once is decided before the final test. It would be another model with its own name, never a silent change of this one.
