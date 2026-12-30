@@ -70,8 +70,10 @@ Goal: better forecasts, proven by measurement.
   ([How forecasts are evaluated](prediction-evaluation.md)); the current algorithm and simpler
   baselines have been measured with it ([results](baseline-evaluation.md)). Elo ratings forecast clearly better than both in
   that evaluation ([results](elo-evaluation.md)); the application does not use them. Goal models (Poisson,
-  Dixon-Coles) are about as good, but not proven better ([results](goal-model-evaluation.md)). Next, with approval:
-  contextual factors and machine learning.
+  Dixon-Coles) are about as good, but not proven better ([results](goal-model-evaluation.md)). Recent
+  form beyond Elo and Champions League matches a few days before did not improve the best forecast; new managers and
+  relegation were examined as well, without a clear effect ([results](context-evaluation.md)). Next, with approval:
+  a small machine learning experiment, or directly the final choice.
 - New factors and models (see below), each added only if it improves the backtest.
 - Machine learning experiments trained offline; the production app loads results or parameters
   and never trains.
@@ -121,9 +123,9 @@ on data that Phase 1 must provide.
 | Team chemistry and lineup continuity | Lineups over time |
 | Rotation and minutes played | Lineups and substitutions |
 | Tactics and formations | Formations, event data |
-| New managers and managerial changes | Manager tenures |
+| New managers and managerial changes | Manager tenures ([examined](context-evaluation.md#new-managers): no clear effect with three seasons) |
 | Stadium changes and travel | Venue per match (grounds usable for models are known for a quarter of the matches) |
-| Competition importance | Competition and stage, league tables |
+| Competition importance | Competition and stage, league tables ([relegation examined](context-evaluation.md#relegation-within-reach): more seasons needed) |
 | Competition-specific team strengths | Results by competition |
 | Two-leg ties and aggregate-score incentives | Knockout ties, first-leg results |
 | Fatigue and rest | Fixture dates of all competitions, cups included |
