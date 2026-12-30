@@ -93,6 +93,15 @@ jobs:
       - name: Migration snapshots are current
         run: PYTHONPATH=. uv run --locked python tests/write_catalog_snapshot.py --check
 
+      # Everything above ran without NumPy and SciPy, as production does. The experiments run here on small
+      # fictional seasons only: no real match data, no training.
+      - name: Offline experiments (research libraries, fictional data)
+        run: |
+          uv sync --locked --group research
+          uv run --locked --group research mypy research tests/research_support.py tests/test_research_*.py
+          uv run --locked --group research pytest -q tests/test_research_*.py
+          uv run --locked --group research python -m research.ledger
+
   frontend:
     name: Frontend
     runs-on: ubuntu-24.04

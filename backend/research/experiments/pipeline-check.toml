@@ -1,0 +1,10 @@
+question = "Does the whole path work, and what does it cost to know nothing about the teams?"
+reference = "all-competitions"
+
+[variants.all-competitions]
+model = "outcome-frequencies"
+settings = { by_competition = false }
+
+[variants.by-competition]
+model = "outcome-frequencies"
+settings = { by_competition = true }

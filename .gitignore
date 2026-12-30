@@ -35,3 +35,6 @@ htmlcov/
 *.sqlite
 *.db
 pgdata/
+
+# Forecasts of single matches from offline experiments (the ledger keeps their hashes)
+backend/research/output/
