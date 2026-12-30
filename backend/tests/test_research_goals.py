@@ -3,9 +3,12 @@ known, what happens when something is missing or fails, and the proof that nothi
 
 import json
 import math
+import multiprocessing
 from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from itertools import permutations
 from pathlib import Path
 from types import SimpleNamespace
@@ -481,6 +484,9 @@ def test_other_processes_give_the_same(monkeypatch: pytest.MonkeyPatch) -> None:
         alone = past.try_all(ways)
         assert past._pool is None
     monkeypatch.setattr(goals, "_ENOUGH_FOR_PROCESSES", 1)
+    # Linux would start them through a local socket, which a unit test may not open
+    spawning = partial(ProcessPoolExecutor, mp_context=multiprocessing.get_context("spawn"))
+    monkeypatch.setattr(goals, "ProcessPoolExecutor", spawning)
     with Past(country) as past:
         together = past.try_all(ways)
         assert past._pool is not None
