@@ -7,7 +7,11 @@ import tomllib
 from pathlib import Path
 
 BACKEND = Path(__file__).parents[1]
-RESEARCH_ONLY = {"numpy", "scipy"}
+RESEARCH_ONLY = {"numpy", "scipy", "matplotlib"}  # each one was approved
+BROUGHT_ALONG = {  # by Matplotlib
+    "contourpy", "cycler", "fonttools", "kiwisolver", "packaging", "pillow", "pyparsing", "python-dateutil",
+}  # fmt: skip
+SHARED = {"tzdata"}  # psycopg asks for it on Windows, python-dateutil everywhere
 
 
 def closure(lock: dict[str, dict[str, object]], roots: list[str]) -> set[str]:
@@ -31,10 +35,10 @@ def test_production_installs_none_of_the_research_libraries() -> None:
     }
     groups = lock["against-the-odds-backend"]["dev-dependencies"]
     assert {one["name"] for one in groups["research"]} == RESEARCH_ONLY
-    assert closure(lock, [one["name"] for one in groups["research"]]) == RESEARCH_ONLY
+    assert closure(lock, [one["name"] for one in groups["research"]]) == RESEARCH_ONLY | BROUGHT_ALONG | SHARED
     runtime = closure(lock, ["against-the-odds-backend"])
     assert "fastapi" in runtime
-    assert not runtime & RESEARCH_ONLY
+    assert not runtime & (RESEARCH_ONLY | BROUGHT_ALONG)
     assert not closure(lock, [one["name"] for one in groups["dev"]]) & RESEARCH_ONLY
     # Without this setting uv installs only `dev`, and production (--no-dev) not even that.
     assert "default-groups" not in project["tool"]["uv"]
