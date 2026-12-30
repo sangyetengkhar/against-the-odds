@@ -1,0 +1,52 @@
+question = "Do Elo ratings forecast better than form and the original algorithm, and which extensions are worth having?"
+reference = "recent-form"
+
+# Two chains share the level. In each, a comparison counts only if every one before it was accepted, so the order says
+# what matters most. docs/elo-evaluation.md explains why these and no others.
+[chains]
+# Ratings with season changes against what exists. Promoted teams and season starts are where the original algorithm
+# was worst, so this is the variant that has a reason to be better.
+benchmarks = [
+    ["elo-seasons", "recent-form"],
+    ["elo-seasons", "original-with-meetings"],
+    ["elo-seasons", "original-calibrated"],
+]
+# Is each part worth having? From the simplest to the most complete, the least certain idea last. The last accepted
+# step is the recommended configuration.
+extensions = [
+    ["elo", "recent-form"],
+    ["elo-seasons", "elo"],
+    ["elo-margin", "elo-seasons"],
+    ["elo-home", "elo-margin"],
+    ["elo-leagues", "elo-home"],
+]
+
+[variants.recent-form]
+model = "recent-form"
+
+[variants.original-with-meetings]
+model = "original-engine"
+settings = { head_to_head = true }
+
+[variants.original-calibrated]
+model = "calibrated-original-engine"
+settings = { head_to_head = true }
+
+[variants.elo]
+model = "elo"
+
+[variants.elo-seasons]
+model = "elo"
+settings = { seasons = true }
+
+[variants.elo-margin]
+model = "elo"
+settings = { seasons = true, margin = true }
+
+[variants.elo-home]
+model = "elo"
+settings = { seasons = true, margin = true, home_by_competition = true }
+
+[variants.elo-leagues]
+model = "elo"
+settings = { seasons = true, margin = true, home_by_competition = true, leagues = true }

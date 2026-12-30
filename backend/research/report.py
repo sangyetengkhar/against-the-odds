@@ -19,6 +19,7 @@ import numpy as np
 
 from app.canonical.release import read_expected
 from app.prediction.engine import EDGE_TO_SHARE, WEIGHTS, poisson_probability, scoreline_probabilities
+from research import ratings
 from research.calibration import production_calibration
 from research.compare import Scored, difference, error_parts, losses
 from research.dataset import Dataset, development_data, read_scores
@@ -47,6 +48,7 @@ class Material:
     situations: Mapping[str, Situation]
     scores: Mapping[str, tuple[int, int]]  # after 90 minutes, also of the fitted seasons
     years: Mapping[str, int]  # the season of each of those
+    dataset: Dataset
 
     @property
     def matches(self) -> Sequence[Scored]:
@@ -70,7 +72,7 @@ def collect(workspace: Workspace, family: Family, *, confirm: bool) -> Material:
     outcomes = workspace.outcomes(dataset, [fold.score for fold in folds(confirm=confirm)])
     scored = {name: score(read_forecasts(workspace, one["forecasts"], dataset), outcomes) for name, one in runs.items()}
     years = sorted({year for fold in folds(confirm=confirm) for year in (*fold.fit, fold.score)})
-    return Material(family, scored, runs, situations(dataset), *_scores(workspace, dataset, years))
+    return Material(family, scored, runs, situations(dataset), *_scores(workspace, dataset, years), dataset)
 
 
 def _scores(
@@ -363,7 +365,31 @@ def build(material: Material) -> dict[str, Any]:
     }
     if set(ORIGINAL) <= set(material.scored):
         found["original"] = engine_findings(material, *ORIGINAL)
+    if CORE in material.scored:
+        found["ratings"] = rating_findings(material)
     return found
+
+
+CORE: Final = "elo"  # the simplest rating model of a family
+
+
+def rating_findings(material: Material) -> dict[str, Any]:
+    scored, runs = material.scored, material.runs
+    rated = [name for name in scored if "fitted" in runs[name]]
+    domestic = ratings.domestic_leagues(material.dataset)
+    return {
+        "settings": ratings.settings_table(runs),
+        "against": ratings.against(scored, rated, [name for name in scored if name not in rated]),
+        "steps": ratings.against(scored, rated, [CORE]),
+        "parts": ratings.parts(scored, material.situations, runs[CORE]["fitted"]),
+        "promoted": ratings.promoted_teams(scored, material.situations),
+        "acrossLeagues": ratings.across_leagues(scored, domestic),
+        "draws": ratings.draws(scored),
+        "favourites": {name: favourites(one) for name, one in scored.items()},
+        "history": {
+            name: ratings.history(material.dataset, list(runs[name]["fitted"].values())[-1], domestic) for name in rated
+        },
+    }
 
 
 def tables(report: Mapping[str, Any]) -> str:

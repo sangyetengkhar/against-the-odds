@@ -3,6 +3,7 @@
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
+from research.elo import Elo
 from research.form import RecentForm
 from research.models import Model, OutcomeFrequencies, Uniform
 from research.original import CalibratedEngine, OriginalEngine
@@ -13,6 +14,7 @@ MODELS: Final[Mapping[str, Callable[..., Model]]] = {
     "recent-form": RecentForm,
     "original-engine": OriginalEngine,
     "calibrated-original-engine": CalibratedEngine,
+    "elo": Elo,
 }
 
 

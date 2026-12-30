@@ -15,11 +15,9 @@ from research.calibration import production_calibration
 from research.compare import (
     PREMIER_LEAGUE,
     NotComparableError,
+    Relations,
     Scored,
     difference,
-    error_by_leagues,
-    error_by_teams,
-    error_by_weeks,
     error_parts,
     judge,
     losses,
@@ -35,7 +33,7 @@ from research.metrics import (
     summary,
 )
 from research.protocol import FOLDS, LockedSeasonError
-from research.simulate import SCENARIOS, Shared, invent, try_calibration, try_intervals
+from research.simulate import SCENARIOS, Shared, invent, try_acceptance, try_calibration, try_intervals
 
 HOME, DRAW, AWAY = 0, 1, 2
 
@@ -204,10 +202,10 @@ def test_matches_of_nearby_weeks_are_related() -> None:
             match_of(str(number), f"H{number}", f"A{number}", week=week, year=year)
             for number, (week, year) in enumerate(zip(weeks, years, strict=True))
         ]
-        return (error_by_weeks(matches, values)[0] * 3) ** 2
+        return (Relations(matches).error_by_weeks(values) * 3) ** 2
 
-    assert total(0, 0, 1) == pytest.approx(4 + 4 - 2 * 4 * 15 / 16)
-    assert total(0, 1, 2) == pytest.approx(6 + 2 * (1 - 2) * 15 / 16 - 2 * 2 * 14 / 16)
+    assert total(0, 0, 1) == pytest.approx(4 + 4 - 2 * 4 * 23 / 24)
+    assert total(0, 1, 2) == pytest.approx(6 + 2 * (1 - 2) * 23 / 24 - 2 * 2 * 22 / 24)
     # A break is no distance: the next week with matches is the next one. Another season is unrelated.
     assert total(0, 1, 9) == total(0, 1, 2)
     assert total(0, 0, 1, years=(2022, 2022, 2023)) == pytest.approx(8)
@@ -228,30 +226,30 @@ def test_matches_of_a_team_are_related_across_competitions_and_weeks() -> None:
     matches = [match_of("1", "A", "B"), match_of("2", "C", "A"), match_of("3", "D", "E")]
     values = np.array([2.0, 2.0, -1.0])
     # Pairs (including each with itself): 1 + 1 + 4, and twice 1 * 1 for the related pair.
-    assert error_by_teams(matches, values) == pytest.approx(math.sqrt(8) / 3)
+    assert Relations(matches).error_by_teams(values) == pytest.approx(math.sqrt(8) / 3)
     # Two matches between the same teams share both and still count once as a pair.
     same = [match_of("1", "A", "B"), match_of("2", "B", "A"), match_of("3", "D", "E")]
-    assert error_by_teams(same, values) == pytest.approx(math.sqrt(8) / 3)
+    assert Relations(same).error_by_teams(values) == pytest.approx(math.sqrt(8) / 3)
     # Opposite values of a team cancel, but the error never falls below that of independent matches.
     opposite = np.array([1.0, -1.0, 0.0])
-    assert error_by_teams(matches, opposite) == pytest.approx(math.sqrt(2) / 3)
+    assert Relations(matches).error_by_teams(opposite) == pytest.approx(math.sqrt(2) / 3)
 
 
 def test_matches_of_a_league_and_season_are_related() -> None:
     # Centred values 1, 1, -2, and two groups of 2 and 1: (2 squared + 2 squared) * 2 / 1.
     matches = [match_of("1", "A", "B"), match_of("2", "C", "D"), match_of("3", "E", "F", year=2023)]
     values = np.array([2.0, 2.0, -1.0])
-    assert error_by_leagues(matches, values) == pytest.approx(4 / 3)
-    assert error_by_leagues(matches[:2], values[:2]) == 0  # a single group says nothing
+    assert Relations(matches).error_by_leagues(values) == pytest.approx(4 / 3)
+    assert Relations(matches[:2]).error_by_leagues(values[:2]) == 0  # a single group says nothing
     # The interval uses the larger of this and the one for teams, not only the latter.
     shared = seasons()
     by_league = np.array([{2022: 1.0, 2023: -1.0, 2024: 0.0}[match.start_year] for match in shared])
     interval = difference(shared, by_league).interval
-    assert interval.high - interval.low > 2 * 1.96 * error_by_leagues(shared, by_league) > 0
+    assert interval.high - interval.low > 2 * 1.96 * Relations(shared).error_by_leagues(by_league) > 0
     parts = error_parts(shared, by_league)
     assert parts["leagues"] > 5
     assert parts["leagues"] == pytest.approx(
-        error_by_leagues(shared, by_league) / (np.std(by_league) / len(shared) ** 0.5)
+        Relations(shared).error_by_leagues(by_league) / (np.std(by_league) / len(shared) ** 0.5)
     )
     assert error_parts(shared, np.zeros(len(shared))) == {}
 
@@ -268,10 +266,10 @@ def test_a_wider_interval_for_more_confidence() -> None:
 # ---- the acceptance rules ----
 
 
-def verdict(candidate: Sequence[Scored], reference: Sequence[Scored], *, tried: int = 1, **changes: Any) -> Any:
+def verdict(candidate: Sequence[Scored], reference: Sequence[Scored], *, chains: int = 1, **changes: Any) -> Any:
     both = (candidate, reference)
     sensitivity = {"start-of-day": both, "results-a-day-later": both}
-    settings: dict[str, Any] = {"tried": tried, "sensitivity": sensitivity}
+    settings: dict[str, Any] = {"chains": chains, "sensitivity": sensitivity}
     return judge(candidate, reference, **(settings | changes))
 
 
@@ -301,20 +299,27 @@ def test_the_worse_and_the_equal_model_are_not() -> None:
     assert "minimum improvement" in failed(equal)
 
 
-def test_more_attempts_need_stronger_evidence() -> None:
+def test_more_chains_need_stronger_evidence() -> None:
     matches = seasons()
     weaker = blurred(matches, 0.35)
-    one, many = (verdict(matches, weaker, tried=tried) for tried in (1, 2000))
+    one, many = (verdict(matches, weaker, chains=chains) for chains in (1, 2000))
     assert many.pooled.interval.low < one.pooled.interval.low
     assert many.pooled.mean == one.pooled.mean
-    with pytest.raises(ValueError, match="at least"):
-        verdict(matches, weaker, tried=0)
+    with pytest.raises(ValueError, match="belongs to a chain"):
+        verdict(matches, weaker, chains=0)
+
+
+def test_a_step_counts_only_after_those_before_it() -> None:
+    matches = seasons()
+    found = verdict(matches, blurred(matches, 0.9), earlier=False)
+    assert failed(found) == {"comparisons before it in its chain": False}
+    assert not found.accepted
 
 
 def test_nothing_is_accepted_without_the_confirming_fold() -> None:
     matches = [match for match in seasons() if match.start_year != 2024]
     found = verdict(matches, blurred(matches, 0.9))
-    assert failed(found) == {"all three folds": False, "2024-25 not worse": None}
+    assert failed(found).items() >= {"all three folds": False, "2024-25 not worse": None}.items()
     assert not found.accepted
 
 
@@ -402,6 +407,26 @@ def test_the_interval_is_wrong_less_often_than_the_first_plan() -> None:
     assert found["now"] < found["first plan"] < found["ordinary"]
     assert found["now"] <= 12  # of 60: about 5 are expected, and the calendar here is a small one
     assert try_intervals(seasons(), 60, ("weeks, half gone after 4", 0)) == found
+
+
+def test_the_whole_decision_on_invented_seasons() -> None:
+    matches, name = seasons(), "weeks, half gone after 14"
+    kind = "two different models"
+    equal = try_acceptance(matches, 12, ((name, kind, 0.0), 0))
+    assert equal == try_acceptance(matches, 12, ((name, kind, 0.0), 0))
+    assert equal["now"] <= equal["now, interval"] <= 3
+    better = try_acceptance(matches, 6, (("as the models assume", kind, 0.1), 0))
+    assert better["now"] >= 5
+    assert better["mean"] / 6 == pytest.approx(0.1, abs=0.03)
+
+
+def test_the_standards_for_production_kept_their_interval() -> None:
+    """Version 3 widened the interval of comparisons, not that of the calibration standards."""
+    matches = seasons()
+    [rule] = [one for one in production_calibration(matches)["three folds"] if one.name.startswith("draw")]
+    off = np.array([one.probabilities[1] - (one.outcome == 1) for one in matches])
+    before = difference(matches, off, confidence=0.9, related=16).interval
+    assert f"({before.low:+.3f} to {before.high:+.3f})" in rule.detail
 
 
 def test_who_passes_the_standards() -> None:

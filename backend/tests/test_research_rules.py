@@ -12,7 +12,7 @@ import pytest
 from research import protocol
 from research.dataset import read_dataset, read_outcomes
 from research.experiment import EXPERIMENTS, folds, forecast_fold, read_family, score
-from research.ledger import LEDGER, Ledger, LedgerError
+from research.ledger import LEDGER, Ledger, LedgerError, looks_at_confirming_fold
 from research.models import Forecast, OutcomeFrequencies
 from research.protocol import (
     APPROVED_FREEZES,
@@ -35,8 +35,8 @@ RESEARCH = Path(protocol.__file__).parent
 def test_the_protocol_has_not_changed() -> None:
     """Experiments name the rules by this fingerprint. A change on purpose needs a new PROTOCOL_VERSION, a reason in
     docs/prediction-evaluation.md, and every comparison made again."""
-    assert protocol.PROTOCOL_VERSION == 2
-    assert protocol_fingerprint() == "103ab0b97267d35d2d7c4c8d352424fdfc7d906754f5a40873ec94ac93697189"
+    assert protocol.PROTOCOL_VERSION == 3
+    assert protocol_fingerprint() == "f970d1a2b59cc9f0745c0c5e20654a4409582826144832ecb879d38ebfdf6a48"
 
 
 def test_every_fold_learns_from_the_past_only() -> None:
@@ -184,6 +184,43 @@ model = "uniform"
 """
 
 
+def test_chains_of_comparisons(tmp_path: Path) -> None:
+    chains = '[chains]\none = [["b", "a"]]\ntwo = [["a", "b"]]\n['
+    (tmp_path / "three.toml").write_text(GOOD.replace("[", chains, 1) + MORE)
+    family = read_family("three", tmp_path)
+    assert family.comparisons == (("b", "a"), ("a", "b"))
+    assert family.ordered == ((("b", "a"),), (("a", "b"),))
+    (tmp_path / "three.toml").write_text(GOOD.replace("[", chains.replace("two", 'x = [["a", "b"], ["b", "a"]]\ny'), 1))
+    with pytest.raises(ValueError, match="cannot be compared"):
+        read_family("three", tmp_path)
+    mixed = GOOD.replace("[", 'comparisons = [["a", "b"]]\n' + chains, 1) + MORE
+    (tmp_path / "three.toml").write_text(mixed)
+    with pytest.raises(ValueError, match="belongs to one"):
+        read_family("three", tmp_path)
+    # Without chains, every comparison is one: the level is divided by their number, as before.
+    baselines = read_family("baselines")
+    assert len(baselines.ordered) == len(baselines.comparisons) == 9
+    assert baselines.before("original-calibrated", "recent-form") == ()
+    elo = read_family("elo")
+    assert (len(elo.ordered), len(elo.comparisons)) == (2, 8)
+    assert elo.before("elo-margin", "elo-seasons") == (("elo", "recent-form"), ("elo-seasons", "elo"))
+
+
+def test_what_2024_25_was_looked_at_for() -> None:
+    def look(event: str, **more: Any) -> dict[str, Any]:
+        return {"event": event, "confirm": True, **more}
+
+    run = look("finished", timing="standard", forecasts="x")
+    decision = look("compared", variant="a", reference="b", pooled={"mean": 0.1}, accepted=True)
+    entries = [
+        look("started"), run, run, look("finished", timing="start-of-day", forecasts="y"), decision, decision,
+        look("reported", report="r"), look("failed"), {**run, "confirm": False},
+    ]  # fmt: skip
+    assert looks_at_confirming_fold(entries) == {
+        "decisions": 1, "exploratory": 2, "sensitivity": 1, "identical repeats": 2, "failed": 1,
+    }  # fmt: skip
+
+
 def test_announced_comparisons(tmp_path: Path) -> None:
     (tmp_path / "three.toml").write_text(GOOD.replace("[", 'comparisons = [["b", "a"]]\n[', 1) + MORE)
     with pytest.raises(ValueError, match="twice"):
@@ -200,7 +237,7 @@ def test_announced_comparisons(tmp_path: Path) -> None:
     ("change", "message"),
     [
         (('reference = "a"', 'reference = "b"'), "not one of the variants"),
-        (('question = "?"', 'question = "?"\nseasons = [2025]'), "may have comparisons"),
+        (('question = "?"', 'question = "?"\nseasons = [2025]'), "may have comparisons or chains"),
         (('model = "outcome-frequencies"', 'model = "outcome-frequencies"\nseason = 2025'), "more than a model"),
         (('"outcome-frequencies"', '"os.system"'), "no model"),
         (("by_competition", "by_team"), "unexpected keyword"),

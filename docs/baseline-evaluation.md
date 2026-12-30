@@ -1,7 +1,7 @@
 # Baselines and the original algorithm
 
 What does a new forecast model have to beat, and how good is the algorithm that the application uses today? Seven models under the
-[rules for every experiment](prediction-evaluation.md): 5,765 matches of six competitions from 2022-23 to 2024-25, fitted only on
+[rules for every experiment](prediction-evaluation.md) (version 2 at the time): 5,765 matches of six competitions from 2022-23 to 2024-25, fitted only on
 earlier seasons. 2025-26 stays locked.
 
 > Every number here is **reconstructed**: when a result became known is partly an assumption. It is not proven free of leakage.
@@ -267,7 +267,7 @@ announce two more comparisons before its first run: with **the original with mee
 **the original, calibrated**, the best score so far (1.0233).
 
 What the errors above suggest for it: carry strength over from the season before (1, 7), let the data decide how much differences between
-teams count (2), and use all competitions together (8).
+teams count (2), and use all competitions together (8). [Elo ratings](elo-evaluation.md) do that.
 
 ## Limits
 

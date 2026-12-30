@@ -7,7 +7,7 @@ question, because the more are tried, the more likely one looks better by chance
 import json
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
@@ -47,11 +47,15 @@ class Family:
     reference: str  # what the other variants are compared with
     variants: Mapping[str, Variant]
     more_comparisons: tuple[tuple[str, str], ...] = ()  # candidate and reference, beside those with the reference
+    # Or all comparisons in chains, each in the order of its steps. Then there are no others.
+    chains: Mapping[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.reference not in self.variants:
             raise ValueError(f"{self.name}: the reference {self.reference!r} is not one of the variants")
-        for one, other in self.more_comparisons:
+        if self.chains and self.more_comparisons:
+            raise ValueError(f"{self.name}: with chains, every comparison belongs to one")
+        for one, other in self.comparisons:
             if one == other or not {one, other} <= set(self.variants):
                 raise ValueError(f"{self.name}: {one!r} cannot be compared with {other!r}")
         if len(set(self.comparisons)) < len(self.comparisons):
@@ -61,8 +65,20 @@ class Family:
 
     @property
     def comparisons(self) -> tuple[tuple[str, str], ...]:
-        """All that were announced. Their number makes each of them stricter."""
+        """All that were announced."""
+        if self.chains:
+            return tuple(step for chain in self.chains.values() for step in chain)
         return (*((name, self.reference) for name in self.variants if name != self.reference), *self.more_comparisons)
+
+    @property
+    def ordered(self) -> tuple[tuple[tuple[str, str], ...], ...]:
+        """The chains that share the level. Without announced ones, every comparison is a chain of its own."""
+        return tuple(self.chains.values()) if self.chains else tuple((step,) for step in self.comparisons)
+
+    def before(self, variant: str, reference: str) -> tuple[tuple[str, str], ...]:
+        """The steps that must have been accepted for this comparison to count."""
+        step = (variant, reference)
+        return next(chain[: chain.index(step)] for chain in self.ordered if step in chain)
 
 
 def read_family(name: str, folder: Path = EXPERIMENTS) -> Family:
@@ -70,15 +86,16 @@ def read_family(name: str, folder: Path = EXPERIMENTS) -> Family:
         raise ValueError(f"Not a name of an experiment: {name!r}")
     with (folder / f"{name}.toml").open("rb") as file:
         document = tomllib.load(file)
-    if set(document) - {"comparisons"} != {"question", "reference", "variants"}:
-        raise ValueError(f"{name}.toml needs question, reference and variants, and may have comparisons")
+    if set(document) - {"comparisons", "chains"} != {"question", "reference", "variants"}:
+        raise ValueError(f"{name}.toml needs question, reference and variants, and may have comparisons or chains")
     variants = {}
     for key, value in document["variants"].items():
         if set(value) - {"model", "settings"}:
             raise ValueError(f"{name}.toml: {key} has more than a model and its settings")
         variants[key] = Variant(value["model"], value.get("settings", {}))
     more = tuple((one, other) for one, other in document.get("comparisons", []))
-    return Family(name, document["question"], document["reference"], variants, more)
+    chains = {key: tuple((one, other) for one, other in steps) for key, steps in document.get("chains", {}).items()}
+    return Family(name, document["question"], document["reference"], variants, more, chains)
 
 
 def folds(*, confirm: bool) -> tuple[Fold, ...]:
@@ -102,15 +119,19 @@ class Forecasted:
 
 
 def forecast_fold(
-    dataset: Dataset, model: Model, fold: Fold, fit_outcomes: Mapping[int, Outcome], timing: Timing
-) -> list[Forecasted]:
-    """Fits on the earlier seasons, then goes through all seasons in order and forecasts those of the fold."""
+    dataset: Dataset, model: Model, fold: Fold, fit_outcomes: Mapping[int, Outcome], timing: Timing,
+    fitted: dict[str, Any] | None = None,
+) -> list[Forecasted]:  # fmt: skip
+    """Fits on the earlier seasons, then goes through all seasons in order and forecasts those of the fold. What a model
+    says about its fitted parameters is added to `fitted`."""
     require_readable((*fold.fit, fold.score))
     if max(fold.fit) >= fold.score:
         raise ValueError(f"{fold.name} would be fitted on the season it is scored on, or a later one")
     known = dataset.through(fold.score)
     _require_the_past(known, fold, timing)
     forecaster = model.fit(Training(known, fold.fit, fit_outcomes, timing))
+    if fitted is not None and hasattr(forecaster, "fitted"):
+        fitted[fold.name] = forecaster.fitted
     found = []
     for moment in replay(known, timing):
         for season in moment.seasons:

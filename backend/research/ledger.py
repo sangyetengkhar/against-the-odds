@@ -110,9 +110,29 @@ def write_list(entries: Sequence[Mapping[str, Any]], out: TextIO) -> None:
                 print(f"{name}report on {len(entry['variants'])} variants", file=out)
 
 
-def looks_at_confirming_fold(entries: Sequence[Mapping[str, Any]]) -> int:
-    """How often the outcomes of 2024-25 have been read: every run, comparison and report with --confirm."""
-    return sum(bool(entry.get("confirm")) and entry["event"] != "started" for entry in entries)
+def looks_at_confirming_fold(entries: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """How often the outcomes of 2024-25 have been read, by what for. Only decisions choose between models. What gave
+    exactly the numbers of an earlier look told nobody anything new, whatever it was for."""
+    found = dict.fromkeys(("decisions", "exploratory", "sensitivity", "identical repeats", "failed"), 0)
+    seen: set[str] = set()
+    for entry in entries:
+        if not entry.get("confirm") or entry["event"] == "started":
+            continue
+        match entry["event"]:
+            case "failed":
+                found["failed"] += 1
+                continue
+            case "finished":
+                numbers = f"{entry['timing']} {entry['forecasts']}"
+                kind = "exploratory" if entry["timing"] == "standard" else "sensitivity"
+            case "compared":
+                numbers = f"{entry['variant']} {entry['reference']} {entry['pooled']['mean']} {entry['accepted']}"
+                kind = "decisions"
+            case _:
+                numbers, kind = entry["report"], "exploratory"
+        found["identical repeats" if numbers in seen else kind] += 1
+        seen.add(numbers)
+    return found
 
 
 def main() -> int:
@@ -120,7 +140,10 @@ def main() -> int:
     entries = ledger.entries()
     ledger.require_committed_beginning()
     write_list(entries, sys.stdout)
-    print(f"2024-25 was looked at {looks_at_confirming_fold(entries)} times")
+    looks = looks_at_confirming_fold(entries)
+    print(
+        f"2024-25 was looked at {sum(looks.values())} times: " + ", ".join(f"{n} {kind}" for kind, n in looks.items())
+    )
     print(f"{len(entries)} entries, the chain is complete")
     return 0
 

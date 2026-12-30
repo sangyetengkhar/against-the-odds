@@ -20,7 +20,7 @@ from research.ledger import Ledger, LedgerError
 from research.models import Forecast, Forecaster, Training
 from research.protocol import FOLDS, Fold
 from research.replay import STANDARD, TIMINGS, Match, Result, Season
-from research.run import Workspace, check, compare, comparisons_tried, run
+from research.run import Workspace, chains_counted, check, compare, run
 
 pytestmark = pytest.mark.database
 
@@ -127,15 +127,15 @@ def test_a_comparison_needs_equal_conditions(seasons: Database, tmp_path: Path) 
             for timing in TIMINGS.values():
                 run(place, FAMILY, name, timing, confirm=True)
         verdict, entry = compare(place, FAMILY, "by-competition", "everywhere", confirm=True)
-        assert (entry["event"], entry["accepted"], entry["tried"]) == ("compared", False, 1)
+        assert (entry["event"], entry["accepted"], entry["chains"]) == ("compared", False, 1)
         assert set(entry["slices"]) == {"2022-23", "2023-24", "2024-25", "champions-league", "premier-league"}
         assert verdict.pooled.matches == 11 + 14 + 12
         # A variant tried earlier still counts after it has been removed from the file.
         smaller = replace(FAMILY, variants={"everywhere": FAMILY.variants["everywhere"], "new": Variant(
             "outcome-frequencies", {"by_competition": True})})  # fmt: skip
         assert place.ledger.variants_tried("test") >= {one.fingerprint for one in smaller.variants.values()}
-        assert comparisons_tried(place.ledger, FAMILY) == 1
-        assert comparisons_tried(place.ledger, replace(smaller, name="test")) == 2
+        assert chains_counted(place.ledger, FAMILY) == 1
+        assert chains_counted(place.ledger, replace(smaller, name="test")) == 2
         with pytest.raises(ValueError, match="did not announce"):
             compare(place, FAMILY, "everywhere", "by-competition", confirm=True)
         # Another version of the code: the two sides are no longer comparable.
