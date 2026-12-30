@@ -31,7 +31,8 @@ itself is put off until Phase 2 has a forecast that uses the data.
 
 ## The dataset
 
-`df325be979f93e6e43a0939e1f8d6a4c31e78cd9dc65af8621b6816d8b703481`: 43,828 rows, schema `0007`, policy 2, query version 2.
+`d515a4efcfc0134a8f71013232497dc59b91fe3d7492b2c563a688c56b6d717a`: 43,796 rows, schema `0007`, policy 2, query version 3 (since the groups of
+2023-24 are derived from the matches; before that `df325be9…`, 43,828 rows).
 
 | | Rows | | Rows |
 | --- | ---: | --- | ---: |
@@ -39,7 +40,7 @@ itself is put off until Phase 2 has a forecast that uses the data.
 | Teams / team-seasons | 177 / 782 | Grounds / team-ground links / statements | 182 / 184 / 358 |
 | Fixtures / schedules / results | 11,612 / 11,612 / 11,622 | Names / capacities of grounds | 621 / 211 |
 | Rule evidence | 308 | Home ground checks | 782 |
-| Points decisions / rulings / groups | 12 / 7 / 32 | Source revisions / open issues | 681 / 31 |
+| Points decisions / rulings | 12 / 7 | Source revisions / open issues | 681 / 31 |
 
 | Source | Pinned | May be |
 | --- | --- | --- |
@@ -63,7 +64,7 @@ That is not a complete independent check: both may go back to the same published
 
 **When something was known** decides whether it may enter a forecast of a past match:
 
-- *strict* uses only times that are documented. Almost nothing has one: the rulings, the points decisions and the groups. A
+- *strict* uses only times that are documented. Almost nothing has one: the rulings and the points decisions. A
   backtest in this mode is not possible;
 - *reconstructed* also uses times derived by a stated rule, such as three hours after kick-off for a result.
   A backtest will use this mode, and must say so. It is not proven free of leakage.

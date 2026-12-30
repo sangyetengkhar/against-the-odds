@@ -129,6 +129,8 @@ at startup. See
   `app/historical/`, but no endpoint, prediction or forecast uses it, and production does not have it. The planned
   way there is in [application-integration.md](application-integration.md), and its release in
   [phase-1-release.md](phase-1-release.md).
+- Experiments with forecast models are in `backend/research/`, offline and with libraries that production does not install.
+  The application never imports it ([prediction-evaluation.md](prediction-evaluation.md)).
 
 ## Prediction engine
 

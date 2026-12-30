@@ -131,7 +131,7 @@ Rows without a source of their own (teams, fixtures, managers and so on) belong 
   Wikidata*; they are Wikidata's statements, and no model may use them.
 - **UEFA:** its terms allow private viewing only. Two results that had been entered by hand as evidence were removed on 29
   December 2026. The project's own note remains: these two matches are disputed, with a link to each report. The groups
-  of 2023-24 were entered as UEFA drew them; our fixtures give the same groups without it, except for their letters.
+  of 2023-24, once entered as UEFA drew them, have been removed as well: they follow from our fixtures.
   UEFA's regulations are linked as the evidence for rules.
 - **football-data.org:** its numbers for the six competitions were removed too, because its terms do not say that they may be
   stored. The saved matches need only the Premier League's, which the application's configuration has had since version 1.
